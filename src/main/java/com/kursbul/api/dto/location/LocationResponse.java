@@ -20,6 +20,7 @@ public record LocationResponse(
         String neighborhoodName,
         Double latitude,
         Double longitude,
+        boolean hasCoordinates,
         boolean primary,
         Map<AccessibilityFeature, Boolean> accessibility,
         String otherAccessibilityText,

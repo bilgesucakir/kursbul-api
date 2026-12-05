@@ -41,5 +41,7 @@ public record RateLimitProperties(
         @DefaultValue("120") int adminPerAccountPerMinute,
         @DefaultValue("30") int exportsPerAccountPerHour,
         @DefaultValue("5") int dataExportsPerAccountPerDay,
-        @DefaultValue("120") int savedCoursesPerAccountPerMinute) {
+        @DefaultValue("120") int savedCoursesPerAccountPerMinute,
+        @DefaultValue("30") int geocodePerAccountPerHour,
+        @DefaultValue("60") int transitSuggestionsPerAccountPerHour) {
 }

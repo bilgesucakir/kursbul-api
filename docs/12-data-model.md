@@ -208,6 +208,7 @@ Seeded reference data, **stored in our own database** (no external calls at runt
 | neighborhood_id | FK → neighborhood NOT NULL in the API | Mandatory mahalle in the API (the column stays nullable for old rows). Must belong to `district_id` (service rule) |
 | geo | geography(Point,4326) NOT NULL | GiST index. Optional in the API: without coordinates the district centroid is stored |
 | show_exact_address | boolean NOT NULL default false | Q61: public outputs show label, address and coordinates only when true (V12) |
+| has_coordinates | boolean NOT NULL default false | V22: true when `geo` is a point the provider placed (typed, or suggested from the address and dragged on the map), false when `geo` is only the district centre. Set on every save: true only when the request carried latitude and longitude. The API refuses `show_exact_address = true` without it (400 `COORDINATES_REQUIRED`); rows from before V22 may still have `show_exact_address` true and `has_coordinates` false (they keep working but are not on the public map and need coordinates on their next update). Backfill in V22: true where `geo` is not within 1 m of the district centroid. The public map and the transit suggestions use it |
 | is_primary | boolean | Partial unique index: one primary per provider |
 | created_at, updated_at, version | | |
 
@@ -222,6 +223,8 @@ Seeded reference data, **stored in our own database** (no external calls at runt
 ### `location_transit_stop`
 Nearby public transport (research doc).
 | id, location_id (cascade), stop_name, mode (`METRO` \| `BUS` \| `TRAM` \| `FERRY` \| `TRAIN` \| `OTHER`), line_refs text[] (e.g. `{M4}`, `{500T,19}`), distance_m int, wheelchair (`YES` \| `NO` \| `UNKNOWN`), source (`OSM` \| `GTFS` \| `MANUAL`), confirmed_by_provider boolean, refreshed_at |
+
+`source` is `MANUAL` (typed by the provider), `OSM` (taken over from a suggestion, see doc 15 "Transit stop suggestions"; `refreshed_at` is the moment the provider confirmed it) or `GTFS` (reserved, not used). Every saved row has `confirmed_by_provider = true`: suggestions are never stored, only what the provider ticks. Nothing is stored about the OSM element itself (no OSM id column), so "already added" is matched by stop name and mode.
 
 ---
 

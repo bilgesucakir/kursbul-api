@@ -10,6 +10,7 @@ import java.util.Map;
  * The public page of a course (doc 18): the card fields plus the details. Still no street address, coordinates,
  * contact data or internal fields.
  *
+ * @param transitStops the venue's saved transit stops (all confirmed by the provider); empty unless the venue shows its exact address
  * @param venueAccessibility the provider's answers per accessibility feature of the venue; null when the course has no venue
  */
 public record PublicCourseResponse(
@@ -34,5 +35,6 @@ public record PublicCourseResponse(
         Integer instructorCount,
         String instructorNames,
         Map<AccessibilityFeature, Boolean> venueAccessibility,
-        String otherAccessibilityText) {
+        String otherAccessibilityText,
+        List<PublicTransitStopResponse> transitStops) {
 }

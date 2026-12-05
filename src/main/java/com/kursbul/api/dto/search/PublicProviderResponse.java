@@ -38,6 +38,6 @@ public record PublicProviderResponse(
 
     /** A venue: the place (il / ilce / mahalle) always; {@code exact} (label, address, map point) only when the provider turned it on. */
     public record VenueResponse(PlaceResponse place, ExactVenueResponse exact, boolean primary, Map<AccessibilityFeature, Boolean> accessibility,
-                                String otherAccessibilityText) {
+                                String otherAccessibilityText, List<PublicTransitStopResponse> transitStops) {
     }
 }

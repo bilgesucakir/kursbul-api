@@ -78,7 +78,7 @@ class ProviderStatsTest extends SearchTestBase {
 
         String a = createProviderNamed(ownerA, "SCHOOL", "A " + newTag());
         addMember(a, staffA.accountId(), "STAFF");
-        String venueA = venue(ownerA, a, districtA, 36.9, 30.7, true, true, null, "Test Sokak 1", "Hall");
+        String venueA = venue(ownerA, a, districtA, centreLat(districtA), centreLng(districtA), true, true, null, "Test Sokak 1", "Hall");
         cTry = course(ownerA, a, "SPORTS", b -> {
             b.put("tryoutRequired", true);
             b.put("capacity", 20);
@@ -96,7 +96,7 @@ class ProviderStatsTest extends SearchTestBase {
         cDraft = draft(ownerA, a, courseBody("SPORTS", "Draft " + newTag()));
 
         String b = createProviderNamed(ownerB, "CLUB", "B " + newTag());
-        venue(ownerB, b, districtB, 36.9, 30.7, true, true, null, "Test Sokak 2", "Hall");
+        venue(ownerB, b, districtB, centreLat(districtB), centreLng(districtB), true, true, null, "Test Sokak 2", "Hall");
         cB = course(ownerB, b, "SPORTS", null);
         providerB = b;
         providerA = a;
@@ -291,7 +291,7 @@ class ProviderStatsTest extends SearchTestBase {
         for (int i = 1; i <= 5; i++) {
             Login owner = manager();
             String pid = createProviderNamed(owner, "CLUB", "Rival " + newTag());
-            String venue = venue(owner, pid, districtA, 36.9, 30.7, true, true, null, "Test Sokak 9", "Hall");
+            String venue = venue(owner, pid, districtA, centreLat(districtA), centreLng(districtA), true, true, null, "Test Sokak 9", "Hall");
             int price = 100 * i;
             course(owner, pid, "SPORTS", b -> venuePrice(b, venue, price));
         }

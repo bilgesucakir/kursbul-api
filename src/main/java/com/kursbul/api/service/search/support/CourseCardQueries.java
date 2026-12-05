@@ -76,7 +76,7 @@ public class CourseCardQueries {
             + "b.name_tr as b_name_tr, b.name_en as b_name_en, c.custom_branch_name, c.location_mode, "
             + "ci.id as city_id, ci.name as city_name, d.name as district_name, nb.name as neighborhood_name, "
             + "case when l.show_exact_address then l.label end as x_label, case when l.show_exact_address then l.address_line end as x_address, "
-            + "case when l.show_exact_address then ST_Y(cast(l.geo as geometry)) end as x_lat, case when l.show_exact_address then ST_X(cast(l.geo as geometry)) end as x_lon, "
+            + "l.show_exact_address as x_shown, case when l.show_exact_address and l.has_coordinates then ST_Y(cast(l.geo as geometry)) end as x_lat, case when l.show_exact_address and l.has_coordinates then ST_X(cast(l.geo as geometry)) end as x_lon, "
             + "c.age_min, c.age_max, c.grade_min, c.grade_max, c.all_grade_levels, c.gender, "
             + "sch.sessions, round(cast(sch.hours as numeric), 2) as hours, "
             + "c.is_free, c.price_amount, c.currency, c.billing_period, round(cast(" + MONTHLY_PRICE + " as numeric), 2) as monthly, "
@@ -213,9 +213,13 @@ public class CourseCardQueries {
             r.cityName = rs.getString("city_name");
             r.districtName = rs.getString("district_name");
             r.neighborhoodName = rs.getString("neighborhood_name");
-            double xLat = rs.getDouble("x_lat");
-            if (!rs.wasNull()) {
-                r.exactVenue = new ExactVenueResponse(rs.getString("x_label"), rs.getString("x_address"), xLat, rs.getDouble("x_lon"));
+            if (rs.getBoolean("x_shown")) {
+                // Label and address whenever the venue shows them; the point only for a real pin (an old row has none).
+                double xLat = rs.getDouble("x_lat");
+                Double lat = rs.wasNull() ? null : xLat;
+                double xLon = rs.getDouble("x_lon");
+                Double lon = rs.wasNull() ? null : xLon;
+                r.exactVenue = new ExactVenueResponse(rs.getString("x_label"), rs.getString("x_address"), lat, lon);
             }
             BigDecimal dist = rs.getBigDecimal("dist");
             r.distanceKm = dist == null ? null : dist.setScale(1, RoundingMode.HALF_UP);

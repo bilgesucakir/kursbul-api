@@ -1,0 +1,34 @@
+meta {
+  name: Geocode address
+  type: http
+  seq: 24
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/geocode
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "addressLine": "Moda Caddesi No: 1",
+    "neighborhoodId": {{neighborhoodId}}
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("has an attribution and at most 5 candidates", function () {
+    expect(res.body.attribution).to.equal("© OpenStreetMap contributors");
+    expect(res.body.candidates.length).to.be.at.most(5);
+  });
+}
+
+docs {
+  Suggests up to 5 pins for the typed address (OpenStreetMap Nominatim, called from our server). Nothing is saved: the UI shows the first candidate on a map, the provider drags it, and the final latitude and longitude go into Create location / Update location. Candidates: {lat, lng, label, precision HOUSE|STREET|NEIGHBORHOOD|DISTRICT}. Only candidates inside the chosen city are kept. Show the attribution wherever the suggestions are shown. Owner or admin only; 30 a hour per account.
+  Only the address text and the place names leave our server. Do not run this against the live OSM service in a loop: the whole app may send one request a second.
+  Errors: 400 VALIDATION_FAILED, UNKNOWN_NEIGHBORHOOD; 403 OWNER_ONLY, FORBIDDEN; 429 TOO_MANY_REQUESTS; 502 GEOCODER_UNAVAILABLE; 503 GEOCODER_BUSY.
+}

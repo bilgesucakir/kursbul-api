@@ -90,3 +90,7 @@ Before building: check the ODbL obligations, the city licences and feed freshnes
 - Ankara EGO data note (Şeffaf Ankara discontinued): https://arxiv.org/pdf/2602.15470
 - Moovit Transit APIs: https://moovit.com/maas-solutions/transit-apis/ and https://moovit.com/about
 - HERE Public Transit API v8: https://docs.here.com/transit/docs/readme-public-transit-api-v8 and coverage: https://docs.here.com/transit/docs/coverage-transit
+
+## Built (2026-12-05)
+
+The Overpass part is built as suggestions the provider ticks (doc 15 "Transit stop suggestions"): one `around:` query per pin, cached 7 days, one request in 2 s for the whole app, nothing saved without the provider. GTFS feeds are still open.

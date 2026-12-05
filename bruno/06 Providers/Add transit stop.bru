@@ -31,6 +31,6 @@ tests {
 }
 
 docs {
-  Adds a manually entered transit stop to the location (modes METRO, BUS, TRAM, FERRY, TRAIN, OTHER; wheelchair YES, NO, UNKNOWN). The server sets source MANUAL and confirmedByProvider true. Stores "stopId".
+  Adds a manually entered transit stop to the location (modes METRO, BUS, TRAM, FERRY, TRAIN, OTHER; wheelchair YES, NO, UNKNOWN). The server sets source MANUAL (or OSM when "source": "OSM" is sent, see Add transit stop from suggestion) and confirmedByProvider true. Stores "stopId".
   Errors: 400 VALIDATION_FAILED, INVALID_REQUEST; 404 LOCATION_NOT_FOUND; 403 OWNER_ONLY; 409 TRANSIT_STOP_LIMIT_REACHED (30).
 }

@@ -74,9 +74,8 @@ public class CourseMapServiceImpl implements CourseMapService {
         CourseFilters.apply(w, r, hasOrigin, tokens);
         w.add("c.location_mode = 'VENUE'");
         w.add("l.id is not null");
-        w.add("l.show_exact_address");
-        // geo is NOT NULL and equals the district centre when the provider gave no coordinates: that is not a real point.
-        w.add("(d.centroid is null or not ST_DWithin(l.geo, d.centroid, 1))");
+        // geo is NOT NULL and holds the district centre when the provider gave no coordinates; has_coordinates (V22) says the point is real.
+        w.add("l.show_exact_address and l.has_coordinates");
         String orderBy = "c.published_at desc, c.id";
         if (area == Area.NEAR) {
             w.params().addValue("lat", r.lat().doubleValue());

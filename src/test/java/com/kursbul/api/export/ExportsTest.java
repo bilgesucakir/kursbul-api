@@ -96,11 +96,11 @@ class ExportsTest extends SearchTestBase {
         providerAName = PROVIDER_NAME_PREFIX + newTag();
         providerA = createProviderNamed(ownerA, "CLUB", providerAName);
         addMember(providerA, staffA.accountId(), "STAFF");
-        venue(ownerA, providerA, districtId(7, 0), 36.9, 30.7, true, true, null, "Test Sokak 1", "Hall");
+        venue(ownerA, providerA, districtId(7, 0), centreLat(districtId(7, 0)), centreLng(districtId(7, 0)), true, true, null, "Test Sokak 1", "Hall");
         cSport = publish(ownerA, providerA, courseBody("SPORTS", COURSE_NAME));
         cEdu = publish(ownerA, providerA, courseBody("EDUCATION", "Matematik Kursu"));
         providerB = createProviderNamed(ownerB, "CLUB", "B " + newTag());
-        venue(ownerB, providerB, districtId(7, 2), 36.9, 30.7, true, true, null, "Test Sokak 2", "Hall");
+        venue(ownerB, providerB, districtId(7, 2), centreLat(districtId(7, 2)), centreLng(districtId(7, 2)), true, true, null, "Test Sokak 2", "Hall");
         cB = publish(ownerB, providerB, courseBody("SPORTS", "Foreign course"));
 
         // cSport: an accepted child with guardian and health data, a hostile one, an adult, a withdrawn one.
@@ -395,7 +395,7 @@ class ExportsTest extends SearchTestBase {
     void everyExportIsLoggedWithoutAnyData() throws Exception {
         Login logOwner = manager();
         String p = createProviderNamed(logOwner, "CLUB", "Log " + newTag());
-        venue(logOwner, p, districtId(7, 0), 36.9, 30.7, true, true, null, "Test Sokak 3", "Hall");
+        venue(logOwner, p, districtId(7, 0), centreLat(districtId(7, 0)), centreLng(districtId(7, 0)), true, true, null, "Test Sokak 3", "Hall");
         String course = publish(logOwner, p, courseBody("SPORTS", "Log course " + newTag()));
         ok(logOwner, applicantsUrl(p, course, "acknowledgeKvkk=true&includeHealth=true"));
         ok(logOwner, "/api/v1/providers/" + p + "/exports/stats.xlsx?from=2026-11-01&to=2026-11-30");

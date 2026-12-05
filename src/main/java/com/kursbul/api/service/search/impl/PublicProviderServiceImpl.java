@@ -7,6 +7,7 @@ import com.kursbul.api.dto.search.PlaceResponse;
 import com.kursbul.api.dto.search.ProviderCardResponse;
 import com.kursbul.api.dto.search.ProviderContactResponse;
 import com.kursbul.api.dto.search.PublicProviderResponse;
+import com.kursbul.api.dto.search.PublicTransitStopResponse;
 import com.kursbul.api.entity.common.enums.DisabilityType;
 import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import com.kursbul.api.entity.provider.ProviderEntity;
@@ -19,6 +20,7 @@ import com.kursbul.api.service.search.support.CourseCardQueries;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.search.CourseFilters;
 import com.kursbul.api.util.search.PublicVisibility;
+import com.kursbul.api.util.search.PublicTransitStops;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.HashMap;
@@ -151,23 +153,33 @@ public class PublicProviderServiceImpl implements PublicProviderService {
             accessibility.computeIfAbsent(rs.getObject("location_id", UUID.class), k -> new EnumMap<>(AccessibilityFeature.class))
                     .put(AccessibilityFeature.valueOf(rs.getString("feature")), rs.getBoolean("available"));
         });
+        Map<UUID, List<PublicTransitStopResponse>> stops = new HashMap<>();
+        queries.jdbc().query("select " + PublicTransitStops.COLUMNS + " from location_transit_stop s join location l on l.id = s.location_id "
+                + "where l.provider_id = :id and " + PublicTransitStops.VISIBLE + " order by " + PublicTransitStops.ORDER, p, rs -> {
+            stops.computeIfAbsent(rs.getObject("location_id", UUID.class), k -> new ArrayList<>()).add(PublicTransitStops.read(rs));
+        });
         List<PublicProviderResponse.VenueResponse> venues = new ArrayList<>();
         queries.jdbc().query("select l.id, l.is_primary, l.other_accessibility_text, "
                 + "case when l.show_exact_address then l.label end as x_label, case when l.show_exact_address then l.address_line end as x_address, "
-                + "case when l.show_exact_address then ST_Y(cast(l.geo as geometry)) end as x_lat, case when l.show_exact_address then ST_X(cast(l.geo as geometry)) end as x_lon, ci.id as city_id, ci.name as city_name, "
+                + "l.show_exact_address as x_shown, case when l.show_exact_address and l.has_coordinates then ST_Y(cast(l.geo as geometry)) end as x_lat, case when l.show_exact_address and l.has_coordinates then ST_X(cast(l.geo as geometry)) end as x_lon, ci.id as city_id, ci.name as city_name, "
                 + "d.id as district_id, d.name as district_name, nb.name as neighborhood_name from location l "
                 + "join district d on d.id = l.district_id join city ci on ci.id = d.city_id "
                 + "left join neighborhood nb on nb.id = l.neighborhood_id where l.provider_id = :id "
                 + "order by l.is_primary desc, l.created_at, l.id", p, rs -> {
             UUID id = rs.getObject("id", UUID.class);
-            double xLat = rs.getDouble("x_lat");
-            ExactVenueResponse exact = rs.wasNull() ? null
-                    : new ExactVenueResponse(rs.getString("x_label"), rs.getString("x_address"), xLat, rs.getDouble("x_lon"));
+            ExactVenueResponse exact = null;
+            if (rs.getBoolean("x_shown")) {
+                double xLat = rs.getDouble("x_lat");
+                Double lat = rs.wasNull() ? null : xLat;
+                double xLon = rs.getDouble("x_lon");
+                Double lon = rs.wasNull() ? null : xLon;
+                exact = new ExactVenueResponse(rs.getString("x_label"), rs.getString("x_address"), lat, lon);
+            }
             venues.add(new PublicProviderResponse.VenueResponse(
                     new PlaceResponse(rs.getInt("city_id"), rs.getString("city_name"), rs.getInt("district_id"),
                             rs.getString("district_name"), rs.getString("neighborhood_name")),
                     exact, rs.getBoolean("is_primary"), accessibility.getOrDefault(id, new EnumMap<>(AccessibilityFeature.class)),
-                    rs.getString("other_accessibility_text")));
+                    rs.getString("other_accessibility_text"), stops.getOrDefault(id, List.of())));
         });
         return venues;
     }

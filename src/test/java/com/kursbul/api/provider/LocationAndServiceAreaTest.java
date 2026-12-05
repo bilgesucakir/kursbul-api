@@ -181,7 +181,7 @@ class LocationAndServiceAreaTest extends ProviderTestBase {
     }
 
     @Test
-    void transitStopsAreManualAndBelongToTheirLocation() throws Exception {
+    void transitStopsAreManualByDefaultAndBelongToTheirLocation() throws Exception {
         Login owner = manager();
         String providerId = read(createProvider(owner, "CLUB"), "$.id");
         String locA = read(createLocation(owner, providerId, true), "$.id");
@@ -202,10 +202,10 @@ class LocationAndServiceAreaTest extends ProviderTestBase {
         mvc.perform(authed(get(urlB), owner.token())).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(authed(get("/api/v1/providers/" + providerId + "/locations/" + locA), owner.token()))
                 .andExpect(jsonPath("$.transitStops.length()").value(2));
-        // Validation: the source cannot be set by the client.
+        // Validation: GTFS cannot be sent by the client (OSM and MANUAL can, see GeocodingTest / TransitSuggestionsTest).
         assertThat(postAs(owner, urlA, "{\"stopName\":\"x\",\"mode\":\"ROCKET\"}").getResponse().getStatus()).isEqualTo(400);
         assertThat(postAs(owner, urlA, "{\"stopName\":\"x\",\"mode\":\"BUS\",\"distanceM\":-5}").getResponse().getStatus()).isEqualTo(400);
-        assertThat(postAs(owner, urlA, "{\"stopName\":\"x\",\"mode\":\"BUS\",\"source\":\"OSM\"}").getResponse().getStatus()).isEqualTo(400);
+        assertThat(postAs(owner, urlA, "{\"stopName\":\"x\",\"mode\":\"BUS\",\"source\":\"GTFS\"}").getResponse().getStatus()).isEqualTo(400);
 
         // A stop is deleted only through its own location.
         mvc.perform(authed(delete(urlB + "/" + stopId), owner.token()))

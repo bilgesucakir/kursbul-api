@@ -94,10 +94,24 @@ A provider can have several. Each course takes place at one of them (or, for ind
 | Name / label | | e.g. "Kadıköy branch", "X Sports Hall", "Y Music School" |
 | Address | ✅ | |
 | City / district | ✅ | Needed for search without GPS |
-| Coordinates (lat/lng) | ✅ (for "near me") | Picked on a map or geocoded from the address |
+| Coordinates (lat/lng) | ✅ to show the exact address | **Never typed by the provider**: suggested from the address (OpenStreetMap Nominatim, through our server) and dragged on a map. Without them only the ilçe centre is stored (`has_coordinates` false). See "Venue form flow" below |
 | Is primary | | One location can be marked primary |
 | **Accessibility features** | ✅ **answering is required** | See "Venue accessibility" below |
-| **Nearby public transport** | | e.g. "M4 Kozyatağı (350 m) · 500T bus (120 m) · Vapur Kadıköy pier (800 m)", with a wheelchair flag per stop where known. Suggested automatically (OpenStreetMap + city transit feeds), then confirmed or edited by the provider. See [research/public-transport-data.md](research/public-transport-data.md). Approved for the first release. **Built:** locations, accessibility answers and manual transit stops (doc 15). **To be built:** the automatic suggestions. |
+| **Nearby public transport** | | e.g. "M4 Kozyatağı (350 m) · 500T bus (120 m) · Vapur Kadıköy pier (800 m)", with a wheelchair flag per stop where known. Suggested automatically from OpenStreetMap (Overpass, one query around the pin; city transit feeds later), then ticked and kept by the provider. See [research/public-transport-data.md](research/public-transport-data.md). Approved for the first release. **Built:** locations, accessibility answers and manual transit stops (doc 15). **Suggestions built 2026-12-05 (doc 15)**: only what the provider ticks is saved. |
+
+
+### Venue form flow (decided 2026-12-05, `feature/venue-location`, docs 15 and 18)
+
+Providers never type coordinates or look up transit stops by hand.
+
+1. **Type the address** (`addressLine`) and pick il, ilçe and mahalle (mandatory).
+2. **Suggested pin:** the UI calls `POST /providers/{id}/locations/geocode` (address text + mahalle) and shows the first candidate as a pin on a map (OpenStreetMap data, "© OpenStreetMap contributors" shown). Up to 5 candidates, only inside the chosen il. Nothing is saved yet. If the search finds nothing or is unavailable (502 / 503), the map is centred on the ilçe and the provider places the pin by hand.
+3. **Drag to correct:** the provider drags the pin to the real entrance. The final latitude and longitude are sent with the normal location create or update (`has_coordinates` becomes true).
+4. **"Show exact address" needs a pin.** The switch can only be saved on when the venue has coordinates (400 `COORDINATES_REQUIRED` otherwise, 400 `COORDINATES_OUTSIDE_DISTRICT` if the pin is more than 60 km from the ilçe). Only venues that show the exact address are on the public map.
+5. **Suggested stops:** once the venue has a pin, the UI calls `GET .../locations/{id}/transit-stops/suggestions` and lists the stops within 800 m (name, mode, distance, lines, wheelchair), nearest first.
+6. **Tick to keep:** the provider ticks the stops to keep; each one is saved through the add-transit-stop route with `source = OSM` (confirmed by the provider). Nothing is saved automatically; the public course page shows saved stops only. On the public course page and the provider page the saved stops are shown only for venues that show their exact address (a hidden venue shows no stops, they would reveal its place); the point of a pin is shown only for a real pin.
+
+Old venues that show their address but have no pin keep working but are not on the map until their next update brings coordinates.
 
 ### Venue accessibility (decided 2026-11-28)
 
