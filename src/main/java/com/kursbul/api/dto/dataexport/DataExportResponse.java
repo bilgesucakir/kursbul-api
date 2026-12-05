@@ -34,7 +34,8 @@ public record DataExportResponse(
         List<Session> sessions,
         List<ProviderMembership> providerMemberships,
         List<Device> devices,
-        List<CourseSpaceRead> courseSpaceReads) {
+        List<CourseSpaceRead> courseSpaceReads,
+        List<SavedCourse> savedCourses) {
 
     public static final int FORMAT_VERSION = 1;
 
@@ -108,6 +109,10 @@ public record DataExportResponse(
 
     /** The account's own "read" marks in a course space: {@code itemType} is ANNOUNCEMENT or EVENT, with the item id and the time. */
     public record CourseSpaceRead(String itemType, UUID itemId, Instant readAt) {
+    }
+
+    /** A course the account saved ("Kaydettiklerim"): the id, the name the course has now, when it was saved and whether it is public now ({@code visible}; the list in the app shows only those). It is the account's own data, so hidden ones are listed too. */
+    public record SavedCourse(UUID courseId, String courseName, Instant savedAt, boolean visible) {
     }
 
     /** A push registration: platform and dates, never the token. */

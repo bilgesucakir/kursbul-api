@@ -301,7 +301,6 @@ class PublicSearchPrivacyTest extends SearchTestBase {
                 "/api/v1/providers/" + providerId + "/invitations",
                 "/api/v1/accounts/" + owner.accountId(),
                 "/api/v1/accounts/" + owner.accountId() + "/provider",
-                "/api/v1/reference/cities",
                 "/api/v1/courses/" + visibleCourse,
                 "/api/v1/courses",
                 "/api/v1/courses/search/extra",

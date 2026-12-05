@@ -1,0 +1,21 @@
+meta {
+  name: Save course
+  type: http
+  seq: 13
+}
+
+put {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/saved-courses/{{courseId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Saves a course to apply later (Kaydettiklerim). Self only, idempotent (204 again). Only a course that is public now: otherwise 404 COURSE_NOT_FOUND, like an unknown id. At most 500 per account (409 SAVED_COURSES_LIMIT), 120 changes a minute (429 TOO_MANY_REQUESTS). Set courseId first (a course from the search).
+}

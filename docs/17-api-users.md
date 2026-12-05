@@ -14,6 +14,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13), exc
 | `GET /api/v1/accounts/{accountId}/sessions`, `DELETE .../sessions/{sessionId}` | **self only** | list / 204 (doc 13 "Settings") |
 | `POST .../email-change/code`, `POST .../email-change`, `POST .../email-change/confirm` | **self only** | 202 / 202 / 204 (doc 13 "Settings") |
 | `GET /api/v1/accounts/{accountId}/blocks` | **self only** | 200 `[{providerId, providerName, conversationId, blockedAt}]` |
+| `GET /api/v1/accounts/{accountId}/saved-courses`, `GET .../saved-courses/ids`, `PUT` and `DELETE .../saved-courses/{courseId}` | **self only** | list / ids / 204 / 204, see "Saved courses" |
 | `GET /api/v1/accounts/{accountId}/branch-interests` | self, admin | 200 `[{id, slug, nameTr, nameEn, type}]` |
 | `PUT /api/v1/accounts/{accountId}/branch-interests` `{branchIds}` | **self only** | 200 the new list |
 
@@ -86,12 +87,14 @@ Shape (`formatVersion` 1; new fields may be added, a changed meaning raises the 
   "sessions": [ { "id", "createdAt", "lastUsedAt", "deviceLabel", "current" } ],
   "providerMemberships": [ { "providerId", "providerName", "role", "joinedAt" } ],
   "devices": [ { "platform", "createdAt", "lastSeenAt" } ],
-  "courseSpaceReads": [ { "itemType": "ANNOUNCEMENT|EVENT", "itemId", "readAt" } ] }
+  "courseSpaceReads": [ { "itemType": "ANNOUNCEMENT|EVENT", "itemId", "readAt" } ],
+  "savedCourses": [ { "courseId", "courseName", "savedAt", "visible" } ] }
 ```
 
 - There is **no separate applicant record** in the data model: the applicant is inside each application. The health data is **decrypted** (it is the person's own data).
 - **Provider side of chat is shown by name only**: a provider message has `side: PROVIDER` and `senderName` = the provider's name, never the manager's name or email. Provider memberships hold the role and the provider name only.
 - **Never in the file:** password hashes, refresh or access tokens, one-time codes, device push tokens, IP addresses (none are stored), other people's accounts, the activity log (users see nothing of it, doc 11) and admin notes on reports.
+- `savedCourses` is the account's own list, newest saved first, with the course name as it is now and a `visible` flag (false when the course is not public now); hidden ones are included because it is the account's own data. The activity entry `ACCOUNT_DATA_EXPORTED` also counts them (`savedCourses`).
 - It is built inside one read transaction, in memory. For the data volume of one account that is fine; a file too large for that would need streaming (not planned).
 
 ## Branch interests
@@ -108,13 +111,31 @@ Shape (`formatVersion` 1; new fields may be added, a changed meaning raises the 
 
 The list answer is sorted by branch id: `id, slug, nameTr, nameEn, type` (`type` is the course type, e.g. `SPORTS`). Activity log `ACCOUNT_INTERESTS_UPDATED` (only when the set changed) holds the count. The rows are deleted with the account (database cascade, doc 12 deletion map).
 
+## Saved courses ("Kaydettiklerim", V21)
+
+A user saves courses to apply later ([doc 03](03-users-and-applicants.md) "Saved courses"). Code: area `savedcourse` (`SavedCourseController`, `SavedCourseService` + `SavedCourseServiceImpl`, `dto/savedcourse`), table `saved_course` (doc 12, no entity: plain SQL like the read marks), settings `kursbul.saved-courses.max` (500) and `kursbul.rate-limit.saved-courses-per-account-per-minute` (120). Tests: `savedcourse/SavedCourseTest`, `SavedCourseLimitsTest`, the saveCount test in `ProviderStatsTest`, the routes in `IdorMatrixTest`. All routes are **self only** (`@access.isSelf`; an admin gets 403 too) and need a verified email.
+
+| Route | Answer |
+|---|---|
+| `PUT /api/v1/accounts/{accountId}/saved-courses/{courseId}` | 204, **idempotent** (saving again keeps the first `savedAt`). Only a course that is **public now** (`PublicVisibility.COURSE_PUBLIC`: published, provider active with an active manager) can be saved; any other id (draft, archived, hidden provider, unknown) is the same 404 `COURSE_NOT_FOUND`. At most **500** per account (**every row counts, hidden courses included**, so hidden saves cannot grow without bound): the next new one is 409 `SAVED_COURSES_LIMIT` (saving one that is already saved is still 204). 429 above 120 changes a minute |
+| `DELETE /api/v1/accounts/{accountId}/saved-courses/{courseId}` | 204, **idempotent**: also when it was not saved or the course does not exist. Works on a course that is hidden now (it is not in the list, but a client may still know the id). Shares the 120 a minute limit with `PUT` |
+| `GET /api/v1/accounts/{accountId}/saved-courses?page=0&size=20` | 200 `PageResponse` (size up to 100), **newest saved first**. Item: `{savedAt, card}`. `card` is the **same card the public search returns** (`CourseCardResponse`, built by the same `CourseCardQueries`, with distance null). A course that is **not public now** (unpublished, archived, provider hidden) is **not returned at all** and `totalElements` does not count it; the row is **kept** in `saved_course` and the course shows up again, with its original `savedAt`, when it is public again. Nothing is deleted when a course is hidden |
+| `GET /api/v1/accounts/{accountId}/saved-courses/ids` | 200 `{courseIds: [...]}`: the saved courses that are **public now** (hidden ones left out), newest first (max 500, no paging), for the hearts on search results and the map |
+
+- **Public search stays anonymous.** `/courses/search`, `/courses/map` and the public pages ignore tokens and have **no `saved` flag**; the client calls `/ids` and draws the hearts itself.
+- No activity log entry per save or removal (like read marks, doc 20). Nothing is logged with a name or an email.
+- **Deleted vs hidden:** a course that is **deleted** takes every saved-course row with it (database cascade, a real delete); a course that is **unpublished, archived or hidden** (provider suspended) keeps the rows, they are just not listed, and they are back when the course is public again. The rows are also deleted with the account (cascade, doc 12). The provider side gets only `saveCount` per course in the stats overview ([doc 22](22-api-stats-and-activity.md)), never who.
+- Providers, managers and admins accounts may save courses too (the doc says "users"; the safe, simple option: no account-type check).
+
 ## Error codes (new in this step)
 
 | Status | Codes |
 |---|---|
 | 400 | `VALIDATION_FAILED`, `INVALID_REQUEST`, `INVALID_PHONE`, `HOME_LOCATION_INCOMPLETE`, `UNKNOWN_CITY`, `UNKNOWN_DISTRICT`, `UNKNOWN_NEIGHBORHOOD`, `UNKNOWN_BRANCH` |
 | 403 | `FORBIDDEN` (someone else's account, or an admin writing), `EMAIL_NOT_VERIFIED`, `INTERESTS_FOR_USERS_ONLY` |
-| 404 | `NOT_FOUND` (an admin on a missing account) |
+| 404 | `NOT_FOUND` (an admin on a missing account), `COURSE_NOT_FOUND` (saving a course that is not public) |
+| 409 | `SAVED_COURSES_LIMIT` |
+| 429 | `TOO_MANY_REQUESTS` (saving or removing too fast) |
 
 ## IDOR protection
 

@@ -1,0 +1,21 @@
+meta {
+  name: Saved course ids
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/saved-courses/ids
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  {courseIds: [...]}: the saved courses that are public now, for the hearts on search results and the map. Self only.
+}

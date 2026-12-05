@@ -47,9 +47,10 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *                        providers/{p}/conversations GET . /{conv} GET . /{conv}/messages GET,POST . /{conv}/read,block,unblock POST . providers/{p}/applications/{app}/conversation POST
  * account settings (KVKK step)  accounts/{a}/sessions GET . /sessions/{sessionId} DELETE . /email-change/code POST . /email-change POST .
  *                        /email-change/confirm POST . /blocks GET . /data-export GET
+ * saved courses       accounts/{a}/saved-courses GET . /ids GET . /{courseId} PUT,DELETE
  * exports (step 9c)     providers/{p}/courses/{course}/exports/applicants.xlsx GET . providers/{p}/exports/stats.xlsx GET . providers/{p}/exports/summary.pdf GET
- * provider-invitations/accept (a token, no id), POST /providers (no id) and the reference data (no owner) are only
- * checked for "401 without a token".
+ * provider-invitations/accept (a token, no id) and POST /providers (no id) are only checked for "401 without a token".
+ * The reference data has no owner and is public since 2026-12-05 (doc 14): checked for "200 / 404 without a token".
  * </pre>
  * What is checked:
  * <ol>
@@ -1210,6 +1211,69 @@ class IdorMatrixTest extends ProviderTestBase {
         }
     }
 
+    // ---------------------------------------------------------------- 5f. saved courses (Kaydettiklerim)
+
+    private List<Route> savedRoutes() {
+        String a = "/api/v1/accounts/{a}/saved-courses";
+        return List.of(
+                new Route("GET saved-courses", "GET", a, null),
+                new Route("GET saved-courses/ids", "GET", a + "/ids", null),
+                new Route("PUT saved-course", "PUT", a + "/{c}", null),
+                new Route("DELETE saved-course", "DELETE", a + "/{c}", null));
+    }
+
+    private static String savedFill(String path, String accountId, String courseId) {
+        return path.replace("{a}", accountId).replace("{c}", courseId);
+    }
+
+    private String savedSnapshot(Login who) {
+        return jdbc.queryForList("select course_id::text || '@' || saved_at::text from saved_course where account_id = ?::uuid order by course_id", String.class,
+                who.accountId()).toString();
+    }
+
+    @Test
+    void savedCourseRoutesOnAnotherAccountIdAreRefusedAndNothingChanges() throws Exception {
+        // B saved P2's course (a row of B, inserted directly so the matrix does not depend on the save route).
+        jdbc.update("insert into saved_course (account_id, course_id) values (?::uuid, ?::uuid) on conflict do nothing", userB.accountId(), p2.courseId());
+        String before = savedSnapshot(userB);
+        String aBefore = savedSnapshot(userA);
+        List<String> problems = new ArrayList<>();
+        Set<String> secrets = Set.of(userB.email(), p2.courseId());
+        for (Route r : savedRoutes()) {
+            String url = savedFill(r.path(), userB.accountId(), p2.courseId());
+            expect(problems, "userA", r, url, userA.token(), 403, "FORBIDDEN", secrets);
+            // Self only: an admin is refused as well, also on the reads.
+            expect(problems, "admin", r, url, admin.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "owner of P2", r, url, p2.owner().token(), 403, "FORBIDDEN", secrets);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(savedSnapshot(userB)).isEqualTo(before);
+        assertThat(savedSnapshot(userA)).isEqualTo(aBefore);
+    }
+
+    @Test
+    void myOwnSavedCoursesNeverShowOrChangeSomeoneElsesAndTheReadsWorkForTheOwner() throws Exception {
+        jdbc.update("insert into saved_course (account_id, course_id) values (?::uuid, ?::uuid) on conflict do nothing", userB.accountId(), p2.courseId());
+        String before = savedSnapshot(userB);
+        String a = "/api/v1/accounts/" + userA.accountId() + "/saved-courses";
+        // A's list and ids never hold B's course; A removing the same course id removes nothing of B.
+        assertThat(send(userA.token(), "GET", a, null).getResponse().getContentAsString()).doesNotContain(p2.courseId());
+        assertThat(send(userA.token(), "GET", a + "/ids", null).getResponse().getContentAsString()).doesNotContain(p2.courseId());
+        assertThat(send(userA.token(), "DELETE", a + "/" + p2.courseId(), null).getResponse().getStatus()).isEqualTo(204);
+        assertThat(savedSnapshot(userB)).isEqualTo(before);
+        // An unknown course id under my own account is the usual 404, and saves nothing.
+        MvcResult unknown = send(userA.token(), "PUT", a + "/" + UUID.randomUUID(), null);
+        assertThat(unknown.getResponse().getStatus()).isEqualTo(404);
+        // Positive control: B's own reads work and show the course.
+        for (Route r : savedRoutes()) {
+            if (r.method().equals("GET")) {
+                MvcResult res = send(userB.token(), "GET", savedFill(r.path(), userB.accountId(), p2.courseId()), null);
+                assertThat(res.getResponse().getStatus()).as(r.name()).isEqualTo(200);
+                assertThat(res.getResponse().getContentAsString()).as(r.name()).contains(p2.courseId());
+            }
+        }
+    }
+
     // ---------------------------------------------------------------- 6. no token
 
     @Test
@@ -1223,6 +1287,9 @@ class IdorMatrixTest extends ProviderTestBase {
         }
         for (Route r : settingsRoutes()) {
             expect(problems, "anonymous", r, settingsFill(r.path(), userB.accountId(), UUID.randomUUID().toString()), null, 401, "UNAUTHENTICATED", Set.of(userB.email()));
+        }
+        for (Route r : savedRoutes()) {
+            expect(problems, "anonymous", r, savedFill(r.path(), userB.accountId(), p2.courseId()), null, 401, "UNAUTHENTICATED", Set.of(userB.email()));
         }
         ensureSpaces();
         for (Route r : spaceAccountRoutes()) {
@@ -1245,8 +1312,10 @@ class IdorMatrixTest extends ProviderTestBase {
         for (String ref : List.of("/cities", "/cities/1/districts", "/districts/1/neighborhoods", "/course-types", "/branch-categories", "/branches",
                 "/branches/1", "/disability-types", "/lesson-formats")) {
             MvcResult res = send(null, "GET", "/api/v1/reference" + ref, null);
-            if (res.getResponse().getStatus() != 401) {
-                problems.add("anonymous -> GET reference" + ref + ": expected 401 but got " + res.getResponse().getStatus());
+            // Reference data is public since 2026-12-05 (doc 14): no owner, read only.
+            int status = res.getResponse().getStatus();
+            if (status != 200 && status != 404) {
+                problems.add("anonymous -> GET reference" + ref + ": expected 200 or 404 but got " + status);
             }
         }
         assertThat(problems).isEmpty();

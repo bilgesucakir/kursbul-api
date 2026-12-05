@@ -47,7 +47,7 @@ The courses in the stats are the provider's **PUBLISHED and ARCHIVED** courses (
 
 ### overview
 
-`{period, courses[], totals}`. A row per course: `courseId, name, type, capacity, acceptedViaApp` (accepted ever, whole life), `applications` (submitted in the period), the **current status** of that cohort (`submitted, inReview, waitingForTryout` (only courses with tryouts, else null)`, rejected {total, byReason}` with the reasons `DID_NOT_ATTEND_TRYOUT, AGE_NOT_SUITABLE, TRYOUT_RESULT, COURSE_FULL, OTHER, NONE`), `leftOrRemoved` (by `final_status_at` in the period), `pageViews`, `popularityRank`. Rank: competition rank (ties share) by applications, then page views, **among the rows shown**.
+`{period, courses[], totals}`. A row per course: `courseId, name, type, capacity, acceptedViaApp` (accepted ever, whole life), `applications` (submitted in the period), the **current status** of that cohort (`submitted, inReview, waitingForTryout` (only courses with tryouts, else null)`, rejected {total, byReason}` with the reasons `DID_NOT_ATTEND_TRYOUT, AGE_NOT_SUITABLE, TRYOUT_RESULT, COURSE_FULL, OTHER, NONE`), `leftOrRemoved` (by `final_status_at` in the period), `pageViews`, `saveCount` (**now**: how many accounts have the course saved, "Kaydettiklerim", doc 17; a count of the `saved_course` rows of the provider's own course (hidden saves included), never who, and not limited to the period; the totals add it up), `popularityRank`. Rank: competition rank (ties share) by applications, then page views, **among the rows shown**.
 
 ### funnel
 

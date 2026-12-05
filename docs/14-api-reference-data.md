@@ -2,7 +2,7 @@
 
 Area `reference` (`controller/reference`, `service/reference` + `service/reference/impl`, `dto/reference`). Code: `ReferenceDataController`, `ReferenceDataService`.
 
-All endpoints are `GET`, return JSON, and need a logged-in, **email-verified** account like everything else (no token: 401 `UNAUTHENTICATED`-style error body; unverified: 403 `EMAIL_NOT_VERIFIED`, see doc 13). They return DTO records, never entities. Inactive branches, sub-branches and categories are left out.
+All endpoints are `GET`, return JSON and are **public** (no token needed, owner decision 2026-12-05): the public course search needs the cities, districts, neighborhoods and branches for its filters before anyone logs in. Nothing here is personal data. Per-IP rate limit `kursbul.rate-limit.public-read-per-ip` (300 / minute, the same limit as the public course and provider pages), bucket `reference-ip`; over the limit: 429. They return DTO records, never entities. Inactive branches, sub-branches and categories are left out.
 
 | Endpoint | Response item | Order |
 |---|---|---|
@@ -34,7 +34,7 @@ Reference data only changes through migrations, so it is cached in memory:
 
 - `ReferenceDataService` builds each list on first use and keeps it in a `ConcurrentHashMap` until the app restarts (a deploy with a new migration restarts it). No cache library, no `@EnableCaching`, no expiry logic. Branches (with sub-branches and aliases) are one snapshot built from three queries and grouped in memory (no N+1); filters are applied to that snapshot. Unknown ids throw before anything is stored.
 - Lists are sorted with a `java.text.Collator` for `tr-TR`, so Ç, Ğ, İ, Ö, Ş, Ü sort the Turkish way.
-- Every response carries `Cache-Control: max-age=3600, private`. `private` because the responses need a login, so shared caches (proxies, CDNs) must not store them. Clients can reuse a list for an hour.
+- Every response carries `Cache-Control: max-age=3600, public`: the lists are the same for everyone, so browsers and shared caches (Cloudflare) may keep them for an hour.
 - If reference data is ever edited at runtime (an admin tool), the cache needs an eviction step; today there is none by design.
 
 ## Tests

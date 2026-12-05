@@ -23,11 +23,12 @@ public record OverviewResponse(PeriodResponse period, List<CourseRow> courses, T
      * @param rejected          period: rejected in the period, with the reasons
      * @param leftOrRemoved     period: students who left or were removed in the period
      * @param pageViews         period: views of the public course page
+     * @param saveCount         now: how many accounts have this course saved (a count only, never who; doc 22)
      * @param popularityRank    1 = most popular among the rows shown (most applications, then most page views); ties share a rank
      */
     public record CourseRow(UUID courseId, String name, CourseType type, LessonFormat lessonFormat, CourseStatus status, Integer capacity,
                             long acceptedViaApp, long applications, long submitted, long inReview, Long waitingForTryout,
-                            Rejected rejected, long leftOrRemoved, long pageViews, int popularityRank) {
+                            Rejected rejected, long leftOrRemoved, long pageViews, long saveCount, int popularityRank) {
     }
 
     /** {@code byReason} always has every {@code RejectionReason} plus {@code NONE} (no reason given). */
@@ -36,6 +37,6 @@ public record OverviewResponse(PeriodResponse period, List<CourseRow> courses, T
 
     /** Sums over the rows shown. {@code capacity} adds only the courses that have one. */
     public record Totals(Long capacity, long acceptedViaApp, long applications, long submitted, long inReview, long waitingForTryout,
-                         long rejected, long leftOrRemoved, long pageViews) {
+                         long rejected, long leftOrRemoved, long pageViews, long saveCount) {
     }
 }

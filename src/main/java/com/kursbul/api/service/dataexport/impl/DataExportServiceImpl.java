@@ -20,6 +20,7 @@ import com.kursbul.api.dto.dataexport.DataExportResponse.NotificationPreference;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Profile;
 import com.kursbul.api.dto.dataexport.DataExportResponse.ProviderMembership;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Report;
+import com.kursbul.api.dto.dataexport.DataExportResponse.SavedCourse;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Session;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Tryout;
 import com.kursbul.api.entity.account.AccountEntity;
@@ -37,6 +38,7 @@ import com.kursbul.api.service.chat.BlockedProviderService;
 import com.kursbul.api.service.dataexport.DataExportService;
 import com.kursbul.api.util.FieldEncryptor;
 import com.kursbul.api.util.activitylog.ActivityActions;
+import com.kursbul.api.util.search.PublicVisibility;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -150,9 +152,13 @@ public class DataExportServiceImpl implements DataExportService {
                 """, (rs, n) -> new CourseSpaceRead(rs.getString("item_type"), rs.getObject("item_id", UUID.class), instant(rs, "read_at")),
                 accountId, accountId);
 
+        List<SavedCourse> savedCourseList = jdbc.query("select sc.course_id, c.name, sc.saved_at, (" + PublicVisibility.COURSE_PUBLIC + ") as visible "
+                + "from saved_course sc join course c on c.id = sc.course_id join provider p on p.id = c.provider_id "
+                + "where sc.account_id = ? order by sc.saved_at desc, sc.course_id", (rs, n) -> new SavedCourse(rs.getObject("course_id", UUID.class), rs.getString("name"), instant(rs, "saved_at"), rs.getBoolean("visible")), accountId);
+
         DataExportResponse out = new DataExportResponse(DataExportResponse.FORMAT_VERSION, clock.instant(), account, profile, identityList, interests,
                 applicationList, consentList, preferences, notificationList, threads, reportList, blocks.list(accountId), sessionList, memberships, devices,
-                spaceReads);
+                spaceReads, savedCourseList);
 
         // Counts per section only: never a value (doc 11).
         Map<String, Object> details = new LinkedHashMap<>();
@@ -165,6 +171,7 @@ public class DataExportServiceImpl implements DataExportService {
         details.put("reports", reportList.size());
         details.put("sessions", sessionList.size());
         details.put("courseSpaceReads", spaceReads.size());
+        details.put("savedCourses", savedCourseList.size());
         activity.record(accountId, Caller.isAdmin() ? ActorRole.ADMIN : ActorRole.USER, null, accountId,
                 ActivityActions.ACCOUNT_DATA_EXPORTED, ActivityActions.TARGET_ACCOUNT, accountId, details);
         return out;

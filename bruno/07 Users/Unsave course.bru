@@ -1,0 +1,21 @@
+meta {
+  name: Unsave course
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/saved-courses/{{courseId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Removes a course from Kaydettiklerim. Self only, idempotent: 204 also when it was not saved.
+}

@@ -53,7 +53,7 @@ public class OverviewStatsServiceImpl implements OverviewStatsService {
         StatsPeriod period = StatsPeriod.resolve(from, to, clock);
         List<Course> list = courses.load(providerId, filter);
         if (list.isEmpty()) {
-            return new OverviewResponse(PeriodResponse.of(period), List.of(), new Totals(null, 0, 0, 0, 0, 0, 0, 0, 0));
+            return new OverviewResponse(PeriodResponse.of(period), List.of(), new Totals(null, 0, 0, 0, 0, 0, 0, 0, 0, 0));
         }
         List<UUID> ids = StatsCourses.ids(list);
         MapSqlParameterSource p = new MapSqlParameterSource("ids", ids).addValue("from", period.startAt()).addValue("to", period.endAt())
@@ -83,12 +83,17 @@ public class OverviewStatsServiceImpl implements OverviewStatsService {
             views.put(rs.getObject("course_id", UUID.class), rs.getLong("n"));
         });
 
-        record Draft(Course course, Counts c, Map<String, Long> byReason, long views) {
+        Map<UUID, Long> saves = new HashMap<>();
+        jdbc.query("select course_id, count(*) as n from saved_course where course_id in (:ids) group by course_id", p, rs -> {
+            saves.put(rs.getObject("course_id", UUID.class), rs.getLong("n"));
+        });
+
+        record Draft(Course course, Counts c, Map<String, Long> byReason, long views, long saves) {
         }
         List<Draft> drafts = new ArrayList<>();
         for (Course c : list) {
             drafts.add(new Draft(c, counts.getOrDefault(c.id(), new Counts(0, 0, 0, 0, 0, 0)), rejected.getOrDefault(c.id(), reasons()),
-                    views.getOrDefault(c.id(), 0L)));
+                    views.getOrDefault(c.id(), 0L), saves.getOrDefault(c.id(), 0L)));
         }
         List<CourseRow> rows = new ArrayList<>();
         // Most applications first, then most page views.
@@ -99,14 +104,14 @@ public class OverviewStatsServiceImpl implements OverviewStatsService {
             long rejectedTotal = d.byReason().values().stream().mapToLong(Long::longValue).sum();
             rows.add(new CourseRow(d.course().id(), d.course().name(), d.course().type(), d.course().lessonFormat(), d.course().status(),
                     d.course().capacity(), d.c().accepted(), d.c().applications(), d.c().submitted(), d.c().inReview(),
-                    d.course().sportsTryout() ? d.c().tryout() : null, new Rejected(rejectedTotal, d.byReason()), d.c().leftRemoved(), d.views(), rank));
+                    d.course().sportsTryout() ? d.c().tryout() : null, new Rejected(rejectedTotal, d.byReason()), d.c().leftRemoved(), d.views(), d.saves(), rank));
         }
         return new OverviewResponse(PeriodResponse.of(period), rows, totals(rows));
     }
 
     private static Totals totals(List<CourseRow> rows) {
         Long capacity = null;
-        long accepted = 0, applications = 0, submitted = 0, inReview = 0, tryout = 0, rejected = 0, left = 0, views = 0;
+        long accepted = 0, applications = 0, submitted = 0, inReview = 0, tryout = 0, rejected = 0, left = 0, views = 0, saves = 0;
         for (CourseRow r : rows) {
             if (r.capacity() != null) {
                 capacity = (capacity == null ? 0 : capacity) + r.capacity();
@@ -119,8 +124,9 @@ public class OverviewStatsServiceImpl implements OverviewStatsService {
             rejected += r.rejected().total();
             left += r.leftOrRemoved();
             views += r.pageViews();
+            saves += r.saveCount();
         }
-        return new Totals(capacity, accepted, applications, submitted, inReview, tryout, rejected, left, views);
+        return new Totals(capacity, accepted, applications, submitted, inReview, tryout, rejected, left, views, saves);
     }
 
 }
