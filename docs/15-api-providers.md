@@ -1,6 +1,6 @@
 # 15. API: providers, managers, locations, service areas
 
-Status: built (branch `feature/providers`, API step 2). Schema: [12-data-model.md](12-data-model.md) section 3 and 4, migration `V9__providers.sql`. Requirements: [02-provider-and-course.md](02-provider-and-course.md). Code: `com.kursbul.api.provider` and `com.kursbul.api.location` (`controller`, `service`, `dto`), `activitylog.service.ActivityLogService`.
+Status: built (branch `feature/providers`, API step 2). Schema: [12-data-model.md](12-data-model.md) section 3 and 4, migration `V9__providers.sql`. Requirements: [02-provider-and-course.md](02-provider-and-course.md). Code: the areas `provider` and `location` (`controller/<area>`, `service/<area>` + `service/<area>/impl`, `dto/<area>`), `service/activitylog/ActivityLogService`.
 
 Every endpoint needs a logged-in account with a **verified email** (doc 13). JSON only, unknown fields are 400 `INVALID_REQUEST`. No `/me`: ids are in the path and checked on the server. Request bodies are explicit DTOs: owner, plan, logo, ids and `source` of a transit stop can never be set by the client.
 

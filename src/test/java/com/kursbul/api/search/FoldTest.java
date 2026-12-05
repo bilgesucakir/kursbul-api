@@ -2,8 +2,8 @@ package com.kursbul.api.search;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kursbul.api.common.text.Text;
 import com.kursbul.api.support.PostgisTestBase;
+import com.kursbul.api.util.Text;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

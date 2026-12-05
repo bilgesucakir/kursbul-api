@@ -1,6 +1,6 @@
 package com.kursbul.api.support;
 
-import com.kursbul.api.auth.social.AppleAuthClient;
+import com.kursbul.api.client.AppleAuthClient;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;

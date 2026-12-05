@@ -1,6 +1,14 @@
 package com.kursbul.api.entity.course;
 
 import com.kursbul.api.entity.common.AuditedEntity;
+import com.kursbul.api.entity.course.enums.BillingPeriod;
+import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
+import com.kursbul.api.entity.course.enums.CourseGender;
+import com.kursbul.api.entity.course.enums.CourseLevel;
+import com.kursbul.api.entity.course.enums.CourseStatus;
+import com.kursbul.api.entity.course.enums.LessonFormat;
+import com.kursbul.api.entity.course.enums.LocationMode;
+import com.kursbul.api.entity.course.enums.PeriodType;
 import com.kursbul.api.entity.location.LocationEntity;
 import com.kursbul.api.entity.provider.ProviderEntity;
 import com.kursbul.api.entity.reference.BranchEntity;
@@ -25,14 +33,6 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.type.SqlTypes;
-import com.kursbul.api.entity.course.enums.BillingPeriod;
-import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
-import com.kursbul.api.entity.course.enums.CourseGender;
-import com.kursbul.api.entity.course.enums.CourseLevel;
-import com.kursbul.api.entity.course.enums.CourseStatus;
-import com.kursbul.api.entity.course.enums.LessonFormat;
-import com.kursbul.api.entity.course.enums.LocationMode;
-import com.kursbul.api.entity.course.enums.PeriodType;
 
 /**
  * One concrete offering of a provider (doc 12, section 6).

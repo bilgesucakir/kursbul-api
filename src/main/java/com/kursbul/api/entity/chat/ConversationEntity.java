@@ -1,6 +1,7 @@
 package com.kursbul.api.entity.chat;
 
 import com.kursbul.api.entity.account.AccountEntity;
+import com.kursbul.api.entity.chat.enums.ChatSide;
 import com.kursbul.api.entity.common.CreatedEntity;
 import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.entity.provider.ProviderEntity;
@@ -16,7 +17,6 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
-import com.kursbul.api.entity.chat.enums.ChatSide;
 
 /**
  * One chat thread per user-provider pair (doc 12, section 10, Q-DM4).

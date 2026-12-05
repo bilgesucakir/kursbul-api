@@ -2,10 +2,10 @@ package com.kursbul.api.stats;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kursbul.api.stats.dto.PrivateBucket;
-import com.kursbul.api.stats.dto.PrivateCount;
-import com.kursbul.api.stats.service.StatsPrivacy;
-import com.kursbul.api.stats.service.StatsPrivacy.Band;
+import com.kursbul.api.dto.stats.PrivateBucket;
+import com.kursbul.api.dto.stats.PrivateCount;
+import com.kursbul.api.util.stats.StatsPrivacy;
+import com.kursbul.api.util.stats.StatsPrivacy.Band;
 import java.util.List;
 import org.junit.jupiter.api.Test;
 

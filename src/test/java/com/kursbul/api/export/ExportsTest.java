@@ -3,9 +3,9 @@ package com.kursbul.api.export;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
-import com.kursbul.api.common.crypto.FieldEncryptor;
-import com.kursbul.api.common.time.StatsDays;
 import com.kursbul.api.support.SearchTestBase;
+import com.kursbul.api.util.FieldEncryptor;
+import com.kursbul.api.util.StatsDays;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -540,7 +540,7 @@ class ExportsTest extends SearchTestBase {
     @Test
     void theReportGeneratorNeverGetsPersonalFields() {
         // The data model: the PDF service depends on the aggregate stats services only; no repository, entity or encryption bean.
-        for (var f : com.kursbul.api.export.service.SummaryReportService.class.getDeclaredFields()) {
+        for (var f : com.kursbul.api.service.export.SummaryReportService.class.getDeclaredFields()) {
             String type = f.getType().getName();
             assertThat(type).doesNotStartWith("com.kursbul.api.repository").doesNotStartWith("com.kursbul.api.entity")
                     .doesNotContain("FieldEncryptor").doesNotContain("ApplicationMapper");

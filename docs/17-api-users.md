@@ -1,6 +1,6 @@
 # 17. API: users (profile, branch interests) and IDOR protection
 
-Status: built (branch `feature/users`, API step 4). Schema: [12-data-model.md](12-data-model.md) section 2 (`account`, `account_branch_interest`), **no migration needed**. Requirements: [03-users-and-applicants.md](03-users-and-applicants.md). Code: `com.kursbul.api.account` (`AccountController`, `BranchInterestController`, `AccountService`, `BranchInterestService`, `dto`), `activitylog.service.ActivityLogService`. Tests: `UserProfileTest` and the IDOR matrix `security/IdorMatrixTest`.
+Status: built (branch `feature/users`, API step 4). Schema: [12-data-model.md](12-data-model.md) section 2 (`account`, `account_branch_interest`), **no migration needed**. Requirements: [03-users-and-applicants.md](03-users-and-applicants.md). Code: the area `account` (`AccountController`, `BranchInterestController`, `AccountService`, `BranchInterestService`, `dto/account`), `service/activitylog/ActivityLogService`. Tests: `UserProfileTest` and the IDOR matrix `security/IdorMatrixTest`.
 
 Every endpoint needs a logged-in account with a **verified email** (doc 13), except `GET /accounts/{accountId}`, which an unverified account may still call. JSON only, unknown fields are 400 `INVALID_REQUEST`. No `/me`: the account id is in the path and checked on the server (`@access`).
 

@@ -1,5 +1,6 @@
 package com.kursbul.api.security;
 
+import com.kursbul.api.config.JwtConfig;
 import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.account.enums.AccountStatus;
 import com.kursbul.api.repository.account.AccountRepository;

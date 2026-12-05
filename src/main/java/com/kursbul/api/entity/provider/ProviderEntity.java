@@ -2,6 +2,8 @@ package com.kursbul.api.entity.provider;
 
 import com.kursbul.api.entity.common.AuditedEntity;
 import com.kursbul.api.entity.plan.PlanEntity;
+import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
+import com.kursbul.api.entity.provider.enums.ProviderType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -16,8 +18,6 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.type.SqlTypes;
-import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
-import com.kursbul.api.entity.provider.enums.ProviderType;
 
 /**
  * Whoever offers courses: club, school, municipality or individual (doc 12, section 3).

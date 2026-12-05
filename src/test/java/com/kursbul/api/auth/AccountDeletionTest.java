@@ -4,9 +4,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.kursbul.api.auth.dto.AuthResponse;
-import com.kursbul.api.auth.service.SessionService;
+import com.kursbul.api.dto.auth.AuthResponse;
 import com.kursbul.api.entity.account.enums.OneTimeCodePurpose;
+import com.kursbul.api.service.auth.SessionService;
 import com.kursbul.api.support.AuthTestBase;
 import java.util.UUID;
 import org.junit.jupiter.api.Test;

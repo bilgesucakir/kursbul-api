@@ -1,5 +1,6 @@
 package com.kursbul.api.entity.location;
 
+import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import jakarta.persistence.Column;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.EnumType;
@@ -7,7 +8,6 @@ import jakarta.persistence.Enumerated;
 import java.io.Serializable;
 import java.util.Objects;
 import java.util.UUID;
-import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 
 /**
  * Composite primary key of {@link LocationAccessibilityEntity}.

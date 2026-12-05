@@ -1,5 +1,6 @@
 package com.kursbul.api.entity.account;
 
+import com.kursbul.api.entity.account.enums.ConsentType;
 import com.kursbul.api.entity.application.ApplicationEntity;
 import com.kursbul.api.entity.common.CreatedEntity;
 import jakarta.persistence.Column;
@@ -13,7 +14,6 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
-import com.kursbul.api.entity.account.enums.ConsentType;
 
 /**
  * KVKK consents with the version of the text the person agreed to (doc 12, section 2).

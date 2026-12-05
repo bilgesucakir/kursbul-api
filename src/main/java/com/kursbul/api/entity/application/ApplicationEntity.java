@@ -1,8 +1,12 @@
 package com.kursbul.api.entity.application;
 
 import com.kursbul.api.entity.account.AccountEntity;
-import com.kursbul.api.entity.common.enums.Gender;
+import com.kursbul.api.entity.application.enums.ApplicantRelationship;
+import com.kursbul.api.entity.application.enums.ApplicationStatus;
+import com.kursbul.api.entity.application.enums.GuardianRelationship;
+import com.kursbul.api.entity.application.enums.RejectionReason;
 import com.kursbul.api.entity.common.UuidEntity;
+import com.kursbul.api.entity.common.enums.Gender;
 import com.kursbul.api.entity.course.CourseEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -19,10 +23,6 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.annotations.UpdateTimestamp;
-import com.kursbul.api.entity.application.enums.ApplicantRelationship;
-import com.kursbul.api.entity.application.enums.ApplicationStatus;
-import com.kursbul.api.entity.application.enums.GuardianRelationship;
-import com.kursbul.api.entity.application.enums.RejectionReason;
 
 /**
  * An applicant's request to join a course (doc 12, section 7).

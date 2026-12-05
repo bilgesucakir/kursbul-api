@@ -1,8 +1,8 @@
 package com.kursbul.api.repository.reference;
 
+import com.kursbul.api.entity.reference.DistrictEntity;
 import java.util.List;
 import java.util.Optional;
-import com.kursbul.api.entity.reference.DistrictEntity;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Spring Data repository for {@link DistrictEntity}. */

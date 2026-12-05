@@ -68,7 +68,7 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 
 ## Nightly clean-up job (built 2026-12-05)
 
-`retention.service.RetentionService`, started by `RetentionJob` every night at **04:15 Europe/Istanbul**, only when `kursbul.stats.jobs-enabled=true` (the same switch as the other jobs). Periods and size are in `kursbul.retention.*` (`ended-applications` 2y, `notifications` 90d, `activity-log` 2y, `chat-threads` 2y, `expired-codes` 1d, `batch-size` 1000, `cron`).
+`RetentionService` (`service/retention`, implementation in `service/retention/impl`), started by `RetentionJob` (`job`) every night at **04:15 Europe/Istanbul**, only when `kursbul.stats.jobs-enabled=true` (the same switch as the other jobs). Periods and size are in `kursbul.retention.*` (`ended-applications` 2y, `notifications` 90d, `activity-log` 2y, `chat-threads` 2y, `expired-codes` 1d, `batch-size` 1000, `cron`).
 
 | What | Deleted when | Children |
 |---|---|---|

@@ -1,6 +1,9 @@
 package com.kursbul.api.entity.location;
 
 import com.kursbul.api.entity.common.CreatedEntity;
+import com.kursbul.api.entity.location.enums.TransitMode;
+import com.kursbul.api.entity.location.enums.TransitSource;
+import com.kursbul.api.entity.location.enums.WheelchairAccess;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -15,9 +18,6 @@ import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.type.SqlTypes;
-import com.kursbul.api.entity.location.enums.TransitMode;
-import com.kursbul.api.entity.location.enums.TransitSource;
-import com.kursbul.api.entity.location.enums.WheelchairAccess;
 
 /**
  * Nearby public transport (doc 12, section 4).

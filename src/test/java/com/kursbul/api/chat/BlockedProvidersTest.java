@@ -3,11 +3,11 @@ package com.kursbul.api.chat;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
-import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
 import com.kursbul.api.support.ApplicationTestBase;
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.web.servlet.result.MockMvcResultMatchers;
 
 /** GET /accounts/{id}/blocks lists what the account blocked; blocking and unblocking stay on the existing chat routes. */
 class BlockedProvidersTest extends ApplicationTestBase {

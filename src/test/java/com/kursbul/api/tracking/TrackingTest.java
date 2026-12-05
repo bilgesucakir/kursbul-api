@@ -3,10 +3,10 @@ package com.kursbul.api.tracking;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
-import com.kursbul.api.common.time.StatsDays;
+import com.kursbul.api.job.NightlyStatsJob;
+import com.kursbul.api.service.tracking.DemandAggregationService;
 import com.kursbul.api.support.SearchTestBase;
-import com.kursbul.api.tracking.service.DemandAggregationService;
-import com.kursbul.api.tracking.service.NightlyStatsJob;
+import com.kursbul.api.util.StatsDays;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;

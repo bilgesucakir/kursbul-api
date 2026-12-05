@@ -2,6 +2,7 @@ package com.kursbul.api.entity.provider;
 
 import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.common.AbstractEntity;
+import com.kursbul.api.entity.provider.enums.ProviderMemberRole;
 import jakarta.persistence.Column;
 import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Entity;
@@ -17,7 +18,6 @@ import java.time.Instant;
 import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
-import com.kursbul.api.entity.provider.enums.ProviderMemberRole;
 
 /**
  * Managers of a provider and their level (doc 12, section 3). PK (provider_id, account_id).

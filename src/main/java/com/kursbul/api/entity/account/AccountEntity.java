@@ -1,5 +1,8 @@
 package com.kursbul.api.entity.account;
 
+import com.kursbul.api.entity.account.enums.AccountLanguage;
+import com.kursbul.api.entity.account.enums.AccountStatus;
+import com.kursbul.api.entity.account.enums.AccountType;
 import com.kursbul.api.entity.common.AuditedEntity;
 import com.kursbul.api.entity.reference.CityEntity;
 import com.kursbul.api.entity.reference.DistrictEntity;
@@ -13,13 +16,10 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 import java.time.Instant;
 import java.time.LocalDate;
-import com.kursbul.api.entity.account.enums.AccountLanguage;
-import com.kursbul.api.entity.account.enums.AccountStatus;
-import com.kursbul.api.entity.account.enums.AccountType;
+import org.hibernate.annotations.OnDelete;
+import org.hibernate.annotations.OnDeleteAction;
 
 /**
  * One row per person. One account = one type (doc 12, section 2).

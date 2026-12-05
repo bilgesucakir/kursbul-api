@@ -2,6 +2,7 @@ package com.kursbul.api.entity.provider;
 
 import com.kursbul.api.entity.common.CreatedEntity;
 import com.kursbul.api.entity.location.LocationEntity;
+import com.kursbul.api.entity.provider.enums.ImageKind;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -12,7 +13,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
-import com.kursbul.api.entity.provider.enums.ImageKind;
 
 /**
  * Logos and photos stored in R2 (doc 12, section 3).

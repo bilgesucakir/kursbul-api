@@ -1,7 +1,7 @@
 package com.kursbul.api.config;
 
-import com.kursbul.api.common.crypto.FieldEncryptor;
-import com.kursbul.api.common.crypto.TokenHasher;
+import com.kursbul.api.util.FieldEncryptor;
+import com.kursbul.api.util.TokenHasher;
 import java.time.Clock;
 import java.util.Base64;
 import java.util.Map;

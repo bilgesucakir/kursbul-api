@@ -1,0 +1,71 @@
+package com.kursbul.api.mapper.admin;
+
+import com.kursbul.api.dto.account.AccountResponse;
+import com.kursbul.api.dto.admin.AdminAccountResponse;
+import com.kursbul.api.dto.admin.AdminPerson;
+import com.kursbul.api.dto.admin.AdminProviderResponse;
+import com.kursbul.api.entity.account.AccountEntity;
+import com.kursbul.api.entity.provider.ProviderEntity;
+import com.kursbul.api.exception.ApiException;
+import com.kursbul.api.repository.account.AccountRepository;
+import com.kursbul.api.repository.provider.ProviderMemberRepository;
+import com.kursbul.api.repository.provider.ProviderRepository;
+import com.kursbul.api.service.account.AccountService;
+import com.kursbul.api.service.search.support.PublicVisibilityChecker;
+import java.util.List;
+import java.util.UUID;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Component;
+
+/** Builds the admin views of an account and of a provider (shared by the read and the moderation services). Call inside a transaction. */
+@Component
+public class AdminViews {
+
+    private final AccountRepository accounts;
+    private final ProviderRepository providers;
+    private final ProviderMemberRepository members;
+    private final AccountService accountService;
+    private final PublicVisibilityChecker visibility;
+
+    public AdminViews(AccountRepository accounts, ProviderRepository providers, ProviderMemberRepository members, AccountService accountService,
+                      PublicVisibilityChecker visibility) {
+        this.accounts = accounts;
+        this.providers = providers;
+        this.members = members;
+        this.accountService = accountService;
+        this.visibility = visibility;
+    }
+
+    public AccountEntity loadAccount(UUID id) {
+        return accounts.findById(id).orElseThrow(AdminViews::accountNotFound);
+    }
+
+    public ProviderEntity loadProvider(UUID id) {
+        return providers.findById(id).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PROVIDER_NOT_FOUND", "Provider not found."));
+    }
+
+    public static ApiException accountNotFound() {
+        return new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Account not found.");
+    }
+
+    public static AdminPerson person(AccountEntity a) {
+        return a == null ? null : new AdminPerson(a.getId(), a.getFirstName() + " " + a.getLastName());
+    }
+
+    public AdminAccountResponse account(UUID accountId) {
+        AccountResponse account = accountService.get(accountId);
+        List<AdminAccountResponse.Membership> memberships = members.findByAccountId(accountId)
+                .map(m -> new AdminAccountResponse.Membership(m.getId().getProviderId(), m.getProvider().getName(), m.getRole(), m.getCreatedAt()))
+                .stream().toList();
+        return new AdminAccountResponse(account, memberships);
+    }
+
+    public AdminProviderResponse provider(ProviderEntity p) {
+        List<AdminProviderResponse.Member> list = members.findAllWithAccount(p.getId()).stream()
+                .map(m -> new AdminProviderResponse.Member(m.getAccount().getId(), m.getAccount().getFirstName(), m.getAccount().getLastName(),
+                        m.getRole(), m.getAccount().getStatus(), m.getCreatedAt()))
+                .toList();
+        return new AdminProviderResponse(p.getId(), p.getName(), p.getProviderType(), !Boolean.FALSE.equals(p.getActive()),
+                visibility.providerIsPublic(p.getId()), p.getPlan().getCode(), list, p.getCreatedAt(), p.getUpdatedAt());
+    }
+}

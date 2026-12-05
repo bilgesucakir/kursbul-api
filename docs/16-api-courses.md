@@ -1,6 +1,6 @@
 # 16. API: courses (provider side)
 
-Status: built (branch `feature/courses`, API step 3). Schema: [12-data-model.md](12-data-model.md) section 6, migration `V10__courses.sql`. Requirements: [02-provider-and-course.md](02-provider-and-course.md), type rules in [research/course-types.md](research/course-types.md). Code: `com.kursbul.api.course` (`controller`, `service` with `CourseService` and the pure rules in `CourseRules`, `dto`), plus `ProviderService.completeness` and `ActivityLogService`.
+Status: built (branch `feature/courses`, API step 3). Schema: [12-data-model.md](12-data-model.md) section 6, migration `V10__courses.sql`. Requirements: [02-provider-and-course.md](02-provider-and-course.md), type rules in [research/course-types.md](research/course-types.md). Code: the area `course` (`controller/course`, `service/course` with `CourseService`, the pure rules in `util/course/CourseRules`, `dto/course`), plus `ProviderService.completeness` and `ActivityLogService`.
 
 Every endpoint needs a logged-in account with a **verified email** (doc 13). JSON only, unknown fields are 400 `INVALID_REQUEST`. No `/me`: the provider id and the course id are in the path. Request bodies are explicit DTOs: the provider, status, publish time, "accepting applications" and ids can never be set through the course body.
 

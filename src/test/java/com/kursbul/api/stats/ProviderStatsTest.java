@@ -3,8 +3,8 @@ package com.kursbul.api.stats;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
-import com.kursbul.api.common.time.StatsDays;
 import com.kursbul.api.support.SearchTestBase;
+import com.kursbul.api.util.StatsDays;
 import java.time.Clock;
 import java.time.DayOfWeek;
 import java.time.Instant;
