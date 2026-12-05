@@ -34,3 +34,4 @@ kursbul:
     beacon-per-ip: 100000
     admin-per-account-per-minute: 100000
     exports-per-account-per-hour: 100000
+    saved-courses-per-account-per-minute: 100000

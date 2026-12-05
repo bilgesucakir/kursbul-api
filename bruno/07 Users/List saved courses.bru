@@ -1,0 +1,21 @@
+meta {
+  name: List saved courses
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/saved-courses?page=0&size=20
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Kaydettiklerim, newest saved first. Items are {savedAt, card} with the same card as the public search. A course that is not public now is left out (the save is kept; it comes back when the course is public again). Self only.
+}

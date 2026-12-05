@@ -116,6 +116,7 @@ In memory, fixed windows, **one instance only** (counters reset on restart and a
 | public search (course and provider search): per IP | 120 per minute (`search-per-ip`); public course / provider pages 300 per minute (`public-read-per-ip`), see [doc 18](18-api-search.md) |
 | email change request and `/code` (buckets `email-change-ip` / `email-change-account`): per IP / per account | the resend numbers (10 / 5 per hour); wrong passwords and wrong codes also count in the code-check limit (30 / 10 per 15 min) |
 | data export (`data-exports-per-account-per-day`) | 5 per 24 h per account (429 with `Retry-After`) |
+| saving and removing saved courses (`saved-courses-per-account-per-minute`, bucket `saved-courses-account`) | 120 per minute per account, both routes share it (429 with `Retry-After`); the two reads are not limited |
 | password hashing concurrency | 3, wait 300 ms, then 503 |
 
 Password change counts against the login limits. Accounts are never locked: the limit only slows down.

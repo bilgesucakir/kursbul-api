@@ -29,19 +29,22 @@ class ReferenceDataApiTest extends AuthTestBase {
     }
 
     @Test
-    void unauthenticated_is401_andUnverified_is403() throws Exception {
-        mvc.perform(getReq("/api/v1/reference/cities")).andExpect(status().isUnauthorized());
+    void publicWithoutToken_andForUnverifiedAccounts() throws Exception {
+        // The public search needs these lists for its filters before anyone logs in (doc 14).
+        mvc.perform(getReq("/api/v1/reference/cities"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Cache-Control", "max-age=3600, public"))
+                .andExpect(jsonPath("$.length()").value(81));
+        mvc.perform(getReq("/api/v1/reference/branches")).andExpect(status().isOk());
         String unverified = read(registerAndLogin(uniqueEmail()), "$.accessToken");
-        mvc.perform(authed(getReq("/api/v1/reference/cities"), unverified))
-                .andExpect(status().isForbidden())
-                .andExpect(jsonPath("$.code").value("EMAIL_NOT_VERIFIED"));
+        mvc.perform(authed(getReq("/api/v1/reference/cities"), unverified)).andExpect(status().isOk());
     }
 
     @Test
     void cities_81_sortedByPlateCode_withCacheControl() throws Exception {
         mvc.perform(authed(getReq("/api/v1/reference/cities"), token))
                 .andExpect(status().isOk())
-                .andExpect(header().string("Cache-Control", "max-age=3600, private"))
+                .andExpect(header().string("Cache-Control", "max-age=3600, public"))
                 .andExpect(jsonPath("$.length()").value(81))
                 .andExpect(jsonPath("$[0].plateCode").value(1))
                 .andExpect(jsonPath("$[0].name").value("Adana"))

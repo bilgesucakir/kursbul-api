@@ -70,6 +70,18 @@ The same courses can be shown **as pins on a map**, with the same filters. Three
 
 Each result should show at a glance: course name, provider name, course type, branch / sub-branch, lesson format (birebir / grup), distance or district (or "Online"), age range (or grade range for Eğitim), gender (sports), schedule summary ("Mon/Wed 17:00"), price ("₺1,500 / month" or "Free"), "Capacity: 20" (or "No longer accepting applications"), and badges: **"Tryouts required"** (sports), **"Free trial"**, **"Inclusive"** / **"Para sport"**, **"Wheelchair accessible"**, **"Health warning"** (details on the course page).
 
+## Visitors who are not logged in (decided 2026-12-05, for the web and mobile UIs)
+
+Someone can arrive without an account, for example from a shared link to a course or to an il / ilçe search.
+
+- **They see everything public:** search results, the map, the provider page and the **full course detail page** (`GET /courses/{id}/public`, no token). The page is not blurred or cut: it is what makes people sign up, it can be shared, and search engines can index it.
+- **Actions need an account.** The buttons are shown as usual, and a tap opens a "Giriş yap veya kayıt ol" (log in or sign up) prompt with a short reason:
+  - **Save** (heart): "Kursu kaydetmek için giriş yap veya kayıt ol."
+  - **Apply:** "Başvurmak için giriş yap veya kayıt ol."
+  - **Message the provider:** "Mesaj göndermek için giriş yap veya kayıt ol."
+- **After login or sign-up the user comes back to the same page and the action finishes by itself** (the course is saved, the application form opens, the chat opens). The UI keeps the pending action (course id + action) for this; the API needs nothing extra. After sign-up with email, the action waits until the email is verified.
+- The provider's public contact phone, email and social links stay visible without an account, as decided for the public pages (doc 18); a tap on them is counted anonymously (doc 22).
+
 ## Technical note (for later phases)
 
 Distance search needs geospatial queries. PostgreSQL + PostGIS (on Neon) handles this well. → Phase 2/3.

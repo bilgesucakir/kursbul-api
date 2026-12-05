@@ -377,6 +377,27 @@ class ProviderStatsTest extends SearchTestBase {
     }
 
     @Test
+    void overviewCountsHowManyAccountsSavedEachCourseAndNeverWho() throws Exception {
+        String s1 = plainUser().accountId();
+        String s2 = plainUser().accountId();
+        for (String[] save : new String[][] {{s1, cSport}, {s2, cSport}, {s1, cTry}, {s1, cB}, {s2, cB}}) {
+            jdbc.update("insert into saved_course (account_id, course_id) values (?::uuid, ?::uuid)", save[0], save[1]);
+        }
+        String json = ok(ownerA, stats("overview", null));
+        assertThat(num(row(json, cSport).get("saveCount"))).isEqualTo(2);
+        assertThat(num(row(json, cTry).get("saveCount"))).isEqualTo(1);
+        assertThat(num(row(json, cMusic).get("saveCount"))).isZero();
+        assertThat(num(JsonPath.<Number>read(json, "$.totals.saveCount"))).isEqualTo(3); // provider B's course is not counted
+        assertThat(json).doesNotContain(s1).doesNotContain(s2).doesNotContain(cB);
+        // The filter narrows the counts like the other numbers; staff see them too.
+        assertThat(num(JsonPath.<Number>read(ok(ownerA, stats("overview", "courseId=" + cSport)), "$.totals.saveCount"))).isEqualTo(2);
+        assertThat(num(row(ok(staffA, stats("overview", null)), cSport).get("saveCount"))).isEqualTo(2);
+        // A saved course that is deleted leaves the count with it.
+        jdbc.update("delete from saved_course where course_id = ?::uuid", cSport);
+        assertThat(num(row(ok(ownerA, stats("overview", null)), cSport).get("saveCount"))).isZero();
+    }
+
+    @Test
     void overviewFiltersByTypeLessonFormatAndCourse() throws Exception {
         assertThat(JsonPath.<List<String>>read(ok(ownerA, stats("overview", "type=SPORTS")), "$.courses[*].courseId")).containsExactlyInAnyOrder(cTry, cSport);
         assertThat(JsonPath.<List<String>>read(ok(ownerA, stats("overview", "lessonFormat=ONE_TO_ONE")), "$.courses[*].courseId")).containsExactly(cMusic);

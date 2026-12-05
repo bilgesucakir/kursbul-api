@@ -28,6 +28,18 @@ Example: a father creates an account and applies for his 10-year-old daughter (a
 | Location preference | optional | City / district. Used for searching without GPS **and for "a course near you opened" notifications**. |
 | Notification preferences | | Email / push on or off |
 
+## Saved courses ("Kaydettiklerim", decided 2026-12-05)
+
+A user can **save a course to apply later**. It is a plain list, not an application: nothing is sent to the provider and nobody is notified.
+
+- **Where it shows in the UI:** a separate **"Kaydettiklerim"** list in the profile menu (it is **not** part of Kurslarım, which holds the courses the user is accepted to), and a **heart** on course cards (search results, the map) and on the course page. Tapping the heart saves or removes the course.
+- **Who:** every logged-in account that is itself (the list is private; an admin cannot read it). The public search stays anonymous and has no "saved" flag: the client asks for the account's saved ids and draws the hearts.
+- **Limits:** at most **500** saved courses per account; a rate limit per account on saving and removing.
+- **Only public courses can be saved** (published, active provider). When a saved course is unpublished, archived or its provider is hidden, it **disappears from the list** (nothing of it is shown) but the save is kept: it comes back by itself, with its original date, when the course is public again. The 500 limit counts hidden saves too.
+- **Providers** see **how many** accounts saved each course (a count in the stats overview), never who.
+- Deleted with the account, and with the course. Part of "download my data". No activity log entry.
+- API: [doc 17](17-api-users.md) "Saved courses".
+
 ## Application form (applicant data)
 
 Filled in fresh each time the user applies. **No saved applicant profiles** (decided 2026-11-28). Guardian fields are pre-filled from the account.

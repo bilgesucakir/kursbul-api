@@ -67,9 +67,15 @@ public class OpenApiConfig {
         };
     }
 
-    /** Same list as the public endpoints in SecurityConfig: all of /auth except logout. */
+    /** Same list as the public endpoints in SecurityConfig: /auth except logout, reference data, public search and pages, beacons. */
     private static boolean isPublic(String path) {
-        return path.startsWith("/api/v1/auth/") && !path.equals("/api/v1/auth/logout");
+        if (path.startsWith("/api/v1/auth/")) {
+            return !path.equals("/api/v1/auth/logout");
+        }
+        return path.startsWith("/api/v1/reference/")
+                || path.equals("/api/v1/courses/search") || path.equals("/api/v1/courses/map") || path.equals("/api/v1/providers/search")
+                || path.matches("/api/v1/(courses|providers)/\\{[^/]+}/public")
+                || path.matches("/api/v1/courses/\\{[^/]+}/events/(contact-tap|apply-start)");
     }
 
     private static void addIfMissing(Operation op, String status, String description) {

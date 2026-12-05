@@ -23,8 +23,11 @@ class ApiDocsEnabledTest extends AuthTestBase {
                 .andExpect(jsonPath("$.components.schemas.ApiError").exists())
                 // public endpoint: empty security requirement; protected endpoint: bearerAuth + common errors
                 .andExpect(jsonPath("$.paths['/api/v1/auth/login'].post.security.length()").value(0))
-                .andExpect(jsonPath("$.paths['/api/v1/reference/cities'].get.responses['401']").exists())
-                .andExpect(jsonPath("$.paths['/api/v1/reference/cities'].get.responses['429']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/accounts/{accountId}'].get.responses['401']").exists())
+                .andExpect(jsonPath("$.paths['/api/v1/accounts/{accountId}'].get.responses['429']").exists())
+                // reference data and public search are public too (doc 14, doc 18)
+                .andExpect(jsonPath("$.paths['/api/v1/reference/cities'].get.security.length()").value(0))
+                .andExpect(jsonPath("$.paths['/api/v1/courses/search'].get.security.length()").value(0))
                 .andReturn().getResponse().getContentAsString();
         assertThat(body).contains("/api/v1/reference/cities", "/api/v1/auth/login", "bearerAuth");
     }

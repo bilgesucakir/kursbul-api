@@ -114,6 +114,7 @@ KVKK consents with the version of the text the person agreed to (docs 07, 11).
 ### User preferences
 - `account_branch_interest` (account_id, branch_id), PK both. Interested branches (doc 03).
 - `notification_preference` (account_id, notification_type, channel `PUSH`\|`EMAIL`, enabled), PK (account_id, notification_type, channel). Missing row = default.
+- `saved_course` (account_id, course_id, saved_at), PK (account_id, course_id). The courses an account saved to apply later (V21, section 8b).
 
 ---
 
@@ -404,6 +405,11 @@ The "Upcoming events" list in Kurslarım is a query: events of all courses where
 
 One row says "this account read this item" (once per account). Two tables so that both sides are real foreign keys. The provider side gets only counts: read by current members (`readCount`) and current members (`audienceCount`, from `application` with `ACCEPTED`), never the account ids.
 
+### `saved_course` (added in V21, doc 17 "Saved courses")
+| account_id (cascade), course_id (cascade), saved_at timestamptz default now(); primary key (account_id, course_id); index (account_id, saved_at desc, course_id) for the list, index on course_id for the count and the cascade |
+
+One row says "this account saved this course" ("Kaydettiklerim", doc 03). It is not an application and not part of Kurslarım. At most 500 rows per account (service rule, `kursbul.saved-courses.max`). A row stays when the course stops being public (the list and the ids leave it out; it shows up again, with its original time, when the course is public again; the 500 limit counts every row, hidden ones included); it goes with the account and with the course. The provider side gets only a count per course (`saveCount`, doc 22), never the account ids. No activity log entry per save.
+
 ---
 
 ## 9. Reviews and reports
@@ -538,9 +544,9 @@ Files are kept for **24 h** in R2 (Q-DM6), then deleted. Every export also write
 
 | When this is deleted… | …these go too |
 |---|---|
-| **User account** | auth identities, tokens, devices, consents, preferences, **applications + application_health**, reviews, conversations + messages, notifications, **course-space read marks (`announcement_read`, `event_read`)**, **activity log entries (actor or subject)** |
+| **User account** | auth identities, tokens, devices, consents, preferences, **applications + application_health**, reviews, conversations + messages, notifications, **course-space read marks (`announcement_read`, `event_read`)**, **saved courses (`saved_course`)**, **activity log entries (actor or subject)** |
 | **Provider** | members (the manager accounts stay, as accounts without a provider), locations, courses (+ children), **all applications to its courses** (+ users notified), announcements, events, reviews of its courses, conversations, images (+ R2 objects), counters, export jobs, **its activity log** |
-| **Course** | schedule, fees, sub-branches, disability types, announcements, events (+ their read marks), reviews, counters. **Applications stay for the user** as `COURSE_DELETED` (snapshot names, health row deleted) |
+| **Course** | schedule, fees, sub-branches, disability types, announcements, events (+ their read marks), **saved-course rows of every account (the count goes, never a name)**, reviews, counters. **Applications stay for the user** as `COURSE_DELETED` (snapshot names, health row deleted) |
 | **Rejected / withdrawn application** | auto-deleted 2 years after `final_status_at` (+ its health row, consents and log entries). Built 2026-12-05 (`RetentionService`, doc 07); `COURSE_DELETED` counts as ended too |
 | **Notification / chat thread** | notification after 90 days; chat thread (+ messages) 2 years after its last message (same job) |
 | **Reports the account filed** | open ones deleted with the account; closed ones kept without the reporter (reporter null, reason replaced by a fixed text), only the admin's resolution history stays |

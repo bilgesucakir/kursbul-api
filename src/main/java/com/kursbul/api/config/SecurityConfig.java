@@ -49,6 +49,8 @@ public class SecurityConfig {
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/social/complete"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple/notifications"),
                 PATHS.matcher(HttpMethod.GET, "/actuator/health"),
+                // Reference lists (doc 14): cities, districts, branches, enums. The public search needs them for its filters.
+                PATHS.matcher(HttpMethod.GET, "/api/v1/reference/**"),
                 // Public search and public pages (doc 18): read only, GET only.
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/search"),
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/map"),
