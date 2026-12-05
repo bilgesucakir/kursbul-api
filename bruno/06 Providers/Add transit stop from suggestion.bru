@@ -1,0 +1,37 @@
+meta {
+  name: Add transit stop from suggestion
+  type: http
+  seq: 26
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/{{locationId}}/transit-stops
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "stopName": "Kozyatağı",
+    "mode": "METRO",
+    "lineRefs": ["M4"],
+    "distanceM": 350,
+    "wheelchair": "YES",
+    "source": "OSM"
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+  test("stored as a confirmed OSM stop", function () {
+    expect(res.body.source).to.equal("OSM");
+    expect(res.body.confirmedByProvider).to.equal(true);
+  });
+}
+
+docs {
+  Keeps a suggestion: send its name, mode, lineRefs, distanceM and wheelchair with "source": "OSM". The server stores it as confirmed by the provider and sets the refresh time. "source" is optional (default MANUAL); GTFS is refused. Owner or admin only.
+  Errors: 400 VALIDATION_FAILED, INVALID_TRANSIT_SOURCE; 404 LOCATION_NOT_FOUND; 403 OWNER_ONLY; 409 TRANSIT_STOP_LIMIT_REACHED (30).
+}

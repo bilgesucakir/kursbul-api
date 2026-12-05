@@ -26,6 +26,8 @@ Copy `.env.example` to `.env` for local use. The `.env` file is git-ignored.
 | `DB_USERNAME` | Database user |
 | `DB_PASSWORD` | Database password |
 
+Optional settings (not environment variables by default; Spring relaxed binding also accepts them as `KURSBUL_OSM_ENABLED` and so on): `kursbul.osm.enabled` (default true; the test profile sets false), `kursbul.osm.nominatim-url`, `kursbul.osm.overpass-url`, `kursbul.osm.nominatim-min-interval` (1s), `kursbul.osm.overpass-min-interval` (2s), `kursbul.osm.max-wait` (2s), `kursbul.osm.geocode-cache-ttl` (24h), `kursbul.osm.transit-cache-ttl` (7d), `kursbul.osm.cache-max-entries` (2000), `kursbul.osm.transit-radius-m` (800); rate limits `kursbul.rate-limit.geocode-per-account-per-hour` (30) and `transit-suggestions-per-account-per-hour` (60). See docs/15-api-providers.md.
+
 ## Documentation
 
 Product and design docs live in [docs/](docs/). The data model is in [docs/12-data-model.md](docs/12-data-model.md).

@@ -21,7 +21,7 @@ class ExportRateLimitTest extends SearchTestBase {
         Login other = manager();
         String p = createProviderNamed(owner, "CLUB", "Limit " + newTag());
         String otherProvider = createProviderNamed(other, "CLUB", "Limit2 " + newTag());
-        venue(owner, p, districtId(7, 0), 36.9, 30.7, true, true, null, "Test Sokak 1", "Hall");
+        venue(owner, p, districtId(7, 0), centreLat(districtId(7, 0)), centreLng(districtId(7, 0)), true, true, null, "Test Sokak 1", "Hall");
         String course = publish(owner, p, courseBody("SPORTS", "Limit course"));
         String base = "/api/v1/providers/" + p;
 

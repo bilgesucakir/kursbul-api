@@ -28,6 +28,8 @@ import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.location.LocationService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.Text;
+import com.kursbul.api.util.location.GeoMath;
+import com.kursbul.api.util.location.LocationRules;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.provider.ProviderSupport;
 import jakarta.persistence.EntityManager;
@@ -225,7 +227,14 @@ public class LocationServiceImpl implements LocationService {
         s.setLineRefs(lines.isEmpty() ? null : lines);
         s.setDistanceM(req.distanceM());
         s.setWheelchair(req.wheelchair() == null ? WheelchairAccess.UNKNOWN : req.wheelchair());
-        s.setSource(TransitSource.MANUAL);
+        TransitSource source = req.source() == null ? TransitSource.MANUAL : req.source();
+        if (source == TransitSource.GTFS) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_TRANSIT_SOURCE", "The source can be MANUAL or OSM.");
+        }
+        s.setSource(source);
+        if (source == TransitSource.OSM) {
+            s.setRefreshedAt(clock.instant()); // the provider confirmed an OpenStreetMap suggestion now
+        }
         s.setConfirmedByProvider(true);
         stops.saveAndFlush(s);
         return toResponse(s);
@@ -250,7 +259,7 @@ public class LocationServiceImpl implements LocationService {
 
     /** What the request says, after the checks that need the database. */
     private record Checked(DistrictEntity district, NeighborhoodEntity neighborhood, Map<AccessibilityFeature, Boolean> answers,
-                           Point geo, boolean showExact) {
+                           Point geo, boolean showExact, boolean hasCoordinates) {
     }
 
     private Checked check(LocationRequest req) {
@@ -280,7 +289,14 @@ public class LocationServiceImpl implements LocationService {
         if (showExact && Text.trimToNull(req.addressLine()) == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "ADDRESS_REQUIRED", "Showing the exact address needs an address.");
         }
-        return new Checked(district, neighborhood, answers, point(req, district), showExact);
+        Point geo = point(req, district);
+        boolean hasCoordinates = req.latitude() != null && req.longitude() != null;
+        if (showExact && !hasCoordinates) {
+            // A venue that shows its exact address must have a real pin (V22): never the district centre.
+            throw new ApiException(HttpStatus.BAD_REQUEST, "COORDINATES_REQUIRED",
+                    "Showing the exact address needs a pin: send latitude and longitude (suggest one with the geocode route, then drag it).");
+        }
+        return new Checked(district, neighborhood, answers, geo, showExact, hasCoordinates);
     }
 
     /** The given coordinates (both or neither, inside Turkey), or else the centre point of the district. */
@@ -299,6 +315,10 @@ public class LocationServiceImpl implements LocationService {
         if (!Double.isFinite(lat) || !Double.isFinite(lon) || lat < MIN_LAT || lat > MAX_LAT || lon < MIN_LON || lon > MAX_LON) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "LOCATION_OUTSIDE_TURKEY", "The coordinates are not inside Turkey.");
         }
+        if (district.getCentroid() != null
+                && GeoMath.distanceM(lat, lon, district.getCentroid().getY(), district.getCentroid().getX()) > LocationRules.MAX_PIN_DISTANCE_M) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "COORDINATES_OUTSIDE_DISTRICT", "The pin is too far from the chosen district. Check the district and the pin.");
+        }
         return GEOMETRY.createPoint(new Coordinate(lon, lat));
     }
 
@@ -309,6 +329,7 @@ public class LocationServiceImpl implements LocationService {
         l.setDistrict(c.district());
         l.setNeighborhood(c.neighborhood());
         l.setGeo(c.geo());
+        l.setHasCoordinates(c.hasCoordinates());
         l.setOtherAccessibilityText(Text.trimToNull(req.otherAccessibilityText()));
     }
 
@@ -355,7 +376,7 @@ public class LocationServiceImpl implements LocationService {
             NeighborhoodEntity n = l.getNeighborhood();
             out.add(new LocationResponse(l.getId(), l.getVersion(), l.getLabel(), l.getAddressLine(), Boolean.TRUE.equals(l.getShowExactAddress()), d.getId(), d.getName(),
                     d.getCity().getId(), d.getCity().getName(), n == null ? null : n.getId(), n == null ? null : n.getName(),
-                    l.getGeo().getY(), l.getGeo().getX(), Boolean.TRUE.equals(l.getPrimary()),
+                    l.getGeo().getY(), l.getGeo().getX(), Boolean.TRUE.equals(l.getHasCoordinates()), Boolean.TRUE.equals(l.getPrimary()),
                     answers.getOrDefault(l.getId(), Map.of()), l.getOtherAccessibilityText(),
                     stopMap.getOrDefault(l.getId(), List.of()), l.getCreatedAt(), l.getUpdatedAt()));
         }

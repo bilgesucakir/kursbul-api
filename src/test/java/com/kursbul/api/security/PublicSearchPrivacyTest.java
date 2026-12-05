@@ -162,6 +162,73 @@ class PublicSearchPrivacyTest extends SearchTestBase {
         }
     }
 
+    // ---------------------------------------------------------------- venue point and transit stops
+
+    @Test
+    void thePointNeedsARealPinAndTheSavedStopsAreShownOnlyForVenuesThatShowTheirAddress() throws Exception {
+        String tag = newTag();
+        int district = districtId(34, 0);
+        Login o = manager();
+        String pid = createProviderNamed(o, "CLUB", tag + " Durak Kulubu");
+        String shown = venueShown(o, pid, district, 40.9911, 29.0311, true, true, "ADDR-A-" + tag, "HALL-A-" + tag);
+        String old = venueShown(o, pid, district, 40.9922, 29.0322, false, "ADDR-B-" + tag, "HALL-B-" + tag);
+        // An old row: shows its address but never had a pin (created hidden, switched in the database, as before V22).
+        jdbc.update("update location set show_exact_address = true, has_coordinates = false where id = ?::uuid", old);
+        String hidden = venueShown(o, pid, district, 40.9933, 29.0333, false, "ADDR-C-" + tag, "HALL-C-" + tag);
+        for (String loc : List.of(shown, old, hidden)) {
+            MvcResult s = postAs(o, "/api/v1/providers/" + pid + "/locations/" + loc + "/transit-stops",
+                    "{\"stopName\":\"STOP-" + tag + "\",\"mode\":\"METRO\",\"lineRefs\":[\"M4\"],\"distanceM\":250,\"wheelchair\":\"YES\",\"source\":\"OSM\"}");
+            assertThat(s.getResponse().getStatus()).isEqualTo(201);
+        }
+        Map<String, Object> a = courseBody("SPORTS", tag + " Acik");
+        a.put("locationMode", "VENUE");
+        a.put("locationId", shown);
+        String courseShown = publish(o, pid, a);
+        Map<String, Object> b = courseBody("SPORTS", tag + " Eski");
+        b.put("locationMode", "VENUE");
+        b.put("locationId", old);
+        String courseOld = publish(o, pid, b);
+        Map<String, Object> c = courseBody("SPORTS", tag + " Gizli");
+        c.put("locationMode", "VENUE");
+        c.put("locationId", hidden);
+        String courseHidden = publish(o, pid, c);
+
+        // Shown with a pin: address, point and the stop.
+        String pageA = publicOk("/api/v1/courses/" + courseShown + "/public");
+        assertThat(JsonPath.<String>read(pageA, "$.exactVenue.addressLine")).isEqualTo("ADDR-A-" + tag);
+        assertThat(JsonPath.<Number>read(pageA, "$.exactVenue.latitude").doubleValue()).isEqualTo(40.9911);
+        assertThat(JsonPath.<Integer>read(pageA, "$.transitStops.length()")).isEqualTo(1);
+        assertThat(JsonPath.<String>read(pageA, "$.transitStops[0].stopName")).isEqualTo("STOP-" + tag);
+        assertThat(JsonPath.<String>read(pageA, "$.transitStops[0].mode")).isEqualTo("METRO");
+        assertThat(JsonPath.<List<String>>read(pageA, "$.transitStops[0].lineRefs")).containsExactly("M4");
+        assertThat(JsonPath.<Integer>read(pageA, "$.transitStops[0].distanceM")).isEqualTo(250);
+        assertThat(JsonPath.<String>read(pageA, "$.transitStops[0].wheelchair")).isEqualTo("YES");
+
+        // Old row: the address is shown, the point is not (no real pin), the stop is shown.
+        String pageB = publicOk("/api/v1/courses/" + courseOld + "/public");
+        assertThat(JsonPath.<String>read(pageB, "$.exactVenue.addressLine")).isEqualTo("ADDR-B-" + tag);
+        assertThat((Object) JsonPath.read(pageB, "$.exactVenue.latitude")).isNull();
+        assertThat((Object) JsonPath.read(pageB, "$.exactVenue.longitude")).isNull();
+        assertThat(pageB).doesNotContain("40.9922").doesNotContain("29.0322");
+        assertThat(JsonPath.<Integer>read(pageB, "$.transitStops.length()")).isEqualTo(1);
+        String cards = publicOk("/api/v1/courses/search?q=" + tag + "&size=50");
+        assertThat(JsonPath.<List<Map<String, Object>>>read(cards, "$.items[?(@.name=='" + tag + " Eski')].exactVenue").get(0).get("latitude")).isNull();
+        assertThat(JsonPath.<List<String>>read(cards, "$.items[?(@.name=='" + tag + " Eski')].exactVenue.addressLine")).containsExactly("ADDR-B-" + tag);
+
+        // Hidden address: no address, no point, and no stops (they would reveal the place).
+        String pageC = publicOk("/api/v1/courses/" + courseHidden + "/public");
+        assertThat((Object) JsonPath.read(pageC, "$.exactVenue")).isNull();
+        assertThat(JsonPath.<Integer>read(pageC, "$.transitStops.length()")).isZero();
+        assertThat(pageC).doesNotContain("STOP-" + tag).doesNotContain("ADDR-C-").doesNotContain("40.9933");
+
+        // The provider page lists the same: stops only for the two venues that show their address.
+        String provider = publicOk("/api/v1/providers/" + pid + "/public");
+        assertThat(JsonPath.<List<Integer>>read(provider, "$.venues[*].transitStops.length()")).containsExactlyInAnyOrder(1, 1, 0);
+        assertThat(JsonPath.<List<Object>>read(provider, "$.venues[?(@.exact.addressLine=='ADDR-B-" + tag + "')].exact.latitude").get(0)).isNull();
+        assertThat(provider).doesNotContain("ADDR-C-").doesNotContain("40.9933");
+        assertThat(provider.split("STOP-" + tag, -1).length - 1).isEqualTo(2);
+    }
+
     @Test
     void publishedCourseDetailIsPublicAndHasNoPrivateData() throws Exception {
         String body = publicOk("/api/v1/courses/" + visibleCourse + "/public");

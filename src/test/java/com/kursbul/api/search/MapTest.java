@@ -95,11 +95,15 @@ class MapTest extends SearchTestBase {
     }
 
     private String noCoordinatesVenue(Login owner, String provider, int district) throws Exception {
-        String body = "{\"showExactAddress\":true,\"addressLine\":\"ADDR-NC-" + TAG + "\",\"districtId\":" + district + ",\"neighborhoodId\":"
+        // The API no longer allows "show the exact address" without a pin (400 COORDINATES_REQUIRED), so this is an old row from before
+        // V22: created hidden, then switched to "shown" directly in the database. It must stay off the map.
+        String body = "{\"showExactAddress\":false,\"addressLine\":\"ADDR-NC-" + TAG + "\",\"districtId\":" + district + ",\"neighborhoodId\":"
                 + anyNeighborhoodIn(district) + ",\"primary\":false,\"accessibility\":" + ALL_ANSWERS + "}";
         MvcResult r = postAs(owner, "/api/v1/providers/" + provider + "/locations", body);
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
-        return read(r.getResponse().getContentAsString(), "$.id");
+        String id = read(r.getResponse().getContentAsString(), "$.id");
+        jdbc.update("update location set show_exact_address = true where id = ?::uuid", id);
+        return id;
     }
 
     private Map<String, Object> venueCourse(String type, String name, String venueId, Integer monthlyPrice) {

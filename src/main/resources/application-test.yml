@@ -35,3 +35,10 @@ kursbul:
     admin-per-account-per-minute: 100000
     exports-per-account-per-hour: 100000
     saved-courses-per-account-per-minute: 100000
+    geocode-per-account-per-hour: 100000
+    transit-suggestions-per-account-per-hour: 100000
+  # Tests never reach OpenStreetMap: the real clients refuse to call out and tests use stubs. No waiting between calls either.
+  osm:
+    enabled: false
+    nominatim-min-interval: 0s
+    overpass-min-interval: 0s

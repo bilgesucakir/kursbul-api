@@ -36,6 +36,19 @@ public abstract class AuthTestBase extends PostgisTestBase {
         CapturingEmailSender capturingEmailSender() {
             return new CapturingEmailSender();
         }
+
+        // OpenStreetMap is never called from tests: the stubs replace the real clients.
+        @Bean
+        @Primary
+        FakeGeocodingClient fakeGeocodingClient() {
+            return new FakeGeocodingClient();
+        }
+
+        @Bean
+        @Primary
+        FakeTransitLookupClient fakeTransitLookupClient() {
+            return new FakeTransitLookupClient();
+        }
     }
 
     @Autowired

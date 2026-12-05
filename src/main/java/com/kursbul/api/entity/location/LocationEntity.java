@@ -60,8 +60,20 @@ public class LocationEntity extends AuditedEntity {
     @Column(name = "show_exact_address", nullable = false)
     private Boolean showExactAddress = false;
 
+    /** True when {@code geo} is a point the provider placed; false when it is only the district centre (V22). */
+    @Column(name = "has_coordinates", nullable = false)
+    private Boolean hasCoordinates = false;
+
     @Column(name = "other_accessibility_text", length = 500)
     private String otherAccessibilityText;
+
+    public Boolean getHasCoordinates() {
+        return hasCoordinates;
+    }
+
+    public void setHasCoordinates(Boolean hasCoordinates) {
+        this.hasCoordinates = hasCoordinates;
+    }
 
     public Boolean getShowExactAddress() {
         return showExactAddress;

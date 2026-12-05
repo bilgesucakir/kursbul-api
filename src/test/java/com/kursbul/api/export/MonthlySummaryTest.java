@@ -61,7 +61,7 @@ class MonthlySummaryTest extends SearchTestBase {
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(201);
         String id = read(r.getResponse().getContentAsString(), "$.id");
         if (publishedCourse) {
-            venue(owner, id, districtId(7, 0), 36.9, 30.7, true, true, null, "Test Sokak 1", "Hall");
+            venue(owner, id, districtId(7, 0), centreLat(districtId(7, 0)), centreLng(districtId(7, 0)), true, true, null, "Test Sokak 1", "Hall");
             publish(owner, id, courseBody("SPORTS", "Yüzme " + newTag()));
         }
         return new Prov(id, owner, contact);
@@ -131,7 +131,7 @@ class MonthlySummaryTest extends SearchTestBase {
         Prov off = provider(true);
         Prov none = provider(false);
         Prov draftOnly = provider(false);
-        venue(draftOnly.owner(), draftOnly.id(), districtId(7, 0), 36.9, 30.7, true, true, null, "Test Sokak 1", "Hall");
+        venue(draftOnly.owner(), draftOnly.id(), districtId(7, 0), centreLat(districtId(7, 0)), centreLng(districtId(7, 0)), true, true, null, "Test Sokak 1", "Hall");
         draft(draftOnly.owner(), draftOnly.id(), courseBody("SPORTS", "Taslak " + newTag()));
         Prov inactive = provider(true);
         jdbc.update("update provider set active = false where id = ?::uuid", inactive.id());

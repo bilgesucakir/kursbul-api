@@ -71,6 +71,17 @@ public abstract class ProviderTestBase extends AuthTestBase {
     protected static final String ALL_ANSWERS = "{\"STEP_FREE_ACCESS\":true,\"LIFT_OR_SINGLE_FLOOR\":false,\"ACCESSIBLE_TOILET\":true,"
             + "\"ACCESSIBLE_CHANGING_ROOM\":false,\"ACCESSIBLE_PARKING\":true}";
 
+    /** Latitude of the district centre (a pin there is always accepted); the old test point when the district has no centre. */
+    protected double centreLat(int districtId) {
+        return jdbc.queryForList("select st_y(centroid::geometry) from district where id = ? and centroid is not null", Double.class, districtId)
+                .stream().findFirst().orElse(36.9);
+    }
+
+    protected double centreLng(int districtId) {
+        return jdbc.queryForList("select st_x(centroid::geometry) from district where id = ? and centroid is not null", Double.class, districtId)
+                .stream().findFirst().orElse(30.7);
+    }
+
     /** A neighbourhood of the district: the place is mandatory down to the neighbourhood. */
     protected int anyNeighborhoodIn(int districtId) {
         return jdbc.queryForList("select id from neighborhood where district_id = ? order by id limit 1", Integer.class, districtId).stream().findFirst().orElse(1);

@@ -68,7 +68,7 @@ class VenueAddressTest extends ProviderTestBase {
         assertThat(noAddress.getResponse().getContentAsString()).contains("ADDRESS_REQUIRED");
         MvcResult blank = post(owner, providerId, "{\"showExactAddress\":true,\"addressLine\":\"  \"," + base.substring(1));
         assertThat(blank.getResponse().getStatus()).isEqualTo(400);
-        MvcResult ok = post(owner, providerId, "{\"showExactAddress\":true,\"addressLine\":\"Test Sokak 5\"," + base.substring(1));
+        MvcResult ok = post(owner, providerId, "{\"showExactAddress\":true,\"addressLine\":\"Test Sokak 5\",\"latitude\":40.99,\"longitude\":29.03," + base.substring(1));
         assertThat(ok.getResponse().getStatus()).as(ok.getResponse().getContentAsString()).isEqualTo(201);
         assertThat(com.jayway.jsonpath.JsonPath.<Boolean>read(ok.getResponse().getContentAsString(), "$.showExactAddress")).isTrue();
         assertThat(com.jayway.jsonpath.JsonPath.<String>read(ok.getResponse().getContentAsString(), "$.addressLine")).isEqualTo("Test Sokak 5");

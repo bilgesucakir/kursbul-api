@@ -42,11 +42,11 @@ class ActivityHistoryTest extends SearchTestBase {
         user = plainUser();
         userAccount = UUID.fromString(user.accountId());
         provider = createProviderNamed(owner, "CLUB", "H " + newTag());
-        venue(owner, provider, districtId(7, 0), 36.9, 30.7, true, true, null, "Test Sokak 1", "Hall");
+        venue(owner, provider, districtId(7, 0), centreLat(districtId(7, 0)), centreLng(districtId(7, 0)), true, true, null, "Test Sokak 1", "Hall");
         addMember(provider, staff.accountId(), "STAFF");
         course = publish(owner, provider, courseBody("SPORTS", "Kurs " + newTag()));
         otherProvider = createProviderNamed(otherOwner, "CLUB", "O " + newTag());
-        venue(otherOwner, otherProvider, districtId(7, 0), 36.9, 30.7, true, true, null, "Test Sokak 2", "Hall");
+        venue(otherOwner, otherProvider, districtId(7, 0), centreLat(districtId(7, 0)), centreLng(districtId(7, 0)), true, true, null, "Test Sokak 2", "Hall");
         otherCourse = publish(otherOwner, otherProvider, courseBody("SPORTS", "Kurs " + newTag()));
         applicationTarget = UUID.randomUUID();
         chatTarget = UUID.randomUUID();

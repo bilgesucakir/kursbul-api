@@ -3,11 +3,13 @@ package com.kursbul.api.service.search.impl;
 import com.kursbul.api.dto.search.CourseCardResponse;
 import com.kursbul.api.dto.search.ProviderContactResponse;
 import com.kursbul.api.dto.search.PublicCourseResponse;
+import com.kursbul.api.dto.search.PublicTransitStopResponse;
 import com.kursbul.api.entity.common.enums.DisabilityType;
 import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.service.search.PublicCourseService;
 import com.kursbul.api.service.search.support.CourseCardQueries;
+import com.kursbul.api.util.search.PublicTransitStops;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -60,8 +62,18 @@ public class    PublicCourseServiceImpl implements PublicCourseService {
                     (Boolean) rs.getObject("equipment_rent"), rs.getString("equipment_description"),
                     rs.getString("equipment_cost_note"), rs.getBoolean("has_other_fees"), otherFees(p), rs.getString("price_notes"),
                     instructors, rs.getString("instructor_names"), hasVenue ? accessibility(p) : null,
-                    hasVenue ? rs.getString("other_accessibility_text") : null);
+                    hasVenue ? rs.getString("other_accessibility_text") : null, transitStops(p));
         });
+    }
+
+    /** Saved stops of the course venue, only when the venue shows its exact address (stops would reveal the place of a hidden venue). */
+    private List<PublicTransitStopResponse> transitStops(MapSqlParameterSource p) {
+        List<PublicTransitStopResponse> out = new ArrayList<>();
+        queries.jdbc().query("select " + PublicTransitStops.COLUMNS + " from location_transit_stop s join location l on l.id = s.location_id "
+                + "join course c on c.location_id = l.id where c.id = :id and " + PublicTransitStops.VISIBLE + " order by " + PublicTransitStops.ORDER, p, rs -> {
+            out.add(PublicTransitStops.read(rs));
+        });
+        return out;
     }
 
     private List<DisabilityType> disabilityTypes(MapSqlParameterSource p) {
