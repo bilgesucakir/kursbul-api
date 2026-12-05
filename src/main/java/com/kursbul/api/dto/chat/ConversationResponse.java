@@ -1,0 +1,25 @@
+package com.kursbul.api.dto.chat;
+
+import com.kursbul.api.entity.chat.enums.ChatSide;
+import java.time.Instant;
+import java.util.UUID;
+
+/**
+ * A thread as the user sees it (doc 21). {@code unreadCount} = messages of the provider the account has not read.
+ * {@code blockedByMe}: the user blocked the provider. {@code canSend} is false while either side has blocked (who did
+ * is not said). The provider's managers are never named: replies come from {@code providerName}.
+ */
+public record ConversationResponse(
+        UUID id,
+        UUID providerId,
+        String providerName,
+        UUID courseId,
+        String courseName,
+        ChatSide startedBy,
+        Instant lastMessageAt,
+        LastMessageResponse lastMessage,
+        long unreadCount,
+        boolean blockedByMe,
+        boolean canSend,
+        Instant createdAt) {
+}

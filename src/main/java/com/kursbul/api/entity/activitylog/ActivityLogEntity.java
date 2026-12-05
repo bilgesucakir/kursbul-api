@@ -1,5 +1,6 @@
 package com.kursbul.api.entity.activitylog;
 
+import com.kursbul.api.entity.activitylog.enums.ActorRole;
 import com.kursbul.api.entity.common.AbstractEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -14,7 +15,6 @@ import java.util.Map;
 import java.util.UUID;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
-import com.kursbul.api.entity.activitylog.enums.ActorRole;
 
 /**
  * Append-only audit trail (doc 12, section 14; doc 11).

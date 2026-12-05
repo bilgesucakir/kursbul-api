@@ -3,7 +3,7 @@ package com.kursbul.api.support;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-import com.kursbul.api.auth.social.SocialJwtDecoders;
+import com.kursbul.api.client.SocialJwtDecoders;
 import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.springframework.beans.factory.annotation.Autowired;

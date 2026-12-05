@@ -1,6 +1,7 @@
 package com.kursbul.api.entity.chat;
 
 import com.kursbul.api.entity.account.AccountEntity;
+import com.kursbul.api.entity.chat.enums.ChatSide;
 import com.kursbul.api.entity.common.CreatedEntity;
 import com.kursbul.api.entity.course.CourseEntity;
 import jakarta.persistence.Column;
@@ -13,7 +14,6 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
-import com.kursbul.api.entity.chat.enums.ChatSide;
 
 /**
  * A chat message (doc 12, section 10).

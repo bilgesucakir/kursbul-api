@@ -4,10 +4,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
+import com.kursbul.api.client.GoogleTokenVerifier;
 import com.kursbul.api.config.SocialProperties;
 import com.kursbul.api.support.SocialTestBase;
 import com.kursbul.api.support.SocialTokens;
-import com.kursbul.api.common.crypto.FieldEncryptor;
+import com.kursbul.api.util.FieldEncryptor;
 import java.time.Instant;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -210,10 +211,10 @@ class SocialSignInTest extends SocialTestBase {
     @Test
     void providerWithoutClientIdsAnswers503() {
         SocialProperties none = new SocialProperties(java.util.List.of(), java.util.List.of(), null, null, null, null, null, null);
-        var decoders = new com.kursbul.api.auth.social.SocialJwtDecoders(null, null);
+        var decoders = new com.kursbul.api.client.SocialJwtDecoders(null, null);
         GoogleTokenVerifier google = new GoogleTokenVerifier(decoders, none, java.time.Clock.systemUTC());
         org.assertj.core.api.Assertions.assertThatThrownBy(() -> google.verify("x", null))
-                .isInstanceOfSatisfying(com.kursbul.api.common.error.ApiException.class, e -> {
+                .isInstanceOfSatisfying(com.kursbul.api.exception.ApiException.class, e -> {
                     assertThat(e.getStatus().value()).isEqualTo(503);
                     assertThat(e.getCode()).isEqualTo("PROVIDER_NOT_CONFIGURED");
                 });

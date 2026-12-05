@@ -2,6 +2,8 @@ package com.kursbul.api.entity.review;
 
 import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.common.CreatedEntity;
+import com.kursbul.api.entity.review.enums.ReportStatus;
+import com.kursbul.api.entity.review.enums.ReportTargetType;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
@@ -14,8 +16,6 @@ import java.time.Instant;
 import java.util.UUID;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
-import com.kursbul.api.entity.review.enums.ReportStatus;
-import com.kursbul.api.entity.review.enums.ReportTargetType;
 
 /**
  * Reports of reviews, chat messages or wrong info (doc 12, section 9). {@code target_id} is a plain uuid (no FK, the target type varies).

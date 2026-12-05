@@ -1,5 +1,6 @@
 package com.kursbul.api.entity.account;
 
+import com.kursbul.api.entity.account.enums.DevicePlatform;
 import com.kursbul.api.entity.common.CreatedEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
@@ -13,7 +14,6 @@ import jakarta.persistence.UniqueConstraint;
 import java.time.Instant;
 import org.hibernate.annotations.OnDelete;
 import org.hibernate.annotations.OnDeleteAction;
-import com.kursbul.api.entity.account.enums.DevicePlatform;
 
 /**
  * Push notification targets (doc 12, section 2).

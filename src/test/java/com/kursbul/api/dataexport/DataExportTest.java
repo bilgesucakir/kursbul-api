@@ -11,9 +11,9 @@ import java.util.List;
 import java.util.Map;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 import org.junit.jupiter.api.TestInstance;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
 
 /** GET /accounts/{id}/data-export (KVKK, doc 17): everything the account owns as one JSON attachment, and nothing it must not see. */
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)

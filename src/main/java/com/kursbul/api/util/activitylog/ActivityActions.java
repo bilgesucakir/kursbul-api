@@ -1,0 +1,95 @@
+package com.kursbul.api.util.activitylog;
+
+/**
+ * Action names written to {@code activity_log.action} (doc 11). Plain strings, because later steps add their own
+ * (course, application ...). Names only: the log never holds personal values.
+ */
+public final class ActivityActions {
+
+    private ActivityActions() {
+    }
+
+    public static final String PROVIDER_CREATED = "PROVIDER_CREATED";
+    public static final String PROVIDER_UPDATED = "PROVIDER_UPDATED";
+    public static final String PROVIDER_DELETED = "PROVIDER_DELETED";
+    public static final String LOCATION_CREATED = "LOCATION_CREATED";
+    public static final String LOCATION_UPDATED = "LOCATION_UPDATED";
+    public static final String LOCATION_DELETED = "LOCATION_DELETED";
+    public static final String MEMBER_INVITED = "MEMBER_INVITED";
+    public static final String INVITATION_REVOKED = "INVITATION_REVOKED";
+    public static final String MEMBER_JOINED = "MEMBER_JOINED";
+    public static final String MEMBER_ROLE_CHANGED = "MEMBER_ROLE_CHANGED";
+    public static final String MEMBER_REMOVED = "MEMBER_REMOVED";
+    public static final String MEMBER_LEFT = "MEMBER_LEFT";
+    public static final String COURSE_CREATED = "COURSE_CREATED";
+    public static final String COURSE_UPDATED = "COURSE_UPDATED";
+    public static final String COURSE_PUBLISHED = "COURSE_PUBLISHED";
+    public static final String COURSE_UNPUBLISHED = "COURSE_UNPUBLISHED";
+    public static final String COURSE_ARCHIVED = "COURSE_ARCHIVED";
+    public static final String COURSE_DELETED = "COURSE_DELETED";
+    public static final String COURSE_DUPLICATED = "COURSE_DUPLICATED";
+
+    public static final String APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED";
+    public static final String APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED";
+
+    public static final String ANNOUNCEMENT_CREATED = "ANNOUNCEMENT_CREATED";
+    public static final String ANNOUNCEMENT_UPDATED = "ANNOUNCEMENT_UPDATED";
+    public static final String ANNOUNCEMENT_DELETED = "ANNOUNCEMENT_DELETED";
+    public static final String EVENT_CREATED = "EVENT_CREATED";
+    public static final String EVENT_UPDATED = "EVENT_UPDATED";
+    public static final String EVENT_DELETED = "EVENT_DELETED";
+
+    public static final String CONVERSATION_STARTED = "CONVERSATION_STARTED";
+    public static final String MESSAGE_SENT = "MESSAGE_SENT";
+    public static final String CONVERSATION_BLOCKED = "CONVERSATION_BLOCKED";
+    public static final String CONVERSATION_UNBLOCKED = "CONVERSATION_UNBLOCKED";
+    public static final String REPORT_CREATED = "REPORT_CREATED";
+
+    // Exports (doc 24). The details hold counts and flags only, never a value from the file.
+    public static final String EXPORT_APPLICANTS = "EXPORT_APPLICANTS";
+    public static final String EXPORT_STATS = "EXPORT_STATS";
+    public static final String EXPORT_SUMMARY = "EXPORT_SUMMARY";
+    /** The monthly summary email job (doc 24). Actor role SYSTEM; the details hold the month and the number of owners mailed. */
+    public static final String MONTHLY_SUMMARY_SENT = "MONTHLY_SUMMARY_SENT";
+
+    /** The nightly KVKK clean-up (doc 07). Actor role SYSTEM; the details hold the counts of what was deleted, nothing else. */
+    public static final String RETENTION_RUN = "RETENTION_RUN";
+
+    public static final String ACCOUNT_EMAIL_CHANGED = "ACCOUNT_EMAIL_CHANGED";
+    public static final String ACCOUNT_SESSION_REVOKED = "ACCOUNT_SESSION_REVOKED";
+    /** "Download my data" (doc 17). The details hold counts per section, never a value. */
+    public static final String ACCOUNT_DATA_EXPORTED = "ACCOUNT_DATA_EXPORTED";
+
+    public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
+    public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";
+
+    // Admin actions and views (doc 23). Every one has actor_role ADMIN.
+    public static final String ADMIN_LOGIN = "ADMIN_LOGIN";
+    public static final String ADMIN_REPORT_VIEWED = "ADMIN_REPORT_VIEWED";
+    public static final String ADMIN_REPORT_RESOLVED = "ADMIN_REPORT_RESOLVED";
+    public static final String ADMIN_REPORT_DISMISSED = "ADMIN_REPORT_DISMISSED";
+    public static final String ADMIN_ACCOUNT_LOOKUP = "ADMIN_ACCOUNT_LOOKUP";
+    public static final String ADMIN_ACCOUNT_VIEWED = "ADMIN_ACCOUNT_VIEWED";
+    public static final String ADMIN_PROVIDER_VIEWED = "ADMIN_PROVIDER_VIEWED";
+    public static final String ADMIN_PROVIDER_DEACTIVATED = "ADMIN_PROVIDER_DEACTIVATED";
+    public static final String ADMIN_PROVIDER_ACTIVATED = "ADMIN_PROVIDER_ACTIVATED";
+    public static final String ADMIN_ACCOUNT_SUSPENDED = "ADMIN_ACCOUNT_SUSPENDED";
+    public static final String ADMIN_ACCOUNT_REACTIVATED = "ADMIN_ACCOUNT_REACTIVATED";
+    public static final String ADMIN_COURSE_UNPUBLISHED = "ADMIN_COURSE_UNPUBLISHED";
+    public static final String ADMIN_COURSE_HOLD_RELEASED = "ADMIN_COURSE_HOLD_RELEASED";
+    public static final String ADMIN_MESSAGE_REMOVED = "ADMIN_MESSAGE_REMOVED";
+
+    public static final String TARGET_ACCOUNT = "ACCOUNT";
+    public static final String TARGET_PROVIDER = "PROVIDER";
+    public static final String TARGET_LOCATION = "LOCATION";
+    public static final String TARGET_COURSE = "COURSE";
+    public static final String TARGET_INVITATION = "PROVIDER_INVITATION";
+    public static final String TARGET_MEMBER = "PROVIDER_MEMBER";
+    public static final String TARGET_APPLICATION = "APPLICATION";
+    public static final String TARGET_ANNOUNCEMENT = "ANNOUNCEMENT";
+    public static final String TARGET_EVENT = "COURSE_EVENT";
+    public static final String TARGET_CONVERSATION = "CONVERSATION";
+    public static final String TARGET_MESSAGE = "MESSAGE";
+    public static final String TARGET_REPORT = "REPORT";
+    public static final String TARGET_SESSION = "SESSION";
+}

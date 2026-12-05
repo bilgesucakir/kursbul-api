@@ -24,7 +24,7 @@ Argon2id (Spring `Argon2PasswordEncoder`, Bouncy Castle 1.87): 19 MiB memory, 2 
 
 ## Encryption of fields
 
-`FieldEncryptor` (`common/crypto`): AES-256-GCM, random 12-byte IV, stored as `v1:<base64url(iv+ciphertext+tag)>`. The key version is part of the authenticated data, so key rotation is possible (add `v2`, new values use it, `v1` values still decrypt). Tampering throws `FieldDecryptionException`. Used for the Apple refresh token (also inside the signup token) (`auth_identity.provider_refresh_token_enc`).
+`FieldEncryptor` (`util`): AES-256-GCM, random 12-byte IV, stored as `v1:<base64url(iv+ciphertext+tag)>`. The key version is part of the authenticated data, so key rotation is possible (add `v2`, new values use it, `v1` values still decrypt). Tampering throws `FieldDecryptionException`. Used for the Apple refresh token (also inside the signup token) (`auth_identity.provider_refresh_token_enc`).
 
 ## Email verification gate
 
@@ -136,7 +136,7 @@ Other: CSRF is off (bearer tokens only, no cookies, no sessions); default deny; 
 
 ## Sign in with Google and Apple (part 2)
 
-Code: `auth/social/` (verifiers, Apple client, signup token), `auth/service/SocialAuthService` + `SocialAccountStore`, `account/service/IdentityService`. No schema change (V8 already has the columns).
+Code: `client/` (verifiers, Apple client), `service/auth/` (`SocialAuthService`, `SocialAccountStore`, `SignupTokenService`; implementations in `service/auth/impl`), `service/account/IdentityService`. No schema change (V8 already has the columns).
 
 ### Verifying the provider token
 - Signature: `NimbusJwtDecoder.withJwkSetUri(...)`, **RS256 only**, key set cached by Nimbus, fetched with 3 s connect / 5 s read timeouts. Google: `https://www.googleapis.com/oauth2/v3/certs`, Apple: `https://appleid.apple.com/auth/keys`. The decoders live in one bean (`SocialJwtDecoders`) so tests can swap in their own RSA key.

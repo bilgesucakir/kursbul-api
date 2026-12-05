@@ -1,9 +1,9 @@
 package com.kursbul.api.repository.reference;
 
-import java.util.List;
-import java.util.Optional;
 import com.kursbul.api.entity.reference.BranchCategoryEntity;
 import com.kursbul.api.entity.reference.enums.CourseType;
+import java.util.List;
+import java.util.Optional;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 /** Spring Data repository for {@link BranchCategoryEntity}. */

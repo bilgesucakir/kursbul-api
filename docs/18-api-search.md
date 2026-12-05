@@ -1,6 +1,6 @@
 # 18. API: search and discovery (public)
 
-Status: built (branch `feature/search`, API step 5). Requirements: [04-search-and-discovery.md](04-search-and-discovery.md). Data: the course and provider fields of [doc 16](16-api-courses.md) and [doc 15](15-api-providers.md). Migration `V11__search_indexes.sql` (one SQL function and indexes, no column changes). Code: `com.kursbul.api.search` (`controller`, `service`, `dto`), `Text.fold` in `common.text`, the public routes in `SecurityConfig`. Tests: `search/SearchTest`, `search/FoldTest`, `search/SearchRateLimitTest`, `security/PublicSearchPrivacyTest`.
+Status: built (branch `feature/search`, API step 5). Requirements: [04-search-and-discovery.md](04-search-and-discovery.md). Data: the course and provider fields of [doc 16](16-api-courses.md) and [doc 15](15-api-providers.md). Migration `V11__search_indexes.sql` (one SQL function and indexes, no column changes). Code: the area `search` (`controller/search`, `service/search` + `service/search/impl`, `dto/search`), `Text.fold` in `util`, the public routes in `SecurityConfig`. Tests: `search/SearchTest`, `search/FoldTest`, `search/SearchRateLimitTest`, `security/PublicSearchPrivacyTest`.
 
 These are the **only public endpoints besides auth** (doc 13). They are read only, work **without a token**, and ignore a token when one is sent (a stale token is not a 401). Everything else in the API still needs a verified login. JSON only, errors have the usual `{code, message}` body. No `/me`.
 
@@ -115,7 +115,7 @@ One place defines it: `PublicVisibility`, included in every public query.
 
 ## Courses on a map (`GET /api/v1/courses/map`)
 
-Added in the map reads step (branch `feature/map-reads`). Public like the search: no token (a token is ignored), GET only, read only, on the public list in `SecurityConfig`. No migration. Code: `search.service.CourseMapService`; the filters live in `search.service.CourseFilters` (with `SqlWhere`), **one piece used by both the list search and the map**, so a filter can never mean something else on the map; `search.dto.CourseMapResponse`, `MapBoundsRequest`; limits in `config.MapProperties`. Tests: `search/MapTest`, `search/MapLimitsTest` and the map entries of `security/PublicSearchPrivacyTest`.
+Added in the map reads step (branch `feature/map-reads`). Public like the search: no token (a token is ignored), GET only, read only, on the public list in `SecurityConfig`. No migration. Code: `service/search/CourseMapService`; the filters live in `util/search/CourseFilters` (with `SqlWhere`), **one piece used by both the list search and the map**, so a filter can never mean something else on the map; `dto/search/CourseMapResponse`, `MapBoundsRequest`; limits in `config.MapProperties`. Tests: `search/MapTest`, `search/MapLimitsTest` and the map entries of `security/PublicSearchPrivacyTest`.
 
 ### Request
 

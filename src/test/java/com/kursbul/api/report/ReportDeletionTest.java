@@ -2,7 +2,7 @@ package com.kursbul.api.report;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kursbul.api.report.service.ReportDeletionListener;
+import com.kursbul.api.listener.report.ReportDeletionListener;
 import com.kursbul.api.support.ApplicationTestBase;
 import java.util.Map;
 import java.util.UUID;

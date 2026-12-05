@@ -1,0 +1,126 @@
+package com.kursbul.api.config;
+
+import com.kursbul.api.security.AccountJwtAuthenticationConverter;
+import com.kursbul.api.security.EmailVerifiedFilter;
+import com.kursbul.api.security.RestAccessDeniedHandler;
+import com.kursbul.api.security.RestAuthenticationEntryPoint;
+import java.util.List;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
+import org.springframework.security.oauth2.server.resource.web.BearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.DefaultBearerTokenResolver;
+import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.OrRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.CorsConfigurationSource;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
+/**
+ * Stateless bearer-token API. No cookies and no sessions, so CSRF protection is off (there is no ambient credential
+ * to abuse). Default deny: everything needs a valid token except the public list below.
+ */
+@Configuration
+@EnableWebSecurity
+@EnableMethodSecurity
+public class SecurityConfig {
+
+    private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
+
+    /** Public: no token needed. Includes Google / Apple sign-in, Apple's server-to-server notifications and the public search routes. */
+    private static RequestMatcher publicEndpoints() {
+        return new OrRequestMatcher(
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/register"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/login"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/refresh"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/password-reset/request"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/password-reset/confirm"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/google"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/social/complete"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple/notifications"),
+                PATHS.matcher(HttpMethod.GET, "/actuator/health"),
+                // Public search and public pages (doc 18): read only, GET only.
+                PATHS.matcher(HttpMethod.GET, "/api/v1/courses/search"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/courses/map"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/courses/*/public"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/providers/search"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/providers/*/public"),
+                // Anonymous funnel beacons of the public course page (doc 22): POST only, these two exact paths.
+                PATHS.matcher(HttpMethod.POST, "/api/v1/courses/*/events/contact-tap"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/courses/*/events/apply-start"));
+    }
+
+    /** Allowed for a logged-in account whose email is not verified yet. Everything else needs EMAIL_VERIFIED. */
+    private static RequestMatcher allowedWhenUnverified() {
+        return new OrRequestMatcher(
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/logout"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/accounts/*/email-verification/confirm"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/accounts/*/email-verification/resend"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/accounts/*"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/accounts/*/deletion-code"),
+                PATHS.matcher(HttpMethod.DELETE, "/api/v1/accounts/*"));
+    }
+
+    @Bean
+    SecurityFilterChain filterChain(HttpSecurity http, JwtDecoder jwtDecoder, AccountJwtAuthenticationConverter converter,
+                                    RestAuthenticationEntryPoint entryPoint, RestAccessDeniedHandler deniedHandler,
+                                    SecurityProperties securityProperties) throws Exception {
+        RequestMatcher publicMatcher = publicEndpoints();
+        DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
+        // A client may send a stale access token to a public endpoint (typically /auth/refresh). Ignore it there,
+        // instead of failing the request with 401.
+        BearerTokenResolver resolver = request -> publicMatcher.matches(request) ? null : defaultResolver.resolve(request);
+
+        http
+                .csrf(csrf -> csrf.disable())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource(securityProperties)))
+                .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .formLogin(f -> f.disable())
+                .httpBasic(b -> b.disable())
+                .logout(l -> l.disable())
+                .requestCache(rc -> rc.disable())
+                .headers(h -> h
+                        .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
+                        .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
+                .authorizeHttpRequests(a -> a
+                        .requestMatchers(publicMatcher).permitAll()
+                        .anyRequest().authenticated())
+                .oauth2ResourceServer(o -> o
+                        .bearerTokenResolver(resolver)
+                        .authenticationEntryPoint(entryPoint)
+                        .accessDeniedHandler(deniedHandler)
+                        .jwt(j -> j.decoder(jwtDecoder).jwtAuthenticationConverter(converter)))
+                .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
+                // Not a Spring bean on purpose: a Filter bean would also be registered in the servlet container.
+                .addFilterAfter(new EmailVerifiedFilter(allowedWhenUnverified()), BearerTokenAuthenticationFilter.class);
+        return http.build();
+    }
+
+    /** CORS: only the origins listed in CORS_ALLOWED_ORIGINS. Empty (the default) means no cross-origin access. */
+    @Bean
+    CorsConfigurationSource corsConfigurationSource(SecurityProperties props) {
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        List<String> origins = props.corsAllowedOrigins().stream().map(String::trim).filter(s -> !s.isEmpty()).toList();
+        if (!origins.isEmpty()) {
+            CorsConfiguration config = new CorsConfiguration();
+            config.setAllowedOrigins(origins);
+            config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+            config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
+            config.setExposedHeaders(List.of("Content-Disposition")); // the file name of the exports (doc 24)
+            config.setAllowCredentials(false);
+            config.setMaxAge(3600L);
+            source.registerCorsConfiguration("/**", config);
+        }
+        return source;
+    }
+}

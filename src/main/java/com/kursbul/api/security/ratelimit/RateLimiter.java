@@ -1,7 +1,7 @@
 package com.kursbul.api.security.ratelimit;
 
-import com.kursbul.api.common.error.ApiException;
 import com.kursbul.api.config.RateLimitProperties;
+import com.kursbul.api.exception.ApiException;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Clock;

@@ -3,7 +3,7 @@ package com.kursbul.api.security;
 import com.kursbul.api.entity.account.enums.AccountType;
 import com.kursbul.api.entity.activitylog.enums.ActorRole;
 import com.kursbul.api.entity.provider.enums.ProviderMemberRole;
-import com.kursbul.api.common.error.ApiException;
+import com.kursbul.api.exception.ApiException;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;

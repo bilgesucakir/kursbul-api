@@ -2,9 +2,9 @@ package com.kursbul.api.retention;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-import com.kursbul.api.retention.service.RetentionJob;
-import com.kursbul.api.retention.service.RetentionService;
-import com.kursbul.api.retention.service.RetentionService.Result;
+import com.kursbul.api.job.RetentionJob;
+import com.kursbul.api.service.retention.RetentionService;
+import com.kursbul.api.service.retention.RetentionService.Result;
 import com.kursbul.api.support.AuthTestBase;
 import java.time.Instant;
 import java.util.UUID;
