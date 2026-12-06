@@ -59,6 +59,32 @@ public final class SecretsValidator {
         }
     }
 
+    /**
+     * The R2 image settings (doc 25). Nothing set is fine (uploads answer 503, or a local folder is used locally). On prod a
+     * half-finished setup, or an endpoint / public address that is not https, stops the start. Setting names only in the message.
+     *
+     * @throws IllegalStateException listing every problem
+     */
+    public static void validateImages(ImageProperties images, boolean prod) {
+        if (!prod || images.missingR2Settings().size() == 5) {
+            return;
+        }
+        List<String> problems = new ArrayList<>();
+        if (images.r2PartlyConfigured()) {
+            problems.add("the R2 settings are only partly given, missing: " + String.join(", ", images.missingR2Settings()));
+        } else {
+            if (!images.endpoint().trim().startsWith("https://")) {
+                problems.add("R2_ENDPOINT must start with https://");
+            }
+            if (!images.publicBaseUrl().trim().startsWith("https://")) {
+                problems.add("R2_PUBLIC_BASE_URL must start with https://");
+            }
+        }
+        if (!problems.isEmpty()) {
+            throw new IllegalStateException("Refusing to start, invalid image settings: " + String.join("; ", problems));
+        }
+    }
+
     private static byte[] check(String name, String value, int bytes, boolean exact, boolean devAllowed, List<String> problems) {
         if (value == null || value.isBlank()) {
             problems.add(name + " is missing");

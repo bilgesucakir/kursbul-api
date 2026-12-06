@@ -145,7 +145,7 @@ Written in the same transaction, by `ActivityLogService`: `COURSE_CREATED` (`{"t
 - **Public / user reading** (a published course page, search, "near me", filters): step 5.
 - **Applications** (step 6, built: [doc 19](19-api-applications.md)): `acceptingApplications`, `tryoutRequired` and `healthWarnings` are read there, height and weight are asked there. `COURSE_HAS_APPLICATIONS` stays the only way a course is blocked from deletion.
 - **Plan limit** `MAX_COURSES` (and the other feature keys): with the first limited plan.
-- **Course images**: with the images step (R2).
+- **Course images**: built in the images step (V23): up to 8 ordered photos per course, `POST/DELETE /providers/{p}/courses/{c}/photos[/{imageId}]` and `PUT .../photos/order`, owner and STAFF. `CourseResponse.photos`. See [doc 25](25-api-images.md). Duplicating a course does not copy its photos.
 - Provider pages show "branches offered" derived from the courses (doc 12 section 3): not exposed yet.
 
 ## Tests

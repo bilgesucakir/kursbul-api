@@ -30,7 +30,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Reports (doc 21): create and list the reporter's own. Handling them (the admin queue) is API step 9. A reporter can
- * only report what they can see: a message of a thread they are part of, or a public course or provider. Anything else
+ * only report what they can see: a message of a thread they are part of, or a public course or provider, or a public picture (doc 25). Anything else
  * answers 404, exactly like an id that does not exist. The text of a reported message is not copied anywhere.
  */
 @Service
@@ -83,6 +83,11 @@ public class ReportServiceImpl implements ReportService {
             case PROVIDER -> {
                 if (!visibility.providerIsPublic(targetId)) {
                     throw new ApiException(HttpStatus.NOT_FOUND, "PROVIDER_NOT_FOUND", "Provider not found.");
+                }
+            }
+            case IMAGE -> {
+                if (!visibility.imageIsPublic(targetId)) {
+                    throw new ApiException(HttpStatus.NOT_FOUND, "IMAGE_NOT_FOUND", "Picture not found.");
                 }
             }
             default -> throw new ApiException(HttpStatus.BAD_REQUEST, "REPORT_TARGET_NOT_SUPPORTED", "This kind of report is not supported.");

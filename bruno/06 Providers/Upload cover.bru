@@ -1,0 +1,25 @@
+meta {
+  name: Upload cover
+  type: http
+  seq: 29
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/cover
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(photo.jpg)
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Upload or replace the cover photo (always a JPEG, 320 / 800 / 1600 px wide). Same rules as "Upload logo". OWNER only.
+}

@@ -13,6 +13,7 @@ import com.kursbul.api.entity.course.enums.LocationMode;
 import com.kursbul.api.entity.course.enums.PeriodType;
 import com.kursbul.api.entity.provider.enums.ProviderType;
 import com.kursbul.api.entity.reference.enums.CourseType;
+import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.util.search.PublicVisibility;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -72,6 +73,10 @@ public class CourseCardQueries {
             + "coalesce(sum(extract(epoch from (s.end_time - s.start_time))) / 3600, 0) as hours "
             + "from course_schedule_slot s where s.course_id = c.id) sch on true ";
 
+    /** The first photo of the course (its base key), one scalar sub-select per row of the page: no N+1 (doc 25). */
+    public static final String THUMB_KEY_COLUMN = "(select i.base_key from image i where i.course_id = c.id and i.kind = 'COURSE_PHOTO' "
+            + "order by i.position, i.created_at, i.id limit 1) as thumb_key";
+
     private static final String CARD_COLUMNS = "select c.id, c.name, c.type, c.lesson_format, c.branch_id, b.slug as b_slug, "
             + "b.name_tr as b_name_tr, b.name_en as b_name_en, c.custom_branch_name, c.location_mode, "
             + "ci.id as city_id, ci.name as city_name, d.name as district_name, nb.name as neighborhood_name, "
@@ -85,12 +90,19 @@ public class CourseCardQueries {
             + "(c.health_warnings is not null and btrim(c.health_warnings) <> '') as health_warning, "
             + "exists (select 1 from location_accessibility la where la.location_id = c.location_id "
             + "and la.feature = 'STEP_FREE_ACCESS' and la.available) as wheelchair, "
-            + "c.published_at, p.id as provider_id, p.name as provider_name, p.provider_type, ";
+            + "c.published_at, p.id as provider_id, p.name as provider_name, p.provider_type, " + THUMB_KEY_COLUMN + ", ";
 
     private final NamedParameterJdbcTemplate jdbc;
+    private final ImageViews images;
 
-    CourseCardQueries(NamedParameterJdbcTemplate jdbc) {
+    CourseCardQueries(NamedParameterJdbcTemplate jdbc, ImageViews images) {
         this.jdbc = jdbc;
+        this.images = images;
+    }
+
+    /** The public address of the small file of a course photo, or null. */
+    public String thumbnailUrl(String baseKey) {
+        return images.thumbnailUrl(baseKey);
     }
 
     public NamedParameterJdbcTemplate jdbc() {
@@ -153,7 +165,7 @@ public class CourseCardQueries {
 
         List<CourseCardResponse> cards = new ArrayList<>(rows.size());
         for (CardRow r : rows) {
-            cards.add(r.toCard(subs.getOrDefault(r.id, List.of()), slots.getOrDefault(r.id, List.of())));
+            cards.add(r.toCard(subs.getOrDefault(r.id, List.of()), slots.getOrDefault(r.id, List.of()), images.thumbnailUrl(r.thumbKey)));
         }
         return cards;
     }
@@ -198,6 +210,7 @@ public class CourseCardQueries {
         boolean healthWarning;
         boolean wheelchair;
         java.time.Instant publishedAt;
+        String thumbKey;
         CourseCardResponse.ProviderRef provider;
 
         static CardRow read(ResultSet rs) throws SQLException {
@@ -253,6 +266,7 @@ public class CourseCardQueries {
             r.wheelchair = rs.getBoolean("wheelchair");
             OffsetDateTime published = rs.getObject("published_at", OffsetDateTime.class);
             r.publishedAt = published == null ? null : published.toInstant();
+            r.thumbKey = rs.getString("thumb_key");
             r.provider = new CourseCardResponse.ProviderRef(rs.getObject("provider_id", UUID.class), rs.getString("provider_name"),
                     ProviderType.valueOf(rs.getString("provider_type")));
             return r;
@@ -263,14 +277,14 @@ public class CourseCardQueries {
             return rs.wasNull() ? null : v;
         }
 
-        CourseCardResponse toCard(List<NamedRefResponse> subBranches, List<ScheduleSlotResponse> schedule) {
+        CourseCardResponse toCard(List<NamedRefResponse> subBranches, List<ScheduleSlotResponse> schedule, String thumbnailUrl) {
             return new CourseCardResponse(id, name, type, lessonFormat, provider, branch, customBranchName, subBranches,
                     locationMode, locationMode == LocationMode.ONLINE, cityName, districtName, neighborhoodName, exactVenue, distanceKm,
                     ageMin, ageMax, gradeMin, gradeMax, allGradeLevels, gender, schedule, sessions, hours, free, priceAmount,
                     currency, billingPeriod, monthly, periodType, startDate, endDate, capacity, accepting, level,
                     new CourseCardResponse.Badges(tryout, freeTrial, para, approach != CourseDisabilityApproach.STANDARD, approach,
                             wheelchair, healthWarning),
-                    publishedAt);
+                    publishedAt, thumbnailUrl);
         }
     }
 

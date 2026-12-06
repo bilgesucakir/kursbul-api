@@ -56,3 +56,14 @@ services:
         sync: false
       - key: APPLE_PRIVATE_KEY
         sync: false
+      # Pictures in Cloudflare R2 (optional: without them uploads answer 503 IMAGES_NOT_CONFIGURED; docs/setup/r2.md)
+      - key: R2_ENDPOINT
+        sync: false
+      - key: R2_ACCESS_KEY_ID
+        sync: false
+      - key: R2_SECRET_ACCESS_KEY
+        sync: false
+      - key: R2_BUCKET
+        sync: false
+      - key: R2_PUBLIC_BASE_URL
+        sync: false

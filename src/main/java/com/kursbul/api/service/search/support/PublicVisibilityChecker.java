@@ -1,6 +1,7 @@
 package com.kursbul.api.service.search.support;
 
 import com.kursbul.api.util.search.PublicVisibility;
+import com.kursbul.api.util.search.PublicVenuePhotos;
 import jakarta.persistence.EntityManager;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
@@ -25,6 +26,17 @@ public class PublicVisibilityChecker {
 
     public boolean courseIsPublic(UUID courseId) {
         return count("select count(*) from course c join provider p on p.id = c.provider_id where c.id = :id and " + PublicVisibility.COURSE_PUBLIC, courseId, null);
+    }
+
+    /**
+     * Can the public see this picture? A logo or cover: the provider is active. A course photo: the course is public. A venue photo:
+     * the venue shows its exact address and the provider is active (a photo of the building would reveal a hidden venue, doc 25).
+     */
+    public boolean imageIsPublic(UUID imageId) {
+        return count("select count(*) from image i join provider p on p.id = i.provider_id left join course c on c.id = i.course_id "
+                + "left join location l on l.id = i.location_id where i.id = :id and " + PublicVisibility.PROVIDER_ACTIVE + " and ("
+                + "i.kind in ('PROVIDER_LOGO', 'PROVIDER_COVER') or (i.kind = 'COURSE_PHOTO' and c.status = 'PUBLISHED') "
+                + "or (i.kind = 'LOCATION_PHOTO' and " + PublicVenuePhotos.VISIBLE + "))", imageId, null);
     }
 
     /** The course is public and belongs to this provider. */

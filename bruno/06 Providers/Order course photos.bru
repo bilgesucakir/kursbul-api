@@ -1,0 +1,27 @@
+meta {
+  name: Order course photos
+  type: http
+  seq: 32
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/photos/order
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "imageIds": ["{{imageId}}"]
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Sets the order of the photos: list EVERY photo id of the course exactly once, in the order you want (first = the thumbnail on search cards). Edit the list by hand when the course has more than one photo. 200 with the photos in the new order; 400 INVALID_IMAGE_ORDER otherwise. OWNER or STAFF.
+}

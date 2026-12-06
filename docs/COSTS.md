@@ -29,7 +29,7 @@ _Last updated: 2026-12-03_
 | Render (API hosting) | Paid | $7–8 / month | Live at api.kursbul.app since 2026-12-03, redeploys from main. |
 | Email sending (Brevo, SMTP) | Free | $0 | Own account for Kursbul, domain kursbul.app verified, 300 emails / day on the free plan. Paid plans from about $9 / month. |
 | Claude subscription | Paid (owner's) | $24 / month | Used to build Kursbul (Claude Code); not only for this project. |
-| Cloudflare R2 (images) | Not set up yet | – | Free tier: 10 GB storage, no egress fees. |
+| Cloudflare R2 (images) | Code built 2026-12-05; bucket to be created ([setup/r2.md](setup/r2.md)) | – | Free tier: 10 GB storage, no egress fees. |
 
 ## Expected next costs
 

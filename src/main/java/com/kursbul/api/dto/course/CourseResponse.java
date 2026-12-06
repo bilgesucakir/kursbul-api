@@ -1,5 +1,6 @@
 package com.kursbul.api.dto.course;
 
+import com.kursbul.api.dto.image.ImageResponse;
 import com.kursbul.api.entity.common.enums.DisabilityType;
 import com.kursbul.api.entity.course.enums.BillingPeriod;
 import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
@@ -17,7 +18,7 @@ import java.util.List;
 import java.util.UUID;
 
 /**
- * A course as the provider's managers see it (doc 16). {@code sessionsPerWeek} and {@code hoursPerWeek} are derived from
+ * A course as the provider's managers see it (doc 16). {@code photos} are the course photos in order (doc 25). {@code sessionsPerWeek} and {@code hoursPerWeek} are derived from
  * the schedule. Entities are never returned.
  */
 public record CourseResponse(
@@ -76,6 +77,7 @@ public record CourseResponse(
         String instructorNames,
         boolean onAdminHold,
         String adminHoldNote,
+        List<ImageResponse> photos,
         Instant publishedAt,
         Instant createdAt,
         Instant updatedAt) {

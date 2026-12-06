@@ -1330,4 +1330,176 @@ class IdorMatrixTest extends ProviderTestBase {
         assertThat(r.getResponse().getStatus()).isEqualTo(401);
         assertThat(r.getResponse().getContentAsString()).doesNotContain(userB.email());
     }
+
+    // ---------------------------------------------------------------- 7. pictures (doc 25)
+
+    /** A picture route: {@code upload} routes take a multipart file, the others JSON or nothing. */
+    private record ImgRoute(String name, String method, String path, boolean upload, String body) {
+    }
+
+    private List<ImgRoute> imageRoutes() {
+        String p = "/api/v1/providers/{p}";
+        String order = "{\"imageIds\":[]}";
+        return List.of(
+                new ImgRoute("PUT logo", "PUT", p + "/logo", true, null),
+                new ImgRoute("DELETE logo", "DELETE", p + "/logo", false, null),
+                new ImgRoute("PUT cover", "PUT", p + "/cover", true, null),
+                new ImgRoute("DELETE cover", "DELETE", p + "/cover", false, null),
+                new ImgRoute("POST course photo", "POST", p + "/courses/{course}/photos", true, null),
+                new ImgRoute("DELETE course photo", "DELETE", p + "/courses/{course}/photos/{img}", false, null),
+                new ImgRoute("PUT course photo order", "PUT", p + "/courses/{course}/photos/order", false, order),
+                new ImgRoute("POST venue photo", "POST", p + "/locations/{loc}/photos", true, null),
+                new ImgRoute("DELETE venue photo", "DELETE", p + "/locations/{loc}/photos/{img}", false, null),
+                new ImgRoute("PUT venue photo order", "PUT", p + "/locations/{loc}/photos/order", false, order));
+    }
+
+    private String courseImageId;
+    private String locationImageId;
+    private String logoImageId;
+
+    /** One picture on P2's course, one on P2's venue, a logo for P2 (rows only: the routes under test never reach a file). */
+    private void ensureImages() {
+        if (courseImageId != null) {
+            return;
+        }
+        courseImageId = insertImage("COURSE_PHOTO", p2.id(), p2.courseId(), null);
+        locationImageId = insertImage("LOCATION_PHOTO", p2.id(), null, p2.locationId());
+        logoImageId = insertImage("PROVIDER_LOGO", p2.id(), null, null);
+    }
+
+    private String insertImage(String kind, String providerId, String courseId, String locationId) {
+        String id = UUID.randomUUID().toString();
+        jdbc.update("insert into image (id, kind, provider_id, course_id, location_id, width, height, base_key, content_type) "
+                + "values (?::uuid, ?, ?::uuid, ?::uuid, ?::uuid, 10, 10, ?, 'image/jpeg')", id, kind, providerId, courseId, locationId, "img/" + UUID.randomUUID());
+        return id;
+    }
+
+    private String imageSnapshot() {
+        return String.valueOf(jdbc.queryForObject("select coalesce(string_agg(to_jsonb(i)::text, '|' order by i.id), '') from image i", String.class))
+                + jdbc.queryForObject("select count(*) from image_deletion", Integer.class);
+    }
+
+    private static String imgFill(String path, String providerId, Prov children, String imageId) {
+        return path.replace("{p}", providerId).replace("{course}", children.courseId()).replace("{loc}", children.locationId()).replace("{img}", imageId);
+    }
+
+    private MvcResult sendImage(String token, ImgRoute r, String url) throws Exception {
+        if (r.upload()) {
+            var b = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(HttpMethod.valueOf(r.method()), url)
+                    .file(new org.springframework.mock.web.MockMultipartFile("file", "p.jpg", "image/jpeg",
+                            com.kursbul.api.support.TestImages.jpeg(com.kursbul.api.support.TestImages.quadrants(64, 48))));
+            if (token != null) {
+                b.header("Authorization", "Bearer " + token);
+            }
+            return mvc.perform(b).andReturn();
+        }
+        return send(token, r.method(), url, r.body());
+    }
+
+    private void expectImage(List<String> problems, String who, ImgRoute r, String url, String token, int status, String code) throws Exception {
+        MvcResult res = sendImage(token, r, url);
+        String body = res.getResponse().getContentAsString();
+        String label = who + " -> " + r.name() + " " + r.method() + " " + url;
+        if (res.getResponse().getStatus() != status) {
+            problems.add(label + ": expected " + status + " but got " + res.getResponse().getStatus() + " " + body);
+        } else if (code != null && !body.contains("\"code\":\"" + code + "\"")) {
+            problems.add(label + ": expected code " + code + " but got " + body);
+        }
+        for (String secret : p2.markers()) {
+            if (body.contains(secret)) {
+                problems.add(label + ": the answer leaks " + secret);
+            }
+        }
+    }
+
+    @Test
+    void outsidersOnAForeignProviderIdAreRefusedOnEveryPictureRoute() throws Exception {
+        ensureImages();
+        String before = imageSnapshot();
+        List<String> problems = new ArrayList<>();
+        for (ImgRoute r : imageRoutes()) {
+            expectImage(problems, "owner1", r, imgFill(r.path(), p2.id(), p2, courseImageId), p1.owner().token(), 403, "FORBIDDEN");
+            expectImage(problems, "staff1", r, imgFill(r.path(), p2.id(), p2, courseImageId), staff1.token(), 403, "FORBIDDEN");
+            expectImage(problems, "userA", r, imgFill(r.path(), p2.id(), p2, courseImageId), userA.token(), 403, "FORBIDDEN");
+            expectImage(problems, "owner2", r, imgFill(r.path(), p1.id(), p1, courseImageId), p2.owner().token(), 403, "FORBIDDEN");
+            expectImage(problems, "admin-less random provider", r, imgFill(r.path(), UUID.randomUUID().toString(), p2, courseImageId), p1.owner().token(), 403, "FORBIDDEN");
+        }
+        assertThat(problems).isEmpty();
+        assertThat(imageSnapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void myProviderIdWithAForeignCourseVenueOrPictureIdIs404OrRefusedAndTheOtherSideIsUntouched() throws Exception {
+        ensureImages();
+        String before = imageSnapshot();
+        List<String> problems = new ArrayList<>();
+        // P1 in the path with P2's course / venue: 404 on every route that names one.
+        for (ImgRoute r : imageRoutes()) {
+            if (r.path().contains("{course}") || r.path().contains("{loc}")) {
+                expectImage(problems, "owner1", r, imgFill(r.path(), p1.id(), p2, courseImageId), p1.owner().token(), 404, null);
+            }
+        }
+        // P1's own course and venue with P2's picture id: 404 (delete) and a refused order (the ids are not mine).
+        String ownCourse = "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/photos/";
+        String ownVenue = "/api/v1/providers/" + p1.id() + "/locations/" + p1.locationId() + "/photos/";
+        for (String url : List.of(ownCourse + courseImageId, ownCourse + locationImageId, ownCourse + logoImageId, ownVenue + courseImageId,
+                ownVenue + locationImageId, ownVenue + logoImageId, ownCourse + UUID.randomUUID(), ownVenue + UUID.randomUUID())) {
+            MvcResult res = send(p1.owner().token(), "DELETE", url, null);
+            if (res.getResponse().getStatus() != 404) {
+                problems.add("owner1 -> DELETE " + url + ": expected 404 but got " + res.getResponse().getStatus());
+            }
+        }
+        for (String url : List.of(ownCourse + "order", ownVenue + "order")) {
+            MvcResult res = send(p1.owner().token(), "PUT", url, "{\"imageIds\":[\"" + courseImageId + "\",\"" + locationImageId + "\"]}");
+            if (res.getResponse().getStatus() != 400 || res.getResponse().getContentAsString().contains(courseImageId)) {
+                problems.add("owner1 -> PUT " + url + ": expected 400 INVALID_IMAGE_ORDER, got " + res.getResponse().getStatus());
+            }
+        }
+        assertThat(problems).isEmpty();
+        assertThat(imageSnapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void staffMayChangeCoursePhotosButTheOwnerOnlyPictureRoutesAreRefused() throws Exception {
+        ensureImages();
+        List<String> problems = new ArrayList<>();
+        Set<String> ownerOnly = Set.of("PUT logo", "DELETE logo", "PUT cover", "DELETE cover", "POST venue photo", "DELETE venue photo", "PUT venue photo order");
+        int refused = 0;
+        for (ImgRoute r : imageRoutes()) {
+            if (ownerOnly.contains(r.name())) {
+                expectImage(problems, "staff1", r, imgFill(r.path(), p1.id(), p1, UUID.randomUUID().toString()), staff1.token(), 403, "OWNER_ONLY");
+                refused++;
+            }
+        }
+        assertThat(refused).isEqualTo(ownerOnly.size());
+        // The three course routes are open to STAFF: upload, order, delete.
+        MvcResult added = sendImage(staff1.token(), imageRoutes().get(4), "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/photos");
+        assertThat(added.getResponse().getStatus()).as(added.getResponse().getContentAsString()).isEqualTo(201);
+        String id = read(added.getResponse().getContentAsString(), "$.id");
+        assertThat(send(staff1.token(), "PUT", "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/photos/order", "{\"imageIds\":[\"" + id + "\"]}")
+                .getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "DELETE", "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/photos/" + id, null)
+                .getResponse().getStatus()).isEqualTo(204);
+        assertThat(problems).isEmpty();
+    }
+
+    @Test
+    void noTokenIs401OnEveryPictureRouteAndTheAdminRemovalIsAdminOnly() throws Exception {
+        ensureImages();
+        String before = imageSnapshot();
+        List<String> problems = new ArrayList<>();
+        for (ImgRoute r : imageRoutes()) {
+            expectImage(problems, "anonymous", r, imgFill(r.path(), p2.id(), p2, courseImageId), null, 401, "UNAUTHENTICATED");
+        }
+        String url = "/api/v1/admin/images/" + courseImageId;
+        assertThat(send(null, "DELETE", url, "{}").getResponse().getStatus()).isEqualTo(401);
+        for (Login who : List.of(userA, userB, p1.owner(), p2.owner(), staff1)) {
+            MvcResult res = send(who.token(), "DELETE", url, "{}");
+            if (res.getResponse().getStatus() != 403) {
+                problems.add(who.email() + " -> DELETE " + url + ": expected 403 but got " + res.getResponse().getStatus());
+            }
+        }
+        assertThat(problems).isEmpty();
+        assertThat(imageSnapshot()).isEqualTo(before);
+    }
 }

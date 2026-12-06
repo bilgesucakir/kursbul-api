@@ -1,0 +1,29 @@
+meta {
+  name: Add venue photo
+  type: http
+  seq: 34
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/{{locationId}}/photos
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(photo.jpg)
+}
+
+script:post-response {
+  bru.setEnvVar("imageId", res.body.id);
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Adds a photo at the end of the venue (up to 8). OWNER only. Stores "imageId". Venue photos are shown to the public only when the venue has showExactAddress = true; the provider always sees them on its own location answers.
+}

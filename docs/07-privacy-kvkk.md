@@ -62,6 +62,16 @@ Venue pins and nearby transit stops are suggested from OpenStreetMap (doc 15). T
 - A venue address is business data of a provider (a club, a school, a person working alone), not data about applicants or children. Even so, the address text of an individual's home studio can be personal: the provider chooses whether it is shown (`show_exact_address`) and can place the pin without typing the street.
 - Wherever the apps show OSM data or an OSM map: "© OpenStreetMap contributors".
 
+## Pictures (R2, decided and built 2026-12-05, doc 25)
+
+- **What can be uploaded:** a provider logo, a provider cover photo, up to 8 photos per course and up to 8 photos per venue. **No profile photos** of users, applicants or children, and no pictures in chat. Providers upload through the API only, and only JPEG or PNG (checked by content, 10 MB at most, 40 megapixels at most).
+- **Metadata and GPS are stripped:** every upload is decoded to pixels and written again, so EXIF (camera, time, **GPS position**), XMP, comments and PNG text chunks never reach storage. The only thing taken from the metadata is the orientation, used to rotate the picture upright. The uploaded original is **not kept**; only three resized copies are stored.
+- **What is stored where:** the files are in **Cloudflare R2** (a separate bucket per environment) under random keys `img/<random uuid>/<size>.jpg|png`; the key says nothing about the provider, course or file name. The database (`image`) holds the key, the size in pixels, the kind, the parent (provider, course or venue) and who uploaded it (account id, set null when that account is deleted). The files are public by design (a public picture is shown to everyone) but unguessable and served from our own domain `images.kursbul.app`; the bucket itself is private and the `r2.dev` address is off.
+- **Venue photos follow the venue's privacy:** a venue that hides its exact address (`show_exact_address = false`) never shows its photos in a public answer, because a photo of the entrance can reveal where a home studio is. The provider's own answers always show them. The owner decides what to upload.
+- **Deletion:** removing a picture, replacing a logo, deleting a course, a venue or a provider, an admin removal, or deleting the provider's data all delete the `image` rows, and a database trigger queues their files; a job deletes them from R2 (retried until it works). A short delay (minutes) between the row going and the files going is possible; the files are unreachable from the API at once because no answer holds their address any more. `image.created_by` (the uploader) just becomes empty when that account is deleted; the provider's pictures stay with the provider.
+- **Outside service:** R2 receives only the processed picture bytes and the random key (from our server, never from the apps). It never receives account data, names or the original file.
+- **Logs and the activity log** hold picture ids and kinds, never keys, file names or addresses of files.
+
 ## Activity log (doc 11)
 
 - Append-only history of user, provider and admin actions. No height, weight, support-needs text or personal old / new values in it.

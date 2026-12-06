@@ -1,5 +1,6 @@
 package com.kursbul.api.dto.search;
 
+import com.kursbul.api.dto.image.ImageResponse;
 import com.kursbul.api.entity.common.enums.DisabilityType;
 import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
@@ -31,13 +32,16 @@ public record PublicProviderResponse(
         String staffExperienceText,
         String disabilityNotes,
         String disabilityOtherText,
+        ImageResponse logo,
+        ImageResponse cover,
         List<VenueResponse> venues,
         List<PlaceResponse> serviceAreas,
         long publishedCourseCount,
         List<CourseCardResponse> courses) {
 
-    /** A venue: the place (il / ilce / mahalle) always; {@code exact} (label, address, map point) only when the provider turned it on. */
+    /** A venue: the place (il / ilce / mahalle) always; {@code exact} (label, address, map point) only when the provider turned it on. {@code photos} (doc 25) only then as well: a photo of the building would reveal a hidden venue. */
     public record VenueResponse(PlaceResponse place, ExactVenueResponse exact, boolean primary, Map<AccessibilityFeature, Boolean> accessibility,
-                                String otherAccessibilityText, List<PublicTransitStopResponse> transitStops) {
+                                String otherAccessibilityText, List<PublicTransitStopResponse> transitStops,
+                                List<ImageResponse> photos) {
     }
 }

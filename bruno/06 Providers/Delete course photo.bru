@@ -1,0 +1,21 @@
+meta {
+  name: Delete course photo
+  type: http
+  seq: 33
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/photos/{{imageId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Removes one photo of the course. 404 IMAGE_NOT_FOUND for an id that is not a photo of this course. OWNER or STAFF.
+}

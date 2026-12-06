@@ -59,7 +59,7 @@ Use one for `JWT_SECRET`, one for `TOKEN_PEPPER`, one for `ENCRYPTION_KEY` (this
 | `GOOGLE_CLIENT_IDS` | Optional. Comma separated Google client ids (web / iOS / Android). Empty: Google sign-in answers 503 |
 | `APPLE_CLIENT_IDS` | Optional. App bundle id and / or web Services ID |
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID` | Optional, from the Apple developer account |
-| `APPLE_PRIVATE_KEY` | Optional. The **full contents** of the `.p8` file including the `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines. Paste it in the multi-line field |
+| `R2_ENDPOINT`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY`, `R2_BUCKET`, `R2_PUBLIC_BASE_URL` | Optional, **all five or none** (a half-filled set stops the start). Picture storage in Cloudflare R2, see [r2.md](r2.md). None: the app starts, picture uploads answer 503 `IMAGES_NOT_CONFIGURED` |\n| `APPLE_PRIVATE_KEY` | Optional. The **full contents** of the `.p8` file including the `-----BEGIN PRIVATE KEY-----` and `-----END PRIVATE KEY-----` lines. Paste it in the multi-line field |
 
    `SPRING_PROFILES_ACTIVE=prod` and `JAVA_OPTS` are already set by `render.yaml`. Leave the ones you don't have yet empty or skip them (Apple/Google are optional); the five mail and secret settings are **required**, the app refuses to start without them.
 4. Click **Apply / Create**. The first build takes a few minutes (Maven downloads dependencies).

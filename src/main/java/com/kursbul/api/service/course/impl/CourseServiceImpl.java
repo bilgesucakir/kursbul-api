@@ -34,6 +34,7 @@ import com.kursbul.api.repository.reference.SubBranchRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.course.CourseService;
+import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.service.provider.ProviderService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.activitylog.ActivityActions;
@@ -83,6 +84,7 @@ public class CourseServiceImpl implements CourseService {
     private final SubBranchRepository subBranches;
     private final LocationRepository locations;
     private final ApplicationRepository applications;
+    private final ImageViews imageViews;
     private final ProviderAccess access;
     private final ProviderService providers;
     private final ActivityLogService activity;
@@ -93,7 +95,8 @@ public class CourseServiceImpl implements CourseService {
                              CourseDisabilityTypeRepository courseDisabilityTypes, BranchRepository branches,
                              SubBranchRepository subBranches, LocationRepository locations, ApplicationRepository applications,
                              ProviderAccess access, ProviderService providers, ActivityLogService activity, EntityManager em,
-                             Clock clock) {
+                             Clock clock, ImageViews imageViews) {
+        this.imageViews = imageViews;
         this.courses = courses;
         this.courseSubBranches = courseSubBranches;
         this.courseDisabilityTypes = courseDisabilityTypes;
@@ -645,6 +648,6 @@ public class CourseServiceImpl implements CourseService {
                 Boolean.TRUE.equals(c.getEquipmentBuy()), Boolean.TRUE.equals(c.getEquipmentRent()), c.getEquipmentDescription(),
                 c.getEquipmentCostNote(), Boolean.TRUE.equals(c.getHasOtherFees()), fees, c.getCapacity(),
                 Boolean.TRUE.equals(c.getAcceptingApplications()), c.getInstructorCount(), c.getInstructorNames(),
-                c.getAdminHoldAt() != null, c.getAdminHoldNote(), c.getPublishedAt(), c.getCreatedAt(), c.getUpdatedAt());
+                c.getAdminHoldAt() != null, c.getAdminHoldNote(), imageViews.coursePhotos(c.getId()), c.getPublishedAt(), c.getCreatedAt(), c.getUpdatedAt());
     }
 }

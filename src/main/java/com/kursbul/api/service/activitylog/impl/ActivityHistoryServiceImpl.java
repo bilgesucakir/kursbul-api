@@ -55,7 +55,7 @@ public class ActivityHistoryServiceImpl implements ActivityHistoryService {
             ActivityActions.TARGET_REPORT, ActivityActions.TARGET_ACCOUNT);
     private static final Set<String> KNOWN_TARGETS = Set.of(ActivityActions.TARGET_PROVIDER, ActivityActions.TARGET_LOCATION,
             ActivityActions.TARGET_COURSE, ActivityActions.TARGET_INVITATION, ActivityActions.TARGET_MEMBER, ActivityActions.TARGET_APPLICATION,
-            ActivityActions.TARGET_ANNOUNCEMENT, ActivityActions.TARGET_EVENT);
+            ActivityActions.TARGET_ANNOUNCEMENT, ActivityActions.TARGET_EVENT, ActivityActions.TARGET_IMAGE);
 
     private final ActivityLogRepository log;
     private final AccountRepository accounts;

@@ -15,8 +15,6 @@ import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 import java.util.Map;
 import org.hibernate.annotations.JdbcTypeCode;
-import org.hibernate.annotations.OnDelete;
-import org.hibernate.annotations.OnDeleteAction;
 import org.hibernate.type.SqlTypes;
 
 /**
@@ -85,11 +83,6 @@ public class ProviderEntity extends AuditedEntity {
 
     @Column(name = "disability_other_text", length = 200)
     private String disabilityOtherText;
-
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "logo_image_id")
-    @OnDelete(action = OnDeleteAction.SET_NULL)
-    private ImageEntity logoImage;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "plan_id", nullable = false)
@@ -261,14 +254,6 @@ public class ProviderEntity extends AuditedEntity {
 
     public void setDisabilityOtherText(String disabilityOtherText) {
         this.disabilityOtherText = disabilityOtherText;
-    }
-
-    public ImageEntity getLogoImage() {
-        return logoImage;
-    }
-
-    public void setLogoImage(ImageEntity logoImage) {
-        this.logoImage = logoImage;
     }
 
     public PlanEntity getPlan() {

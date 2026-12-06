@@ -77,6 +77,34 @@
             <artifactId>openpdf</artifactId>
             <version>3.0.7</version>
         </dependency>
+        <!-- Image storage in Cloudflare R2 (S3 compatible API; docs/25-api-images.md). Pinned on purpose: the owner approved this
+             version (OSV check 2026-12-05). Only the S3 client and the lightweight URL connection HTTP client: the Apache and Netty
+             HTTP clients are excluded so they are not pulled in. -->
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>s3</artifactId>
+            <version>2.60.0</version>
+            <exclusions>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>netty-nio-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache-client</artifactId>
+                </exclusion>
+                <exclusion>
+                    <!-- Since SDK 2.60 the default Apache client is called apache5-client (it pulls in httpclient5 and httpcore5). -->
+                    <groupId>software.amazon.awssdk</groupId>
+                    <artifactId>apache5-client</artifactId>
+                </exclusion>
+            </exclusions>
+        </dependency>
+        <dependency>
+            <groupId>software.amazon.awssdk</groupId>
+            <artifactId>url-connection-client</artifactId>
+            <version>2.60.0</version>
+        </dependency>
         <!-- OpenAPI docs + Swagger UI. Pinned on purpose: the owner checked this version (OSV 2026-12-02). Off unless the
              local profile enables it (docs/13-auth.md, "API docs (Swagger)"). -->
         <dependency>

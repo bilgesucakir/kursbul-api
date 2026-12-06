@@ -24,6 +24,6 @@ public record CourseMapResponse(List<Pin> pins, int pinCount, int courseCount, b
 
     /** A course in a pin: enough for a list row; the rest is on the course page. {@code monthlyPrice} as on the search card. */
     public record MapCourse(UUID id, String name, String providerName, CourseType type, NamedRefResponse branch,
-                            String customBranchName, boolean free, BigDecimal monthlyPrice) {
+                            String customBranchName, boolean free, BigDecimal monthlyPrice, String thumbnailUrl) {
     }
 }

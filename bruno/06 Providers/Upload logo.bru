@@ -1,0 +1,25 @@
+meta {
+  name: Upload logo
+  type: http
+  seq: 27
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/logo
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(photo.jpg)
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Upload or replace the provider logo. Multipart field "file": pick a JPEG or PNG (at most 10 MB) in the Body tab (the request points at photo.jpg next to the collection; change it). A PNG with transparency stays a PNG. OWNER only (STAFF get 403 OWNER_ONLY). 200 with {id, width, height, urls {small, medium, large}} (128 / 256 / 512 px). Errors: 400 FILE_REQUIRED, INVALID_IMAGE, IMAGE_TOO_LARGE; 413 FILE_TOO_LARGE; 415 UNSUPPORTED_IMAGE_TYPE; 429 TOO_MANY_REQUESTS (60 uploads an hour); 503 IMAGES_NOT_CONFIGURED (no R2 settings and not the local profile). Doc 25.
+}

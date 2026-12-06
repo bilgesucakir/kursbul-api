@@ -1,5 +1,6 @@
 package com.kursbul.api.dto.provider;
 
+import com.kursbul.api.dto.image.ImageResponse;
 import com.kursbul.api.entity.common.enums.DisabilityType;
 import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
 import com.kursbul.api.entity.provider.enums.ProviderMemberRole;
@@ -11,7 +12,7 @@ import java.util.UUID;
 
 /**
  * A provider as its managers (and admins) see it. {@code myRole} is the caller's own role (null for an admin who is
- * not a member). {@code completeness} says whether the provider may publish courses (step 3).
+ * not a member). {@code logo} and {@code cover} are the pictures (null when there is none, doc 25). {@code completeness} says whether the provider may publish courses (step 3).
  */
 public record ProviderResponse(
         UUID id,
@@ -38,7 +39,8 @@ public record ProviderResponse(
         String disabilityNotes,
         List<KeyPersonResponse> keyPeople,
         String planCode,
-        UUID logoImageId,
+        ImageResponse logo,
+        ImageResponse cover,
         ProviderMemberRole myRole,
         Completeness completeness,
         Instant createdAt,

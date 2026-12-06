@@ -1,0 +1,21 @@
+meta {
+  name: Delete venue photo
+  type: http
+  seq: 36
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/locations/{{locationId}}/photos/{{imageId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Removes one photo of the venue. OWNER only.
+}

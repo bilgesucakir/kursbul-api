@@ -43,6 +43,7 @@ class AdminAccessMatrixTest extends AdminTestBase {
             new Route("POST", "/api/v1/admin/courses/{c}/release-hold", "{}", true),
             new Route("POST", "/api/v1/admin/courses/{c}/unpublish", "{}", true),
             new Route("POST", "/api/v1/admin/messages/{m}/remove", "{}", true),
+            new Route("DELETE", "/api/v1/admin/images/{i}", "{}", true),
             new Route("GET", "/api/v1/admin/activity", null, false));
 
     private Login admin;
@@ -52,6 +53,7 @@ class AdminAccessMatrixTest extends AdminTestBase {
     private String courseId;
     private String reportId;
     private String messageId;
+    private String imageId;
 
     @BeforeEach
     void fixture() throws Exception {
@@ -66,18 +68,21 @@ class AdminAccessMatrixTest extends AdminTestBase {
         String[] thread = startThread(victim, org, "Matrix message");
         messageId = thread[1];
         reportId = reportBy(victim, "PROVIDER", org.providerId(), "Matrix report");
+        imageId = java.util.UUID.randomUUID().toString();
+        jdbc.update("insert into image (id, kind, provider_id, width, height, base_key, content_type) values (?::uuid, 'PROVIDER_LOGO', ?::uuid, 10, 10, ?, 'image/jpeg')",
+                imageId, org.providerId(), "img/" + java.util.UUID.randomUUID());
     }
 
-    private String url(Route r, String report, String provider, String account, String course, String message) {
-        return r.template().replace("{r}", report).replace("{p}", provider).replace("{a}", account).replace("{c}", course).replace("{m}", message);
+    private String url(Route r, String report, String provider, String account, String course, String message, String image) {
+        return r.template().replace("{i}", image).replace("{r}", report).replace("{p}", provider).replace("{a}", account).replace("{c}", course).replace("{m}", message);
     }
 
     private String realUrl(Route r) {
-        return url(r, reportId, org.providerId(), victim.accountId(), courseId, messageId);
+        return url(r, reportId, org.providerId(), victim.accountId(), courseId, messageId, imageId);
     }
 
     private String randomUrl(Route r) {
-        return url(r, random(), random(), random(), random(), random());
+        return url(r, random(), random(), random(), random(), random(), random());
     }
 
     @Test
@@ -130,6 +135,7 @@ class AdminAccessMatrixTest extends AdminTestBase {
         assertThat(jdbc.queryForObject("select status from account where id = ?::uuid", String.class, victim.accountId())).isEqualTo("ACTIVE");
         assertThat(jdbc.queryForObject("select status from course where id = ?::uuid", String.class, courseId)).isEqualTo("PUBLISHED");
         assertThat(jdbc.queryForObject("select body from message where id = ?::uuid", String.class, messageId)).isEqualTo("Matrix message");
+        assertThat(count("select count(*) from image where id = ?::uuid", imageId)).isEqualTo(1);
         assertThat(count("select count(*) from activity_log where actor_role = 'ADMIN' and target_id in (?::uuid, ?::uuid, ?::uuid)",
                 reportId, messageId, courseId)).isZero();
     }

@@ -2,6 +2,7 @@ package com.kursbul.api.service.admin.impl;
 
 import com.kursbul.api.dto.admin.AdminReportDetail;
 import com.kursbul.api.dto.admin.AdminReportDetail.CourseContext;
+import com.kursbul.api.dto.admin.AdminReportDetail.ImageContext;
 import com.kursbul.api.dto.admin.AdminReportDetail.MessageContext;
 import com.kursbul.api.dto.admin.AdminReportDetail.MessageItem;
 import com.kursbul.api.dto.admin.AdminReportDetail.ProviderContext;
@@ -12,6 +13,7 @@ import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.chat.ConversationEntity;
 import com.kursbul.api.entity.chat.MessageEntity;
 import com.kursbul.api.entity.course.CourseEntity;
+import com.kursbul.api.entity.image.ImageEntity;
 import com.kursbul.api.entity.provider.ProviderEntity;
 import com.kursbul.api.entity.review.ReportEntity;
 import com.kursbul.api.entity.review.enums.ReportStatus;
@@ -21,12 +23,14 @@ import com.kursbul.api.mapper.admin.AdminViews;
 import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.chat.MessageRepository;
 import com.kursbul.api.repository.course.CourseRepository;
+import com.kursbul.api.repository.image.ImageRepository;
 import com.kursbul.api.repository.provider.ProviderRepository;
 import com.kursbul.api.repository.review.ReportRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.admin.AdminModerationService;
 import com.kursbul.api.service.admin.AdminReportService;
 import com.kursbul.api.service.admin.support.AdminAudit;
+import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.service.search.support.PublicVisibilityChecker;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import jakarta.persistence.criteria.Predicate;
@@ -62,12 +66,16 @@ public class AdminReportServiceImpl implements AdminReportService {
     private final MessageRepository messages;
     private final CourseRepository courses;
     private final ProviderRepository providers;
+    private final ImageRepository images;
+    private final ImageViews views;
     private final PublicVisibilityChecker visibility;
     private final AdminAudit audit;
     private final Clock clock;
 
     public AdminReportServiceImpl(ReportRepository reports, AccountRepository accounts, MessageRepository messages, CourseRepository courses,
-                                  ProviderRepository providers, PublicVisibilityChecker visibility, AdminAudit audit, Clock clock) {
+                                  ProviderRepository providers, ImageRepository images, ImageViews views, PublicVisibilityChecker visibility, AdminAudit audit, Clock clock) {
+        this.images = images;
+        this.views = views;
         this.reports = reports;
         this.accounts = accounts;
         this.messages = messages;
@@ -151,12 +159,13 @@ public class AdminReportServiceImpl implements AdminReportService {
             case MESSAGE -> messages.findById(r.getTargetId()).map(this::messageTarget).orElse(gone());
             case COURSE -> courses.findById(r.getTargetId()).map(this::courseTarget).orElse(gone());
             case PROVIDER -> providers.findById(r.getTargetId()).map(this::providerTarget).orElse(gone());
+            case IMAGE -> images.findById(r.getTargetId()).map(this::imageTarget).orElse(gone());
             case REVIEW -> gone(); // reviews do not exist (doc 21); a REVIEW report cannot be created
         };
     }
 
     private static Target gone() {
-        return new Target(false, null, null, null);
+        return new Target(false, null, null, null, null);
     }
 
     private Target messageTarget(MessageEntity m) {
@@ -176,7 +185,7 @@ public class AdminReportServiceImpl implements AdminReportService {
         }
         MessageContext ctx = new MessageContext(c.getId(), c.getProvider().getId(), c.getProvider().getName(), AdminViews.person(c.getUserAccount()),
                 messageItem(m, names), before.stream().map(x -> messageItem(x, names)).toList(), after.stream().map(x -> messageItem(x, names)).toList());
-        return new Target(true, ctx, null, null);
+        return new Target(true, ctx, null, null, null);
     }
 
     private static List<MessageEntity> concat(List<MessageEntity> before, MessageEntity m, List<MessageEntity> after) {
@@ -195,12 +204,19 @@ public class AdminReportServiceImpl implements AdminReportService {
         ProviderEntity p = c.getProvider();
         return new Target(true, null, new CourseContext(c.getId(), c.getName(), c.getType(), c.getLessonFormat(), c.getStatus(),
                 Boolean.TRUE.equals(c.getAcceptingApplications()), visibility.courseIsPublic(c.getId()), p.getId(), p.getName(),
-                !Boolean.FALSE.equals(p.getActive())), null);
+                !Boolean.FALSE.equals(p.getActive())), null, null);
     }
 
     private Target providerTarget(ProviderEntity p) {
         return new Target(true, null, null, new ProviderContext(p.getId(), p.getName(), p.getProviderType(), !Boolean.FALSE.equals(p.getActive()),
-                visibility.providerIsPublic(p.getId())));
+                visibility.providerIsPublic(p.getId())), null);
+    }
+
+    private Target imageTarget(ImageEntity i) {
+        ProviderEntity p = i.getProvider();
+        return new Target(true, null, null, null, new ImageContext(i.getId(), i.getKind(), p.getId(), p.getName(),
+                i.getCourse() == null ? null : i.getCourse().getId(), i.getLocation() == null ? null : i.getLocation().getId(),
+                views.response(i), visibility.imageIsPublic(i.getId())));
     }
 
     private static ApiException notFound() {

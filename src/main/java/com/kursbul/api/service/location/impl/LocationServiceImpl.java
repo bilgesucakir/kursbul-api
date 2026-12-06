@@ -1,5 +1,6 @@
 package com.kursbul.api.service.location.impl;
 
+import com.kursbul.api.dto.image.ImageResponse;
 import com.kursbul.api.dto.location.LocationRequest;
 import com.kursbul.api.dto.location.LocationResponse;
 import com.kursbul.api.dto.location.TransitStopRequest;
@@ -25,6 +26,7 @@ import com.kursbul.api.repository.reference.DistrictRepository;
 import com.kursbul.api.repository.reference.NeighborhoodRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
+import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.service.location.LocationService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.Text;
@@ -80,11 +82,14 @@ public class LocationServiceImpl implements LocationService {
     private final ActivityLogService activity;
     private final EntityManager em;
     private final Clock clock;
+    private final ImageViews imageViews;
 
     public LocationServiceImpl(LocationRepository locations, LocationAccessibilityRepository accessibility,
                                LocationTransitStopRepository stops, CourseRepository courses, DistrictRepository districts,
                                NeighborhoodRepository neighborhoods,
-                               ProviderAccess access, ActivityLogService activity, EntityManager em, Clock clock) {
+                               ProviderAccess access, ActivityLogService activity, EntityManager em, Clock clock,
+                               ImageViews imageViews) {
+        this.imageViews = imageViews;
         this.locations = locations;
         this.accessibility = accessibility;
         this.stops = stops;
@@ -362,6 +367,7 @@ public class LocationServiceImpl implements LocationService {
             return List.of();
         }
         List<UUID> ids = list.stream().map(LocationEntity::getId).toList();
+        Map<UUID, List<ImageResponse>> photos = imageViews.locationPhotos(ids);
         Map<UUID, Map<AccessibilityFeature, Boolean>> answers = new HashMap<>();
         accessibility.findForLocations(ids).forEach(a -> answers
                 .computeIfAbsent(a.getId().getLocationId(), k -> new EnumMap<>(AccessibilityFeature.class))
@@ -378,7 +384,7 @@ public class LocationServiceImpl implements LocationService {
                     d.getCity().getId(), d.getCity().getName(), n == null ? null : n.getId(), n == null ? null : n.getName(),
                     l.getGeo().getY(), l.getGeo().getX(), Boolean.TRUE.equals(l.getHasCoordinates()), Boolean.TRUE.equals(l.getPrimary()),
                     answers.getOrDefault(l.getId(), Map.of()), l.getOtherAccessibilityText(),
-                    stopMap.getOrDefault(l.getId(), List.of()), l.getCreatedAt(), l.getUpdatedAt()));
+                    stopMap.getOrDefault(l.getId(), List.of()), photos.getOrDefault(l.getId(), List.of()), l.getCreatedAt(), l.getUpdatedAt()));
         }
         return out;
     }
