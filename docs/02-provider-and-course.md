@@ -212,6 +212,7 @@ The provider's working hours and the course's hours are **separate**.
 | Currency | | Default TRY |
 | Billing period | if not free | One-time / per month / per term / per year / per session |
 | Price notes | | e.g. "Sibling discount" |
+| Discount (İndirim) | | **Planned (owner, 2026-12-06):** the kurum may set a discount on the course price, **percent or amount**, with an optional end date. Shown on the course page and search cards as the old price struck through and the new price; users can search "İndirimli kurslar". Display only: Kursbul takes no payment. Not the sponsor promotions of doc 28. Fields: doc 16 |
 
 ### Equipment (all required)
 
