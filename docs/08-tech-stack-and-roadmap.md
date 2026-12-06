@@ -67,7 +67,7 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 ### Other pieces to choose later
 - Push: Firebase Cloud Messaging (Android + iOS) or APNs directly
 - (Email is decided: Brevo, see above.)
-- Maps / geocoding: Google Maps, Apple MapKit, OpenStreetMap / Nominatim
+- Maps / geocoding: **decided 2026-12-06.** Geocoding and transit: OpenStreetMap (Nominatim, Overpass) through our server only (doc 07). Map display: **web** MapLibre GL JS with an OpenStreetMap basemap hosted on our own Cloudflare R2 (no visitor data to a map company, no per-load cost; the dependency is checked with OSV before it is added), **iOS** Apple MapKit, **Android** Google Maps SDK. "© OpenStreetMap contributors" wherever OSM data is shown.
 
 ## Environments
 
