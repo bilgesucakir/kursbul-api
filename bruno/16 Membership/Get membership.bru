@@ -1,0 +1,21 @@
+meta {
+  name: Get membership
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/membership
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Membership of the provider (any manager or an admin): state (FREE_PERIOD, ACTIVE, GRACE, NONE), planCode, freePeriodEndsAt, expiresAt, source, autoRenew, purchasedByYou, entitlements [{key, enabled, limit, used}], enforce, purchaseHint "app". The payer is never shown. While "enforce" is false every gate is open. Needs "providerId" (run 06 Providers / Get provider first). Errors: 403 FORBIDDEN.
+}

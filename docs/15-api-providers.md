@@ -216,3 +216,7 @@ Written in the **same transaction** as the change, by `ActivityLogService.record
 
 ## Tests
 `provider/ProviderApiTest`, `provider/ProviderManagersTest`, `provider/GeocodingTest`, `provider/GeocodingThrottleTest`, `provider/LocationPinRulesTest`, `provider/TransitSuggestionsTest`, `provider/TransitSuggestionsBusyTest`, `client/NominatimGeocodingClientTest`, `client/OverpassTransitLookupClientTest`, `util/RequestThrottleTest`, `util/TtlCacheTest`, `provider/LocationAndServiceAreaTest` (Testcontainers PostGIS, MockMvc, emails captured in memory, helpers in `support/ProviderTestBase`).
+
+## Membership (step 10, [doc 27](27-api-membership.md))
+
+While `kursbul.membership.enforce` is on: inviting a manager is 403 `PLAN_LIMIT_REACHED` when members + open invitations reach `MAX_MANAGERS` (STARTER: 1, so no invitations), creating a location is 403 `PLAN_LIMIT_REACHED` at `MAX_LOCATIONS` (STARTER: 2). Existing data above a limit stays. When a manager who paid for the membership leaves, is removed or is no longer an owner, the membership ends (Q58 working rule, doc 27). Course-space events need `COURSE_SPACE_EVENTS` (doc 20).

@@ -111,3 +111,8 @@ The summary PDF of the **previous calendar month** is emailed to each provider's
 `ExportsTest` (headers, rows, Turkish text, dates, health columns off and on, KVKK flag, statuses, formula injection incl. the sheet XML, access matrix incl. STAFF, foreign course 404, activity log without data, stats workbook against the JSON stats incl. `<5`, summary PDF validity, Turkish text and no personal data, the generator's fields), `ExportRateLimitTest` (limit of 3, refused requests not counted, per account), `ExportHelpersTest` (formula guard, file names) $1
 
 `MonthlySummaryTest` (owners only: not staff, suspended, unverified or the public contact email; skips setting off, no course, draft-only and inactive providers; an archived course counts; PDF valid and for the previous month; rerun sends nothing, next month does; one failing provider does not block the others and is retried; the setting is on by default, visible, owner-only to edit, kept when left out; no applicant, guardian or address in mail, PDF or log) and `SmtpMonthlySummaryTest` (multipart message with the PDF attachment, mocked mail sender).
+
+## Membership (step 10, [doc 27](27-api-membership.md))
+
+- The Excel exports need `EXPORT_EXCEL` (STARTER has it, owner decision 2026-12-06) and the summary report (PDF) needs `REPORT_PDF` (STARTER has not). A missing feature is 403 `PLAN_FEATURE_NOT_INCLUDED`, only while `kursbul.membership.enforce` is on.
+- The monthly summary email (section 7) skips a provider whose plan has no `REPORT_PDF`.

@@ -12,6 +12,7 @@ import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.service.search.CourseMapService;
 import com.kursbul.api.service.search.support.CourseCardQueries;
 import com.kursbul.api.util.search.CourseFilters;
+import com.kursbul.api.service.search.support.PublicVisibilitySql;
 import com.kursbul.api.util.search.PublicVisibility;
 import com.kursbul.api.util.search.SqlWhere;
 import java.math.BigDecimal;
@@ -51,8 +52,10 @@ public class CourseMapServiceImpl implements CourseMapService {
 
     private final CourseCardQueries queries;
     private final MapProperties limits;
+    private final PublicVisibilitySql publicSql;
 
-    public CourseMapServiceImpl(CourseCardQueries queries, MapProperties limits) {
+    public CourseMapServiceImpl(CourseCardQueries queries, MapProperties limits, PublicVisibilitySql publicSql) {
+        this.publicSql = publicSql;
         this.limits = limits;
         this.queries = queries;
     }
@@ -95,7 +98,7 @@ public class CourseMapServiceImpl implements CourseMapService {
                 + "b.name_tr as b_name_tr, b.name_en as b_name_en, p.name as provider_name, "
                 + PIN_LAT + " as pin_lat, " + PIN_LNG + " as pin_lng, "
                 + "round(cast(" + CourseCardQueries.MONTHLY_PRICE + " as numeric), 2) as monthly" + ", " + CourseCardQueries.THUMB_KEY_COLUMN
-                + CourseCardQueries.FROM + "where " + PublicVisibility.COURSE_PUBLIC + w.sql() + " order by " + orderBy + " limit :limit";
+                + CourseCardQueries.FROM + "where " + publicSql.coursePublic() + w.sql() + " order by " + orderBy + " limit :limit";
         List<Row> rows = queries.jdbc().query(sql, params, (rs, i) -> Row.read(rs, queries::thumbnailUrl));
         return group(rows);
     }

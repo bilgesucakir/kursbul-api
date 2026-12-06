@@ -12,6 +12,8 @@ import com.kursbul.api.repository.provider.ProviderMemberRepository;
 import com.kursbul.api.repository.provider.ProviderRepository;
 import com.kursbul.api.service.account.AccountService;
 import com.kursbul.api.service.search.support.PublicVisibilityChecker;
+import com.kursbul.api.service.membership.MembershipService;
+import com.kursbul.api.service.membership.MembershipSnapshot;
 import java.util.List;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
@@ -26,9 +28,11 @@ public class AdminViews {
     private final ProviderMemberRepository members;
     private final AccountService accountService;
     private final PublicVisibilityChecker visibility;
+    private final MembershipService memberships;
 
     public AdminViews(AccountRepository accounts, ProviderRepository providers, ProviderMemberRepository members, AccountService accountService,
-                      PublicVisibilityChecker visibility) {
+                      PublicVisibilityChecker visibility, MembershipService memberships) {
+        this.memberships = memberships;
         this.accounts = accounts;
         this.providers = providers;
         this.members = members;
@@ -60,12 +64,17 @@ public class AdminViews {
         return new AdminAccountResponse(account, memberships);
     }
 
+    private AdminProviderResponse.Membership membership(UUID providerId) {
+        MembershipSnapshot s = memberships.snapshot(providerId);
+        return new AdminProviderResponse.Membership(s.state(), s.planCode(), s.freePeriodEndsAt(), s.expiresAt(), s.source(), s.autoRenew());
+    }
+
     public AdminProviderResponse provider(ProviderEntity p) {
         List<AdminProviderResponse.Member> list = members.findAllWithAccount(p.getId()).stream()
                 .map(m -> new AdminProviderResponse.Member(m.getAccount().getId(), m.getAccount().getFirstName(), m.getAccount().getLastName(),
                         m.getRole(), m.getAccount().getStatus(), m.getCreatedAt()))
                 .toList();
         return new AdminProviderResponse(p.getId(), p.getName(), p.getProviderType(), !Boolean.FALSE.equals(p.getActive()),
-                visibility.providerIsPublic(p.getId()), p.getPlan().getCode(), list, p.getCreatedAt(), p.getUpdatedAt());
+                visibility.providerIsPublic(p.getId()), p.getPlan().getCode(), list, membership(p.getId()), p.getCreatedAt(), p.getUpdatedAt());
     }
 }

@@ -1,0 +1,28 @@
+meta {
+  name: Attach Apple purchase
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/membership/apple
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "signedTransaction": "{{signedTransaction}}"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Owner only. The app sends the signed transaction (JWS) of a StoreKit 2 purchase made with appAccountToken = providerId. Set the "signedTransaction" environment variable by hand (a real or sandbox JWS; the API checks it against Apple Root CA G3, so a made-up value gives 400 INVALID_SIGNED_DATA). Needs APPLE_BUNDLE_ID and the product ids set, else 503 STORE_NOT_CONFIGURED.
+  Errors: 400 INVALID_SIGNED_DATA, BUNDLE_ID_MISMATCH, ENVIRONMENT_NOT_ALLOWED, APP_ACCOUNT_TOKEN_MISMATCH, UNKNOWN_PRODUCT, PURCHASE_NOT_ACTIVE; 403 OWNER_ONLY; 409 PURCHASE_ALREADY_USED, MEMBERSHIP_ALREADY_ACTIVE; 429; 503 STORE_NOT_CONFIGURED.
+}

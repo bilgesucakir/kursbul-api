@@ -36,7 +36,7 @@ import org.springframework.stereotype.Component;
  * Loads public course cards with a bounded number of queries (doc 18): one for the cards (course, provider, venue
  * place, branch, price, schedule totals), one for the sub-branches and one for the schedule slots of the whole page,
  * never one per course. All values are bound parameters; the SQL text is built only from the fixed fragments in this
- * package. {@link PublicVisibility#COURSE_PUBLIC} is always part of the query.
+ * package. {@link PublicVisibilitySql#coursePublic()} is always part of the query.
  */
 @Component
 public class CourseCardQueries {
@@ -94,8 +94,10 @@ public class CourseCardQueries {
 
     private final NamedParameterJdbcTemplate jdbc;
     private final ImageViews images;
+    private final PublicVisibilitySql publicSql;
 
-    CourseCardQueries(NamedParameterJdbcTemplate jdbc, ImageViews images) {
+    CourseCardQueries(NamedParameterJdbcTemplate jdbc, ImageViews images, PublicVisibilitySql publicSql) {
+        this.publicSql = publicSql;
         this.jdbc = jdbc;
         this.images = images;
     }
@@ -129,7 +131,7 @@ public class CourseCardQueries {
     public List<CourseCardResponse> fetch(String extraWhere, String scoreSql, boolean hasOrigin, String orderBy, MapSqlParameterSource params,
                                    int limit, long offset) {
         String sql = CARD_COLUMNS + distanceColumn(hasOrigin) + " as dist, " + scoreSql + " as score"
-                + FROM + "where " + PublicVisibility.COURSE_PUBLIC + extraWhere + " order by " + orderBy
+                + FROM + "where " + publicSql.coursePublic() + extraWhere + " order by " + orderBy
                 + " limit :limit offset :offset";
         params.addValue("limit", limit);
         params.addValue("offset", offset);
@@ -138,7 +140,7 @@ public class CourseCardQueries {
     }
 
     public long count(String extraWhere, MapSqlParameterSource params) {
-        Long n = jdbc.queryForObject("select count(*)" + FROM + "where " + PublicVisibility.COURSE_PUBLIC + extraWhere, params, Long.class);
+        Long n = jdbc.queryForObject("select count(*)" + FROM + "where " + publicSql.coursePublic() + extraWhere, params, Long.class);
         return n == null ? 0 : n;
     }
 

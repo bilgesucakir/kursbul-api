@@ -196,3 +196,7 @@ Posting is limited **per account: 60 new announcements and events per hour toget
 - Attachments and images in announcements.
 - **An "unread" flag for the member's own lists** (`read: true / false` per item, or an unread count per course): the data exists (the read tables), the answer does not carry it yet. A client that wants a badge needs it; one grouped query per list would do.
 - Hiding the provider's counts below a minimum group size (doc 22 method), if the owner wants it.
+
+## Membership (step 10, [doc 27](27-api-membership.md))
+
+Course-space events (`POST/PUT .../events`) need `COURSE_SPACE_EVENTS`: 403 `PLAN_FEATURE_NOT_INCLUDED` only while `kursbul.membership.enforce` is on. Announcements are not gated.

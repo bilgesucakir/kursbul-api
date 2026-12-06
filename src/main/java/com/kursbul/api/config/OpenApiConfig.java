@@ -72,6 +72,9 @@ public class OpenApiConfig {
         if (path.startsWith("/api/v1/auth/")) {
             return !path.equals("/api/v1/auth/logout");
         }
+        if (path.equals("/api/v1/store/apple/notifications")) {
+            return true;
+        }
         return path.startsWith("/api/v1/reference/") || path.equals("/api/v1/legal/versions")
                 || path.equals("/api/v1/courses/search") || path.equals("/api/v1/courses/map") || path.equals("/api/v1/providers/search")
                 || path.matches("/api/v1/(courses|providers)/\\{[^/]+}/public")

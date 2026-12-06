@@ -130,6 +130,10 @@ Details: `docs/24-api-exports.md`.
 
 No new environment entries. `Legal versions` (`GET /api/v1/legal/versions`, public, no token) shows the current version and the Turkish and English page address of each legal text, and stores `currentTermsVersion` and `currentPrivacyVersion`. `02 Account / Accept new legal versions` (`POST /accounts/{accountId}/consents`, 204) sends those two; use it when `Get account` shows `legalUpdateRequired: true`. `09 Applications / Withdraw health consent` (`DELETE /accounts/{accountId}/applications/{applicationId}/health-consent`, 204) deletes the health data of the application stored in `applicationId`; run `Apply to a sports course` first (it sends a health block). The apply requests send `guardianVersion` and `healthConsentVersion` next to `privacyNoticeVersion`: every one must be the current version (400 `LEGAL_VERSION_OUTDATED` otherwise; the `termsVersion` and `privacyVersion` of the environments too). Details: `docs/26-api-legal.md`.
 
+## Membership (16 Membership)
+
+`Get membership` shows the state and entitlements of `{{providerId}}` (any manager). `Attach Apple purchase` (owner only) sends the JWS of a sandbox purchase from the iOS app: set the `signedTransaction` variable by hand; a made-up value is 400 `INVALID_SIGNED_DATA`. The public `POST /api/v1/store/apple/notifications` is called by Apple only (docs/27). Rules are off by default (`MEMBERSHIP_ENFORCE=false`).
+
 ## Google and Apple tokens
 
 - **Google:** the ID token must come from a real Google sign-in in the web app (Google Identity Services, a client id listed in `GOOGLE_CLIENT_IDS`). Copy the `idToken` into `googleIdToken` right away (it expires within about an hour), then run `03 Social sign-in / Google sign-in`. `SIGNUP_REQUIRED` stores `signupToken` (valid 10 minutes); fill `birthDate` etc. and run `Complete social sign-up`.

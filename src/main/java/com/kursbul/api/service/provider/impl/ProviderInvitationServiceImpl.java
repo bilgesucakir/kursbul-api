@@ -21,6 +21,7 @@ import com.kursbul.api.repository.provider.ProviderRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.security.ratelimit.RateLimiter;
 import com.kursbul.api.service.activitylog.ActivityLogService;
+import com.kursbul.api.service.membership.EntitlementService;
 import com.kursbul.api.service.provider.ProviderInvitationService;
 import com.kursbul.api.service.provider.ProviderService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
@@ -67,12 +68,14 @@ public class ProviderInvitationServiceImpl implements ProviderInvitationService 
     private final RateLimitProperties limits;
     private final EntityManager em;
     private final Clock clock;
+    private final EntitlementService entitlements;
 
     public ProviderInvitationServiceImpl(ProviderInvitationRepository invitations, ProviderMemberRepository members,
                                          ProviderRepository providers, AccountRepository accounts, ProviderAccess access,
                                          ProviderService providerService, ActivityLogService activity, EmailSender emailSender,
                                          TokenHasher hasher, RateLimiter rateLimiter, RateLimitProperties limits, EntityManager em,
-                                         Clock clock) {
+                                         Clock clock, EntitlementService entitlements) {
+        this.entitlements = entitlements;
         this.invitations = invitations;
         this.members = members;
         this.providers = providers;
@@ -103,6 +106,9 @@ public class ProviderInvitationServiceImpl implements ProviderInvitationService 
             old.setRevokedAt(now); // the new invite replaces it (this is also how an invite is sent again)
             invitations.saveAndFlush(old);
         });
+        // The plan limit counts managers and open invitations together (doc 27). Does nothing while enforcement is off.
+        entitlements.requireBelowLimit(providerId, com.kursbul.api.entity.plan.enums.FeatureKey.MAX_MANAGERS,
+                members.countMembers(providerId) + invitations.countOpen(providerId, now));
         if (invitations.countOpen(providerId, now) >= MAX_OPEN_INVITATIONS) {
             throw new ApiException(HttpStatus.CONFLICT, "TOO_MANY_INVITATIONS", "Too many open invitations. Revoke some first.");
         }

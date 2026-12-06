@@ -43,7 +43,7 @@ Common query parameters:
 
 The courses in the stats are the provider's **PUBLISHED and ARCHIVED** courses (drafts have no numbers). Every answer has `period {from, to}`.
 
-**Plan gating:** `StatsEntitlements.requireStats(providerId, StatsFeature)` is called by every endpoint and **currently allows everything**. This is the one place to plug the plan check in (doc 02 plans).
+**Plan gating (built in step 10, [doc 27](27-api-membership.md)):** `StatsEntitlements.requireStats(providerId, StatsFeature)` is called by every endpoint and asks `EntitlementService`. `funnel` needs `STATS_FUNNEL`, `demand` needs `STATS_DEMAND_INSIGHTS`; `overview`, `applications` and `who-applies` are not gated. A missing feature is 403 `PLAN_FEATURE_NOT_INCLUDED`. While `kursbul.membership.enforce` is off (default) everything is allowed. STARTER has neither funnel nor demand (owner decision 2026-12-06).
 
 ### overview
 

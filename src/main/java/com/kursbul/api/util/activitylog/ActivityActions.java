@@ -57,6 +57,13 @@ public final class ActivityActions {
     /** The nightly KVKK clean-up (doc 07). Actor role SYSTEM; the details hold the counts of what was deleted, nothing else. */
     public static final String RETENTION_RUN = "RETENTION_RUN";
 
+    // Provider membership (docs/27). The details hold plan codes, statuses and reasons only, never store ids or payloads.
+    public static final String MEMBERSHIP_ATTACHED = "MEMBERSHIP_ATTACHED";
+    /** A store notification changed the membership (actor role SYSTEM). */
+    public static final String MEMBERSHIP_CHANGED = "MEMBERSHIP_CHANGED";
+    /** The membership ended because the payer is no longer an owner of the provider (doc 09 Q58; actor role SYSTEM). */
+    public static final String MEMBERSHIP_REVOKED = "MEMBERSHIP_REVOKED";
+
     public static final String ACCOUNT_EMAIL_CHANGED = "ACCOUNT_EMAIL_CHANGED";
     public static final String ACCOUNT_SESSION_REVOKED = "ACCOUNT_SESSION_REVOKED";
     /** "Download my data" (doc 17). The details hold counts per section, never a value. */
@@ -103,4 +110,5 @@ public final class ActivityActions {
     public static final String TARGET_REPORT = "REPORT";
     public static final String TARGET_SESSION = "SESSION";
     public static final String TARGET_IMAGE = "IMAGE";
+    public static final String TARGET_MEMBERSHIP = "PROVIDER_MEMBERSHIP";
 }

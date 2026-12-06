@@ -25,6 +25,9 @@ public interface CourseRepository extends JpaRepository<CourseEntity, UUID>, Jpa
     Optional<CourseEntity> findOfProviderForUpdate(@Param("id") UUID id, @Param("providerId") UUID providerId);
 
     /** Does a course that is not in this status use the location? (Location deletion: archived courses do not count.) */
+    /** How many courses of the provider have this status (the plan limit MAX_COURSES counts PUBLISHED). */
+    long countByProvider_IdAndStatus(UUID providerId, CourseStatus status);
+
     boolean existsByLocation_IdAndStatusNot(UUID locationId, CourseStatus status);
 
     /** Detaches archived courses from a location that is being deleted: they become "to be agreed". */

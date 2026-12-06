@@ -150,3 +150,7 @@ Written in the same transaction, by `ActivityLogService`: `COURSE_CREATED` (`{"t
 
 ## Tests
 `course/CourseApiTest` (Testcontainers PostGIS, MockMvc, helpers in `support/ProviderTestBase`): a full sports draft, EDUCATION with grades, MUSIC online, custom branch, every type-rule violation, branch / sub-branch / location checks, no-address modes, schedule, period, price, equipment, fees and disability rules, publish blocked then allowed, unpublish, archive, duplicate, accepting switch, optimistic locking, listing and paging, permissions (STAFF, strangers, admin, id probing), delete with and without applications, location in use, activity log rows.
+
+## Membership (step 10, [doc 27](27-api-membership.md))
+
+While `kursbul.membership.enforce` is on, `POST .../courses/{id}/publish` needs a free period, an active membership or a grace period (else 403 `MEMBERSHIP_REQUIRED`) and stops at `MAX_COURSES` published courses (403 `PLAN_LIMIT_REACHED`; STARTER 10, PRO unlimited). Drafts and editing are always allowed. Courses above a limit stay published after a downgrade.

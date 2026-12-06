@@ -23,6 +23,7 @@ import com.kursbul.api.service.search.support.CourseCardQueries;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.search.CourseFilters;
 import com.kursbul.api.util.search.PublicVenuePhotos;
+import com.kursbul.api.service.search.support.PublicVisibilitySql;
 import com.kursbul.api.util.search.PublicVisibility;
 import com.kursbul.api.util.search.PublicTransitStops;
 import java.util.ArrayList;
@@ -54,8 +55,11 @@ public class PublicProviderServiceImpl implements PublicProviderService {
     private final CourseCardQueries queries;
     private final ProviderRepository providers;
     private final ImageViews images;
+    private final PublicVisibilitySql publicSql;
 
-    public PublicProviderServiceImpl(CourseCardQueries queries, ProviderRepository providers, ImageViews images) {
+    public PublicProviderServiceImpl(CourseCardQueries queries, ProviderRepository providers, ImageViews images,
+                                     PublicVisibilitySql publicSql) {
+        this.publicSql = publicSql;
         this.queries = queries;
         this.providers = providers;
         this.images = images;
@@ -67,7 +71,7 @@ public class PublicProviderServiceImpl implements PublicProviderService {
                                                      int page, int size) {
         List<String> tokens = CourseFilters.tokens(q);
         MapSqlParameterSource params = new MapSqlParameterSource();
-        StringBuilder where = new StringBuilder(" where " + PublicVisibility.PROVIDER_ACTIVE);
+        StringBuilder where = new StringBuilder(" where " + publicSql.providerActive());
         int n = 0;
         for (String token : tokens) {
             String name = "t" + n++;
@@ -124,7 +128,7 @@ public class PublicProviderServiceImpl implements PublicProviderService {
     public PublicProviderResponse get(UUID providerId) {
         MapSqlParameterSource p = new MapSqlParameterSource("id", providerId);
         Boolean active = queries.jdbc().queryForObject("select exists (select 1 from provider p where p.id = :id and "
-                + PublicVisibility.PROVIDER_ACTIVE + ")", p, Boolean.class);
+                + publicSql.providerActive() + ")", p, Boolean.class);
         ProviderEntity e = Boolean.TRUE.equals(active) ? providers.findById(providerId).orElse(null) : null;
         if (e == null) {
             throw new ApiException(HttpStatus.NOT_FOUND, "PROVIDER_NOT_FOUND", "Provider not found.");

@@ -1,14 +1,17 @@
 package com.kursbul.api.service.stats.support;
 
+import com.kursbul.api.entity.plan.enums.FeatureKey;
+import com.kursbul.api.service.membership.EntitlementService;
 import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
- * THE check point for plan gating of the provider stats (doc 09 Q59, doc 08 "Plans and feature gating"). Stats belong to the
- * "package with stats"; the entitlements are not enforced anywhere yet, so this currently allows everything. When the plan
- * tables are used, this one method asks {@code EntitlementService.check(providerId, feature)} (feature keys
- * {@code STATS_FUNNEL}, {@code STATS_DEMAND_INSIGHTS} ... in doc 12 section 12) and throws 403 {@code FEATURE_NOT_IN_PLAN}.
- * Every stats service calls it first, so no endpoint can forget it.
+ * THE check point for plan gating of the provider stats and exports (doc 09 Q53 / Q59, doc 08 "Plans and feature gating",
+ * docs/27-api-membership.md). It asks {@link EntitlementService#require}, which answers 403 {@code PLAN_FEATURE_NOT_INCLUDED}
+ * when the plan lacks the feature (and does nothing while {@code kursbul.membership.enforce} is off). Every stats and export
+ * service calls it first, so no endpoint can forget it.
+ * <p>The basic stats (overview, applications, who applies) belong to every plan. The funnel needs {@code STATS_FUNNEL}, the demand
+ * insights {@code STATS_DEMAND_INSIGHTS}, the Excel exports {@code EXPORT_EXCEL} and the PDF summary {@code REPORT_PDF}.
  */
 @Component
 public class StatsEntitlements {
@@ -20,12 +23,27 @@ public class StatsEntitlements {
         APPLICATIONS,
         WHO_APPLIES,
         DEMAND_INSIGHTS,
-        /** The Excel and PDF exports (doc 24). */
-        EXPORTS
+        /** The Excel exports (doc 24): applicant list and raw stats. */
+        EXPORTS,
+        /** The PDF summary report (doc 24), also the one the monthly email carries. */
+        REPORT_PDF
     }
 
-    /** Currently always allows. */
+    private final EntitlementService entitlements;
+
+    public StatsEntitlements(EntitlementService entitlements) {
+        this.entitlements = entitlements;
+    }
+
     public void requireStats(UUID providerId, StatsFeature feature) {
-        // Intentionally empty until entitlements are enforced (doc 22).
+        switch (feature) {
+            case FUNNEL -> entitlements.require(providerId, FeatureKey.STATS_FUNNEL);
+            case DEMAND_INSIGHTS -> entitlements.require(providerId, FeatureKey.STATS_DEMAND_INSIGHTS);
+            case EXPORTS -> entitlements.require(providerId, FeatureKey.EXPORT_EXCEL);
+            case REPORT_PDF -> entitlements.require(providerId, FeatureKey.REPORT_PDF);
+            default -> {
+                // Overview, applications and who-applies are basic stats: every plan has them.
+            }
+        }
     }
 }

@@ -19,6 +19,7 @@ import com.kursbul.api.entity.course.CourseSubBranchEntity;
 import com.kursbul.api.entity.course.CourseSubBranchId;
 import com.kursbul.api.entity.course.enums.CourseStatus;
 import com.kursbul.api.entity.location.LocationEntity;
+import com.kursbul.api.entity.plan.enums.FeatureKey;
 import com.kursbul.api.entity.provider.ProviderEntity;
 import com.kursbul.api.entity.reference.BranchEntity;
 import com.kursbul.api.entity.reference.SubBranchEntity;
@@ -35,6 +36,8 @@ import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.course.CourseService;
 import com.kursbul.api.service.image.support.ImageViews;
+import com.kursbul.api.service.membership.EntitlementService;
+import com.kursbul.api.service.membership.MembershipService;
 import com.kursbul.api.service.provider.ProviderService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.activitylog.ActivityActions;
@@ -90,12 +93,17 @@ public class CourseServiceImpl implements CourseService {
     private final ActivityLogService activity;
     private final EntityManager em;
     private final Clock clock;
+    private final MembershipService membership;
+    private final EntitlementService entitlements;
 
     public CourseServiceImpl(CourseRepository courses, CourseSubBranchRepository courseSubBranches,
                              CourseDisabilityTypeRepository courseDisabilityTypes, BranchRepository branches,
                              SubBranchRepository subBranches, LocationRepository locations, ApplicationRepository applications,
                              ProviderAccess access, ProviderService providers, ActivityLogService activity, EntityManager em,
-                             Clock clock, ImageViews imageViews) {
+                             Clock clock, ImageViews imageViews, MembershipService membership,
+                             EntitlementService entitlements) {
+        this.membership = membership;
+        this.entitlements = entitlements;
         this.imageViews = imageViews;
         this.courses = courses;
         this.courseSubBranches = courseSubBranches;
@@ -231,6 +239,9 @@ public class CourseServiceImpl implements CourseService {
             throw invalidState(c.getStatus() == CourseStatus.ARCHIVED
                     ? "An archived course cannot be published. Duplicate it instead." : "The course is already published.");
         }
+        // The paywall (doc 27): publishing needs the free period or a membership, and room under MAX_COURSES. Both do nothing while enforcement is off.
+        membership.requirePublishing(providerId);
+        entitlements.requireBelowLimit(providerId, FeatureKey.MAX_COURSES, courses.countByProvider_IdAndStatus(providerId, CourseStatus.PUBLISHED));
         if (c.getAdminHoldAt() != null) {
             throw new ApiException(HttpStatus.CONFLICT, "COURSE_ON_ADMIN_HOLD", "An admin took this course down. It can be published again after the admin releases it.");
         }

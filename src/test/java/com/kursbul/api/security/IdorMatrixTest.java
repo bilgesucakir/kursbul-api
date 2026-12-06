@@ -51,6 +51,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *                        /email-change/confirm POST . /blocks GET . /data-export GET
  * saved courses       accounts/{a}/saved-courses GET . /ids GET . /{courseId} PUT,DELETE
  * exports (step 9c)     providers/{p}/courses/{course}/exports/applicants.xlsx GET . providers/{p}/exports/stats.xlsx GET . providers/{p}/exports/summary.pdf GET
+ * membership (step 10)   providers/{p}/membership GET (any manager) . providers/{p}/membership/apple POST (owner only). POST store/apple/notifications is public (signature only)
  * provider-invitations/accept (a token, no id) and POST /providers (no id) are only checked for "401 without a token".
  * The reference data has no owner and is public since 2026-12-05 (doc 14): checked for "200 / 404 without a token".
  * GET /legal/versions has no owner either and is public (docs/26): checked for "200 without a token".
@@ -296,7 +297,9 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET activity of a target", "GET", p + "/activity?targetId={course}", null, true),
                 new Route("GET export applicants", "GET", p + "/courses/{course}/exports/applicants.xlsx?acknowledgeKvkk=true&includeHealth=true", null, true),
                 new Route("GET export stats", "GET", p + "/exports/stats.xlsx", null),
-                new Route("GET export summary", "GET", p + "/exports/summary.pdf", null));
+                new Route("GET export summary", "GET", p + "/exports/summary.pdf", null),
+                new Route("GET membership", "GET", p + "/membership", null),
+                new Route("POST membership/apple", "POST", p + "/membership/apple", "{\"signedTransaction\":\"a.b.c\"}"));
     }
 
     private static String fill(String path, String providerId, Prov children, String memberAccountId) {
@@ -523,9 +526,10 @@ class IdorMatrixTest extends ProviderTestBase {
         List<String> problems = new ArrayList<>();
         Set<String> ownerOnly = Set.of("PUT provider", "POST provider/deletion-code", "DELETE provider", "GET members", "PUT member", "DELETE member",
                 "POST invitation", "GET invitations", "DELETE invitation", "PUT service-areas", "POST location", "PUT location", "DELETE location",
-                "POST transit-stop", "DELETE transit-stop", "POST geocode", "GET transit-suggestions");
+                "POST transit-stop", "DELETE transit-stop", "POST geocode", "GET transit-suggestions", "POST membership/apple");
         Set<String> staffReads = Set.of("GET provider", "GET service-areas", "GET locations", "GET location", "GET transit-stops", "GET courses", "GET course",
-                "GET applications", "GET course applications", "GET application", "GET export applicants", "GET export stats", "GET export summary");
+                "GET applications", "GET course applications", "GET application", "GET export applicants", "GET export stats", "GET export summary",
+                "GET membership");
         int refused = 0;
         int read = 0;
         for (Route r : providerRoutes()) {
@@ -1324,6 +1328,11 @@ class IdorMatrixTest extends ProviderTestBase {
             if (status != 200 && status != 404) {
                 problems.add("anonymous -> GET reference" + ref + ": expected 200 or 404 but got " + status);
             }
+        }
+        // The store notification URL is public (docs/27): no token; a body that is not signed by Apple is a 400, never data.
+        int storeStatus = send(null, "POST", "/api/v1/store/apple/notifications", "{\"signedPayload\":\"a.b.c\"}").getResponse().getStatus();
+        if (storeStatus != 400 && storeStatus != 503) {
+            problems.add("anonymous -> POST store/apple/notifications: expected 400 or 503 but got " + storeStatus);
         }
         // The legal versions are public (docs/26): no owner, read only.
         int legalStatus = send(null, "GET", "/api/v1/legal/versions", null).getResponse().getStatus();

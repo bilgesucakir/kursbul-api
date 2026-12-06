@@ -10,11 +10,11 @@ Decisions still to make. Each question has a **fixed id (Q1, Q2…)** that never
 
 Decisions so far are under "Decided in this round" (Q50–Q53, Q55). Still open:
 
-- ⏸ **Q54. Plan split (to be decided later):** the proposed feature table (Q53) is a draft. Limits (e.g. 5 active courses for the cheaper plan) and what is included vs a paid extra (featured placement). See also Q59 for naming.
+- ⏸ **Q54. Plan split (partly decided 2026-12-06):** decided (names from Q59: **Starter** / Başlangıç and **Pro** / Profesyonel): Starter 250 TL a month (prices live in the stores, nearest Apple TRY tier), `MAX_MANAGERS` 1 (owner only, no invitations), `MAX_COURSES` 10, `MAX_LOCATIONS` 2, no stats (funnel, demand, PDF report off), Excel export on; Pro 500 TL a month, owner plus more managers, courses and locations unlimited, all stats, export and report on. Any provider type can buy either plan and switching is allowed (upgrade at once, downgrade at the next renewal; Q59). Course-space events are Pro only (owner 2026-12-06; announcements stay in every plan). Still open: `FEATURED_PLACEMENT`, the Pro `MAX_MANAGERS` number (10 is a placeholder). **Built in step 10** (doc 27, V25, switch `MEMBERSHIP_ENFORCE`, off until launch); every number is changed by data only.
 - ✅ **Q56. Free period (decided 2026-12-04):** **1 month**, for **every new provider**, counted from when the provider is created. When it ends without an active membership, drafts and data are kept but publishing and public visibility need a membership (details in the membership step). How the membership is stored: after a verified App Store / Google Play purchase the API saves it in the database, and the web, the app and every API check read the membership state **from the database**; store notifications (renewal, cancellation, refund) update the same row.
-- ✅ **Q57. Municipalities (decided 2026-12-03):** a municipality is treated **like any non-individual provider** (club, school): same plan as Kurum, bought the same way. No special free or admin-switched plan.
+- ✅ **Q57. Municipalities (decided 2026-12-03):** a municipality is treated **like any non-individual provider** (club, school): same plans as any other provider (Pro or Starter), bought the same way. No special free or admin-switched plan.
 - ✅ **Q58. Owner change / payer leaves (working rule 2026-12-03, revisit later):** the membership is **gone** when the paying person leaves or hands over ownership; the new owner buys their own. To be thought through again before launch.
-- ✅ **Q59. Apple's organisation exception (decided 2026-12-03):** **not used.** Plans are not sold as "for organisations"; they are named by features: a **package with stats** and a **package without stats** (working names), both bought in the App Store / Google Play only (Q55). Any provider type can buy either.
+- ✅ **Q59. Apple's organisation exception (decided 2026-12-03):** **not used.** Plans are not sold as "for organisations"; they are named by features: a **package with stats** and a **package without stats** (working names), both bought in the App Store / Google Play only (Q55). Any provider type can buy either. **Names decided 2026-12-06: Starter ("Başlangıç") and Pro ("Profesyonel")**, codes `STARTER` and `PRO`. **Switching is allowed** (owner 2026-12-06, replaces an earlier "no switching" idea): both products sit in one App Store subscription group with Pro ranked above Starter; an upgrade is immediate, a downgrade takes effect at the next renewal. The provider type plays no role in membership. A provider with a running membership from one store cannot start another (`MEMBERSHIP_ALREADY_ACTIVE`, doc 27).
 
 ### Reviews (noted 2026-12-03)
 
@@ -39,7 +39,7 @@ Written for sports first; these were **not decided** for the other types, so the
 - ✅ **Q50. Free period (decided 2026-12-03):** providers start with a free period, so supply can grow before users arrive. Length and rules: Q56.
 - ✅ **Q51. Web for everyone (decided 2026-12-03):** the web app serves users too, not only providers: at least public course / provider pages and search, so Google finds courses and links shared on WhatsApp open without an app.
 - ✅ **Q52. Web for all providers (decided 2026-12-03):** every provider can use the web panel, whatever the plan. Plans differ by **features and limits** (checked on the server through `plan_entitlement`), never by platform: the server cannot reliably tell a web request from an app request, so "web only for the expensive plan" could not be enforced.
-- ✅ **Q53. Two paid plans, draft (2026-12-03):** **Bireysel** (individual tutor / coach) and **Kurum** (club, school, dershane, studio); default by provider type (`INDIVIDUAL` → Bireysel, `CLUB` / `SCHOOL` → Kurum), upgrade possible. Draft split:
+- ✅ **Q53. Two paid plans, draft (2026-12-03):** **Bireysel** (individual tutor / coach) and **Kurum** (club, school, dershane, studio); default by provider type (`INDIVIDUAL` → Bireysel, `CLUB` / `SCHOOL` → Kurum), upgrade possible. *Replaced 2026-12-06 (Q59): the plans are named Starter and Pro, the provider type plays no role, any type buys either and can switch.* Draft split:
 
   | Feature (key) | Bireysel | Kurum |
   |---|---|---|
@@ -67,7 +67,7 @@ Written for sports first; these were **not decided** for the other types, so the
 
 ## Product
 
-- ⏸ **Q2. Provider pricing / payments:** prices still deferred. Direction decided 2026-12-03 (Q50–Q53): free period first, then Bireysel / Kurum memberships bought in the App Store / Google Play (only in the app: Q55). Feature gating per plan is built in from the start (doc 08).
+- ⏸ **Q2. Provider pricing / payments:** prices still deferred. Direction decided 2026-12-03 (Q50–Q53): free period first, then Starter / Pro memberships bought in the App Store / Google Play (only in the app: Q55). Feature gating per plan is built in from the start (doc 08).
 - ✅ **Q1. Mobile apps:** one app per platform. The account type decides the experience.
 - ✅ **Q3. Guests:** no. Search and all pages need login. (⚠️ Risks: App Store guideline 5.1.1, and no Google indexing.)
 - ✅ **Q4. Roles:** one account is either a user or a provider manager. A provider can have several managers (levels: see Q4b).
