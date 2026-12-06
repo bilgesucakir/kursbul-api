@@ -78,7 +78,7 @@ Limits (in memory, per instance, like doc 13; all configurable under `kursbul.ra
 
 ## Unread counts and read marks
 
-`conversation_read_state` is keyed `(conversation_id, account_id)`: **read marks are per account**. For the user that is the user. For the provider side **every manager has their own read mark and badge**: one manager reading a thread does not clear another manager's badge (decision, the table is per account; a shared provider-wide mark would need a new table or column). `unreadCount` = messages of the **other** side with no read mark at or after their time; a side's own messages never count. `POST .../read` moves the mark to now (only forward). **Sending a message also marks the thread read for the sender.** Marking a thread read also marks that account's unread `NEW_MESSAGE` notices of the thread as read.
+**Owner decision 2026-12-06, not built:** the provider side gets **one read mark per provider** (a colleague reading a thread clears it for everyone); the user side stays per account. Until then: `conversation_read_state` is keyed `(conversation_id, account_id)`: **read marks are per account**. For the user that is the user. For the provider side **every manager has their own read mark and badge**: one manager reading a thread does not clear another manager's badge (decision, the table is per account; a shared provider-wide mark would need a new table or column). `unreadCount` = messages of the **other** side with no read mark at or after their time; a side's own messages never count. `POST .../read` moves the mark to now (only forward). **Sending a message also marks the thread read for the sender.** Marking a thread read also marks that account's unread `NEW_MESSAGE` notices of the thread as read.
 
 ## Notifications and email
 

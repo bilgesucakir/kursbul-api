@@ -10,7 +10,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 |---|---|---|---|---|
 | Create a provider | only a `PROVIDER_MANAGER` account that manages none yet (becomes OWNER) | | | no (403) |
 | Read provider, locations, transit stops, service areas | yes | yes | 403 `FORBIDDEN` | yes |
-| Edit provider, locations, transit stops, service areas; address search (geocode) and transit stop suggestions | yes | 403 `OWNER_ONLY` | 403 `FORBIDDEN` | yes |
+| Edit provider, locations, transit stops, service areas; address search (geocode) and transit stop suggestions | yes | 403 `OWNER_ONLY` (**owner decision 2026-12-06: staff will be allowed; not built**, STATUS section 4) | 403 `FORBIDDEN` | yes |
 | List managers, invite, revoke an invitation, change a role, remove a manager | yes | 403 `OWNER_ONLY` | 403 `FORBIDDEN` | yes |
 | Leave the provider | yes (not the last owner) | yes | | |
 | Delete the provider | yes, with re-authentication | 403 `OWNER_ONLY` | 403 `FORBIDDEN` | no (403 `OWNER_ONLY`) |
