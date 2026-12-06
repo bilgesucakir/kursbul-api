@@ -234,7 +234,7 @@ Nearby public transport (research doc).
 ## 5. Branches
 
 ### `branch_category`, `branch`, `sub_branch`
-Admin-managed fixed list (doc 02). Seeded in V3 from [research/branch-list.md](research/branch-list.md) (9 categories, 64 branches, 88 sub-branches), extended in V4 and V5 (sports) and V7 (the four new course types: 22 categories, 152 branches, 116 sub-branches, 83 aliases in total). The five course types and the full new list are in [research/course-types.md](research/course-types.md).
+Admin-managed fixed list (doc 02). Seeded in V3 from [research/branch-list.md](research/branch-list.md) (9 categories, 64 branches, 88 sub-branches), extended in V4 and V5 (sports) and V7 (the four new course types: 22 categories, 152 branches, 116 sub-branches, 83 aliases in total) and V24 (squash, ayak tenisi, the new CRAFTS_HOBBIES category Akıl ve Zeka Oyunları with satranç moved into it and zeka oyunları with 5 sub-branches, Klinik Pilates renamed Sağlık için Pilates, 12 aliases: now 23 categories, 155 branches, 121 sub-branches, 95 aliases). The five course types and the full new list are in [research/course-types.md](research/course-types.md).
 
 **Hierarchy: type → category → branch → sub-branch.** The type (`SPORTS`, `ART`, `MUSIC`, `CRAFTS_HOBBIES`, `EDUCATION`; enum `CourseType`) is stored on `branch_category.type`, not on the branch.
 | branch_category: id, slug, name_tr, name_en, **type varchar(30) NOT NULL** (CHECK in the five types; index), sort_order, active · branch: id, category_id (FK, not null), slug, name_tr, name_en, featured, active · sub_branch: id, branch_id, slug, name_tr, name_en, active |

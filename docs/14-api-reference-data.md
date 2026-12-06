@@ -39,4 +39,4 @@ Reference data only changes through migrations, so it is cached in memory:
 
 ## Tests
 
-`ReferenceDataApiTest` (Testcontainers, MockMvc): 401 / 403, the counts (81 cities, 39 Istanbul districts, 22 categories, 4 music categories), centroid, Turkish order of Ç, filters, sub-branches, aliases, 404 and 400 codes, and the cache header.
+`ReferenceDataApiTest` (Testcontainers, MockMvc): 401 / 403, the counts (81 cities, 39 Istanbul districts, 23 categories, 4 music categories), centroid, Turkish order of Ç, filters, sub-branches, aliases, 404 and 400 codes, and the cache header.

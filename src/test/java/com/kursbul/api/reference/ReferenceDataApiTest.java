@@ -128,7 +128,7 @@ class ReferenceDataApiTest extends AuthTestBase {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(4));
         String all = get("/api/v1/reference/branch-categories");
-        assertThat(path(all, "$.length()").toString()).isEqualTo("22");
+        assertThat(path(all, "$.length()").toString()).isEqualTo("23");
         List<String> types = path(all, "$[*].type");
         assertThat(types.get(0)).isEqualTo("SPORTS");
         assertThat(types.get(types.size() - 1)).isEqualTo("EDUCATION");
