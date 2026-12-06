@@ -384,7 +384,7 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 
 ### `application_health`
 **Height, weight and support needs are kept separate** from the rest of the application (doc 07: possibly special-category data).
-| application_id PK/FK (cascade), height_cm smallint, weight_kg numeric(5,1) (both set or both null: SPORTS only, V14), has_support_needs boolean NOT NULL, support_needs_text **encrypted** (bytea or app-level encrypted text) |
+| application_id PK/FK (cascade), height_cm smallint, weight_kg numeric(5,1) (both set or both null: SPORTS only, optional since 2026-12-06, V14), has_support_needs boolean NOT NULL, support_needs_text **encrypted** (bytea or app-level encrypted text) |
 
 Why a separate table:
 - one place for stricter access (loaded only for the provider's application detail view, never in lists or stats)

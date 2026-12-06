@@ -352,15 +352,15 @@ public class ApplicationServiceImpl implements ApplicationService {
     }
 
     /**
-     * SPORTS: height, weight and the support-needs answer are required. Every other type: the block is optional and may
-     * only hold support needs (height and weight are SPORTS only).
+     * The health block is optional for every course type (owner decision 2026-12-06). Height and weight are SPORTS only,
+     * and come both or neither (the database has the same check).
      */
     private static void checkHealth(HealthRequest health, boolean sports) {
-        if (sports && (health == null || health.heightCm() == null || health.weightKg() == null)) {
-            throw bad("HEALTH_REQUIRED", "Height, weight and the support-needs answer are required for sports courses.");
-        }
         if (!sports && health != null && (health.heightCm() != null || health.weightKg() != null)) {
             throw bad("BODY_MEASURES_SPORTS_ONLY", "Height and weight are only asked for sports courses.");
+        }
+        if (health != null && (health.heightCm() == null) != (health.weightKg() == null)) {
+            throw bad("BODY_MEASURES_BOTH_OR_NONE", "Send height and weight together, or leave both out.");
         }
         if (health != null && !Boolean.TRUE.equals(health.hasSupportNeeds()) && Text.trimToNull(health.supportNeedsText()) != null) {
             throw bad("SUPPORT_NEEDS_TEXT_WITHOUT_NEEDS", "Describe support needs only when the answer is yes.");

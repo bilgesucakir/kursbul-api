@@ -9,7 +9,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.math.BigDecimal;
 
-/** Support needs (every type) plus height and weight (SPORTS only, required there). Docs 03 and 07: possibly special-category data. */
+/** Support needs (every type) plus height and weight (SPORTS only, optional, both or neither). Docs 03 and 07: possibly special-category data. */
 public record HealthRequest(
         @Min(50) @Max(250) Integer heightCm,
         @DecimalMin("10.0") @DecimalMax("300.0") @Digits(integer = 3, fraction = 1) BigDecimal weightKg,

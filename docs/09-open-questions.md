@@ -110,7 +110,7 @@ Written for sports first; these were **not decided** for the other types, so the
 
 ## Privacy and data
 
-- ✅ **Q22. Height and weight:** on the form for **SPORTS courses only** (always for sports, decided 2026-11-28; not asked for the other four types, decided 2026-12-02). ⚠️ KVKK legal check needed.
+- ✅ **Q22. Height and weight:** on the form for **SPORTS courses only** (not asked for the other four types, decided 2026-12-02). **Optional since 2026-12-06 (owner decision)**; before that they were mandatory for sports (decided 2026-11-28). Both or neither; consent is needed whenever any health data is sent. Providers can never export them (doc 24). ⚠️ KVKK legal check still needed.
 - ✅ **Q23. Provider deleted:** its courses' applications are deleted too, and users are notified.
 - ✅ **Q24. Minimum account age:** 18+.
 - ✅ **Q25. Old applications:** rejected / withdrawn applications are auto-deleted (period: Q25b).

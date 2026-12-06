@@ -65,7 +65,7 @@ teog → LGS; üniversite sınavı → YKS; ielts, toefl → İngilizce; saz →
 
 | Field | SPORTS | ART, MUSIC, CRAFTS_HOBBIES | EDUCATION |
 |---|---|---|---|
-| Height / weight in applications | Yes | No | No |
+| Height / weight in applications | Yes, optional since 2026-12-06 | No | No |
 | Health warnings (`health_warnings`) | Optional, filled by the provider | Optional, filled by the provider | Optional, filled by the provider |
 | Tryout (`tryout_required`) | Yes | No (always false) | No (always false) |
 | Gender (girls / boys / mixed) | Yes | No: always mixed | No: always mixed |

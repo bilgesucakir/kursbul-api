@@ -9,7 +9,7 @@ Kursbul is a platform where **families and students find and apply to courses**,
 - **Users** are students and their families looking for a course. They don't know what is offered where, for which branch, for which age or grade, or at what price.
 - **Providers** offer the courses. A provider can be a club, a school (`SCHOOL`: sports school, music or art school, course centre, *dershane*), a municipality, or one person (an instructor, teacher, PT, coach) working alone.
 
-The first docs (01–11) were written when the product was sports-only. Where a rule is **sports only** (height / weight, tryouts, gender groups, para flag, health report) the docs say so. The decided rules for the other types are in [docs/research/course-types.md](docs/research/course-types.md).
+The first docs (01–11) were written when the product was sports-only. Where a rule is **sports only** (height / weight, which are optional since 2026-12-06 and never exported by providers; tryouts, gender groups, para flag, health report) the docs say so. The decided rules for the other types are in [docs/research/course-types.md](docs/research/course-types.md).
 
 Kursbul is a **middleman**. Providers publish their information and are responsible for whether it's correct. Users search, compare, contact providers and apply. Kursbul does not verify or guarantee listings.
 
@@ -171,7 +171,7 @@ Use these Claude Code skills where they fit:
 | [docs/20-api-course-space.md](docs/20-api-course-space.md) | Course space (announcements, events, member list, combined upcoming events), the in-app inbox and notification preferences: endpoints, rules, error codes, privacy, IDOR section |
 | [docs/21-api-chat-and-reports.md](docs/21-api-chat-and-reports.md) | Chat (user and provider side, REST + polling, block, limits, notifications) and reports (create, list mine): endpoints, rules, decisions, privacy, deletion, IDOR section |
 | [docs/22-api-stats-and-activity.md](docs/22-api-stats-and-activity.md) | Anonymous tracking (impressions, page views, beacons, search_log), nightly aggregation, provider stats (overview, funnel, applications, who-applies, demand), privacy method (minimum group 5), provider activity history: endpoints, rules, decisions |
-| [docs/24-api-exports.md](docs/24-api-exports.md) | Provider exports: applicant list (Excel, KVKK acknowledgement, health off by default, formula-injection guard), raw stats (Excel) and summary report (PDF): endpoints, rate limit, activity log, dependencies, decisions |
+| [docs/24-api-exports.md](docs/24-api-exports.md) | Provider exports: applicant list (Excel, KVKK acknowledgement, health data never exported, formula-injection guard), raw stats (Excel) and summary report (PDF): endpoints, rate limit, activity log, dependencies, decisions |
 | [docs/23-api-admin.md](docs/23-api-admin.md) | Platform admin tools under `/api/v1/admin`: report queue and handling, provider switch, account suspension, course takedown, message removal, activity log, account and provider views; how an admin account is created; logging and rate limit |
 | [API docs (Swagger)](docs/13-auth.md#api-docs-swagger) | Local URL `http://localhost:8080/swagger-ui/index.html`; off in prod |
 | [docs/setup/neon.md](docs/setup/neon.md) | Creating the Neon test DB: region, direct vs pooled URL, `kursbul` schema, extensions, roles |

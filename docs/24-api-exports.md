@@ -13,7 +13,7 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 
 | Endpoint | File name | Logged as |
 |---|---|---|
-| `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&includeHealth=false&acknowledgeKvkk=true` | `kursbul-<course-slug>-basvurular-<today>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
+| `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&acknowledgeKvkk=true` | `kursbul-<course-slug>-basvurular-<today>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
 | `GET /api/v1/providers/{providerId}/exports/stats.xlsx?from=&to=` | `kursbul-istatistikler-<from>-<to>.xlsx` | `EXPORT_STATS`, target PROVIDER |
 | `GET /api/v1/providers/{providerId}/exports/summary.pdf?from=&to=` | `kursbul-ozet-rapor-<from>-<to>.pdf` | `EXPORT_SUMMARY`, target PROVIDER |
 
@@ -25,8 +25,8 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 - `statuses`: comma separated `ApplicationStatus` values; default every status (except `COURSE_DELETED`, which a live course never has). An unknown value is 400.
 - Rows: the applications of the course, oldest first. The sheet "Başvurular" has Turkish headers: `Ad Soyad`, `Yaş` (`Yaş / Sınıf` for Eğitim: the grade as "8. sınıf", "Üniversite" for 13), `Cinsiyet` (**sports courses only**), `Başvuran` (Kendisi / Çocuğu / Diğer), `Veli / vasi adı soyadı`, `Veli / vasi telefonu` (only when the applicant is under 18 and has a guardian), `Başvuranın telefonu`, `Durum`, `Başvuru tarihi`, `Kabul tarihi` (real date cells). The age is the age today.
 - **No account email or account id** is read or written: the rows come from the application only.
-- **Health fields** (`Boy (cm)`, `Kilo (kg)` for sports; `Destek ihtiyacı`, `Destek ihtiyacı açıklaması` for every type) only with `includeHealth=true`. The support-needs text is decrypted here (doc 07). Default off.
-- A second sheet "Bilgi" repeats the KVKK warning in the file and names the course, the date, the row count and whether health data is included (no person is named).
+- **Health data is never exported** (owner decision 2026-12-06). There are no `Boy (cm)`, `Kilo (kg)`, `Destek ihtiyacı` or `Destek ihtiyacı açıklaması` columns, and the support-needs text is not decrypted here. The old `includeHealth` parameter is gone; a client that still sends it is ignored, with no error.
+- A second sheet "Bilgi" repeats the KVKK warning in the file, names the course, the date and the row count, and says: "Sağlık bilgileri (boy, kilo, özel destek ihtiyacı) dışa aktarılmaz." (no person is named).
 - Limits: the whole list is built in memory (one course only), no row cap yet.
 
 ### Spreadsheet (formula) injection
@@ -59,7 +59,7 @@ Pages: a title page (provider name, period, date) and then: the funnel (this per
 ## 4. Rules shared by all three
 
 - **Rate limit**: one budget for all exports of an account, **30 an hour** (`kursbul.rate-limit.exports-per-account-per-hour`, in memory like the other limits; the test profile raises it). The 429 body is the usual `TOO_MANY_REQUESTS` with `Retry-After`. Refused requests (403, 404, 400 before the limiter: missing KVKK flag, bad period) do not use the budget.
-- **Activity log** (doc 11): `EXPORT_APPLICANTS` (target COURSE, details `rowCount`, `includeHealth`, `statuses`), `EXPORT_STATS` and `EXPORT_SUMMARY` (target PROVIDER, details `from`, `to`). Written in the same transaction, only after the file was built; **never a value from the file**. Owners see all of them in the history (doc 22); STAFF see the COURSE entry (staff history is course and application targets only), not the provider ones.
+- **Activity log** (doc 11): `EXPORT_APPLICANTS` (target COURSE, details `rowCount`, `statuses`), `EXPORT_STATS` and `EXPORT_SUMMARY` (target PROVIDER, details `from`, `to`). Written in the same transaction, only after the file was built; **never a value from the file**. Owners see all of them in the history (doc 22); STAFF see the COURSE entry (staff history is course and application targets only), not the provider ones.
 - **Plan gating**: `StatsEntitlements.requireStats(providerId, StatsFeature.EXPORTS)` is called first by each export (always allows now, like the stats). One place to plug the plan check in.
 - Deleted accounts: their applications are gone from the database, so they are gone from later exports (doc 07).
 

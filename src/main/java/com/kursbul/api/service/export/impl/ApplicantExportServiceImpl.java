@@ -2,13 +2,11 @@ package com.kursbul.api.service.export.impl;
 
 import com.kursbul.api.dto.export.ExportFile;
 import com.kursbul.api.entity.application.ApplicationEntity;
-import com.kursbul.api.entity.application.ApplicationHealthEntity;
 import com.kursbul.api.entity.application.enums.ApplicationStatus;
 import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.entity.reference.enums.CourseType;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.mapper.application.ApplicationMapper;
-import com.kursbul.api.repository.application.ApplicationHealthRepository;
 import com.kursbul.api.repository.application.ApplicationRepository;
 import com.kursbul.api.repository.course.CourseRepository;
 import com.kursbul.api.security.Caller;
@@ -18,7 +16,6 @@ import com.kursbul.api.service.export.support.ExportLimiter;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.service.stats.support.StatsEntitlements;
 import com.kursbul.api.service.stats.support.StatsEntitlements.StatsFeature;
-import com.kursbul.api.util.FieldEncryptor;
 import com.kursbul.api.util.StatsDays;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.export.ExportLabels;
@@ -34,7 +31,6 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.EnumSet;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The applicant / student list of one course as an Excel file (doc 10 section 2, doc 24). The file holds personal data of
- * minors, so: the caller must have acknowledged the KVKK warning, health fields are only written on request, the course
+ * minors, so: the caller must have acknowledged the KVKK warning, health data is never exported (owner decision 2026-12-06), the course
  * is looked up together with the provider of the path (a foreign course is a 404), the export is counted against the rate
  * limit, and one activity log entry records that it happened (course id, row count, flags; never a value from the file).
  * No account id or account email is read: the rows come from the application only.
@@ -59,23 +55,19 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
 
     private final CourseRepository courses;
     private final ApplicationRepository applications;
-    private final ApplicationHealthRepository healthRows;
     private final ApplicationMapper mapper;
-    private final FieldEncryptor encryptor;
     private final ProviderAccess access;
     private final ActivityLogService activity;
     private final ExportLimiter limiter;
     private final StatsEntitlements entitlements;
     private final Clock clock;
 
-    public ApplicantExportServiceImpl(CourseRepository courses, ApplicationRepository applications, ApplicationHealthRepository healthRows,
-                                      ApplicationMapper mapper, FieldEncryptor encryptor, ProviderAccess access, ActivityLogService activity,
+    public ApplicantExportServiceImpl(CourseRepository courses, ApplicationRepository applications, ApplicationMapper mapper,
+                                      ProviderAccess access, ActivityLogService activity,
                                       ExportLimiter limiter, StatsEntitlements entitlements, Clock clock) {
         this.courses = courses;
         this.applications = applications;
-        this.healthRows = healthRows;
         this.mapper = mapper;
-        this.encryptor = encryptor;
         this.access = access;
         this.activity = activity;
         this.limiter = limiter;
@@ -84,13 +76,12 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
     }
 
     /**
-     * @param statuses      which statuses to include; null or empty = every status
-     * @param includeHealth height, weight (sports) and support needs; default off
-     * @param acknowledged  the caller has seen the KVKK warning (the provider becomes the data controller of the file)
+     * @param statuses     which statuses to include; null or empty = every status
+     * @param acknowledged the caller has seen the KVKK warning (the provider becomes the data controller of the file)
      */
     @Override
     @Transactional
-    public ExportFile applicants(UUID providerId, UUID courseId, Set<ApplicationStatus> statuses, boolean includeHealth, boolean acknowledged) {
+    public ExportFile applicants(UUID providerId, UUID courseId, Set<ApplicationStatus> statuses, boolean acknowledged) {
         if (!acknowledged) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "KVKK_ACKNOWLEDGEMENT_REQUIRED",
                     "Confirm that you have read the KVKK warning (acknowledgeKvkk=true). The file contains personal data and you become its data controller.");
@@ -103,10 +94,6 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
         limiter.check();
 
         List<ApplicationEntity> rows = applications.findByCourse_IdAndStatusInOrderBySubmittedAtAscIdAsc(courseId, wanted);
-        Map<UUID, ApplicationHealthEntity> health = new HashMap<>();
-        if (includeHealth && !rows.isEmpty()) {
-            healthRows.findAllById(rows.stream().map(ApplicationEntity::getId).toList()).forEach(h -> health.put(h.getId(), h));
-        }
 
         boolean sports = course.getType() == CourseType.SPORTS;
         boolean education = course.getType() == CourseType.EDUCATION;
@@ -120,12 +107,6 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
                 head.add("Cinsiyet");
             }
             head.addAll(List.of("Başvuran", "Veli / vasi adı soyadı", "Veli / vasi telefonu", "Başvuranın telefonu", "Durum", "Başvuru tarihi", "Kabul tarihi"));
-            if (includeHealth) {
-                if (sports) {
-                    head.addAll(List.of("Boy (cm)", "Kilo (kg)"));
-                }
-                head.addAll(List.of("Destek ihtiyacı", "Destek ihtiyacı açıklaması"));
-            }
             sheet.header(head.toArray(String[]::new)).freeze();
 
             for (ApplicationEntity a : rows) {
@@ -145,15 +126,6 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
                 cells.add(ExportLabels.status(a.getStatus()));
                 cells.add(day(a.getSubmittedAt()));
                 cells.add(day(a.getAcceptedAt()));
-                if (includeHealth) {
-                    ApplicationHealthEntity h = health.get(a.getId());
-                    if (sports) {
-                        cells.add(h == null ? null : h.getHeightCm());
-                        cells.add(h == null ? null : h.getWeightKg());
-                    }
-                    cells.add(h == null ? null : Boolean.TRUE.equals(h.getHasSupportNeeds()));
-                    cells.add(h == null ? null : supportText(h));
-                }
                 sheet.row(cells.toArray());
             }
             sheet.finish();
@@ -166,7 +138,7 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
                     .row("Kurs", course.getName())
                     .row("Oluşturulma tarihi", today)
                     .row("Satır sayısı", rows.size())
-                    .row("Sağlık bilgileri", includeHealth)
+                    .row("Sağlık bilgileri (boy, kilo, özel destek ihtiyacı) dışa aktarılmaz.")
                     .row("Durumlar", String.join(", ", wanted.stream().map(ExportLabels::status).toList()));
             info.finish();
 
@@ -176,24 +148,12 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
             // Names, numbers and flags only: nothing of what is in the file (doc 11).
             Map<String, Object> details = new LinkedHashMap<>();
             details.put("rowCount", rows.size());
-            details.put("includeHealth", includeHealth);
             details.put("statuses", wanted.stream().map(Enum::name).toList());
             activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.EXPORT_APPLICANTS,
                     ActivityActions.TARGET_COURSE, courseId, details);
             return new ExportFile(out.toByteArray(), ExportNames.applicants(course.getName(), today), ExportFile.XLSX);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
-        }
-    }
-
-    private String supportText(ApplicationHealthEntity h) {
-        if (h.getSupportNeedsText() == null) {
-            return null;
-        }
-        try {
-            return encryptor.decrypt(h.getSupportNeedsText());
-        } catch (FieldEncryptor.FieldDecryptionException e) {
-            return "(okunamadı)";
         }
     }
 

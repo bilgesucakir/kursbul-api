@@ -1,0 +1,54 @@
+# Legal texts (drafts for owner review)
+
+Drafted 2026-12-06 (owner order 2026-12-05, step "consents and legal texts"). **These are drafts written from what the API actually does, not legal advice.** A lawyer has to check them before launch (doc 07). **Turkish is the main version** (owner decision 2026-12-06); the English translations are in [en/](en/) and each says that the Turkish text prevails if they differ. Proofread 2026-12-06: defined terms take an apostrophe before suffixes (Kurs Veren'e, Platform'da, Kursbul'un), and the same terms are used in every text. Change the Turkish text first, then the English one.
+
+| File (TR, main) | English | What | Shown where | Consent record (`consent_type`) |
+|---|---|---|---|---|
+| [kvkk-aydinlatma-metni.md](kvkk-aydinlatma-metni.md) | [en/privacy-notice.md](en/privacy-notice.md) | KVKK privacy notice (Aydınlatma Metni) | link at sign-up, on the application form, in settings and the site footer | `PRIVACY_NOTICE` (read, not consent) |
+| [kullanim-kosullari.md](kullanim-kosullari.md) | [en/terms-of-use.md](en/terms-of-use.md) | Terms of use (Kullanım Koşulları) | checkbox at sign-up, site footer | `TERMS` |
+| [acik-riza-saglik-verisi.md](acik-riza-saglik-verisi.md) | [en/health-data-consent.md](en/health-data-consent.md) | Explicit consent for health data (height, weight, support needs) | separate, unticked checkbox on the application form | `HEALTH_DATA` |
+| [veli-beyani.md](veli-beyani.md) | [en/guardian-declaration.md](en/guardian-declaration.md) | Guardian declaration for under-18 applicants | separate, unticked checkbox on the application form | `GUARDIAN_FOR_MINOR` |
+| [cerez-politikasi.md](cerez-politikasi.md) | [en/cookie-policy.md](en/cookie-policy.md) | Cookie policy of the web site | site footer | none (only necessary cookies) |
+
+Every text has the version `2026-12-06-taslak` until it is published; the published version will be its publish date (`2027-01-15` style), which is what the apps send.
+
+## The owner has to fill in (placeholders `[...]`)
+
+1. **Data controller (decided 2026-12-06):** the owner, Bilgesu Çakır, as a real person (no company), named with the brand: `Bilgesu Çakır ("Kursbul")`. No tax number in the texts: for a person it is the T.C. kimlik number, which is never published.
+   - **Address: il / ilçe only for now (owner decision 2026-12-06, test phase).** ⚠️ **Before launch a full postal address is needed** (KVKK written applications must reach it; e-commerce rules ask for a reachable address). Options to ask about later: a virtual office (sanal ofis), the mali müşavir's office address, or the home address. Also ask the mali müşavir whether the vergi muafiyeti belgesi (esnaf muaflığı) covers paid memberships.
+2. ~~Contact addresses~~ **Decided 2026-12-06:** `support@kursbul.app` for KVKK requests and support. ⚠️ The mailbox must exist before launch (e.g. Cloudflare Email Routing to the owner's inbox).
+3. **City for disputes** (Kullanım Koşulları, section 11).
+4. **VERBİS:** check whether registration is needed (exemptions depend on employees / balance sheet, but processing special-category data is a reason to check with the lawyer).
+
+## How the texts are shown (not part of the published texts)
+
+- The texts themselves hold only what the user reads. Placeholders left: (address is Maltepe / İstanbul only; a full address before launch), the city for disputes and the publication date.
+- **Health data consent** and the **guardian declaration** are **separate, unticked** checkboxes on the application form, right below the health section / guardian block, never bundled with the privacy notice. The consent checkbox is only shown when health data is entered; the guardian checkbox only for under-18 participants.
+- The English texts are translations; each says the Turkish text prevails.
+- **Web app rules (cookie policy):** the web app sets no cookies of its own and uses only `kursbul.rt` (sessionStorage, exists), `kursbul.returnTo` (sessionStorage) and `kursbul.lang` (localStorage); a new entry goes into the cookie policy first. Fonts are self-hosted (no Google Fonts), the map uses OpenFreeMap, no analytics or advertising tools; adding one needs a consent banner first and a new version of the cookie policy.
+- **Terms of use:** fee, refund and app store sections are added when paid membership arrives.
+- **Before launch (owner):** sign the KVKK standard contract with each service provider abroad (Render, Neon, Cloudflare, Brevo, Google, Apple, OpenFreeMap) and notify the Authority within 5 business days, as the privacy notice says; create the support@kursbul.app mailbox.
+
+## Decided 2026-12-06 (owner)
+
+- **Height and weight are optional** for sports courses too (no health data is required anywhere). Code and docs 03, 07, 09, 19 changed with this branch.
+- **Providers can never export health data:** the applicant export has no health columns any more (doc 24).
+- **Cookies:** the web app sets no cookies of its own; only `kursbul.rt` (sessionStorage, exists), `kursbul.returnTo` (sessionStorage) and `kursbul.lang` (localStorage) are allowed, plus Cloudflare's security cookie. Fonts are self-hosted, the map uses OpenFreeMap (no cookies, no key). No analytics. Rules for the web app are in the note at the top of [cerez-politikasi.md](cerez-politikasi.md).
+- Password wording: "tek yönlü bir hash algoritmasıyla dönüştürülerek saklanır" (the API uses Argon2).
+
+## For the lawyer (open points)
+
+- **Transfer abroad (KVKK m. 9, rules since 2024-06-01):** Render and Neon are in Frankfurt, R2 is Cloudflare, mail is Brevo. Explicit consent is no longer the main route; standard contracts with each provider and notifying the Authority within 5 business days are. Which providers have usable standard contracts?
+- **Height and weight:** health data or not (now optional and only for sports courses; doc 07 ⚠️).
+- **Providers as separate data controllers** for the applications they receive (the texts say so); is a data-sharing clause in the provider terms enough?
+- **Children:** is the guardian declaration (sözleşmenin ifası + beyan) enough; does a 15–17 year old need their own notice?
+- **6563 E-Ticaret:** Kursbul as an aracı hizmet sağlayıcı; ETBİS registration once paid membership exists.
+- **İYS:** only needed if marketing messages are ever sent; none are planned.
+
+## API changes these texts need (proposal, not built)
+
+1. **One place for the current versions:** settings `kursbul.legal.terms-version`, `privacy-version`, `health-consent-version`, `guardian-version`, and a public `GET /api/v1/legal/versions` → `{terms, privacy, healthConsent, guardian, cookies}` (each `{version, url}`), so the web and mobile apps show the right link and send the right version.
+2. **Reject old versions:** sign-up, social sign-up and applications accept only the current version (400 `LEGAL_VERSION_OUTDATED`); today any string is accepted. The application stores the health and guardian text versions too (today only the privacy notice version is sent and stored on every row).
+3. **New terms after launch:** the account answer gets `legalUpdateRequired: true` when the accepted terms / privacy version is older than the current one, and `POST /accounts/{accountId}/consents {termsVersion, privacyVersion}` records the new acceptance. Owner decision: block the app until accepted, or only show a banner.
+4. **Withdrawing health consent:** the texts promise it. `DELETE /accounts/{accountId}/applications/{applicationId}/health-consent` sets `withdrawn_at` on the `HEALTH_DATA` row and deletes the health row (height, weight, support needs); the provider is told the data was withdrawn. The application always stays (health data is optional since 2026-12-06).
+5. The texts themselves live on the web site (`kursbul.app/yasal/...`), copied from this folder; the API only knows versions and URLs.
