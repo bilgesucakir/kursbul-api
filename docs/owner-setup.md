@@ -122,7 +122,7 @@ Answer in any Claude session. None blocks your other tasks.
 
 | # | Question | Claude's suggestion |
 |---|---|---|
-| 1 | Should the site address users as **"siz"** or **"sen"**? Today the sign-in pages use "sen" ("Hesabın yok mu?"). | **siz**, like most Turkish services |
+| 1 | ✅ Decided 2026-12-06: Turkish addresses users as **siz** (web texts changed; API emails already used siz) | – |
 | 2 | ✅ Decided 2026-12-06: web test tools Vitest 5.1.1, @vue/test-utils 2.6.0 and jsdom 29.1.1 added (31.0.1 needs a newer Node, see section 8) | – |
 | 3 | How many managers can a **Pro** provider have? | 10 for now (placeholder) |
 | 4 | **Featured placement** (showing higher in search): Pro only, a paid extra, or not at all? | decide when it gets built |
