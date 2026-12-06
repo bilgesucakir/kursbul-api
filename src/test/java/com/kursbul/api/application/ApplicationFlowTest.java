@@ -370,10 +370,27 @@ class ApplicationFlowTest extends ApplicationTestBase {
         @SuppressWarnings("unchecked")
         Map<String, Object> h = (Map<String, Object>) noMeasures.get("health");
         h.remove("weightKg");
-        assertThat(refused(parent, noMeasures, 400)).isEqualTo("HEALTH_REQUIRED");
+        // Height and weight come both or neither.
+        assertThat(refused(parent, noMeasures, 400)).isEqualTo("BODY_MEASURES_BOTH_OR_NONE");
 
-        Map<String, Object> noHealth = childBody(sportsTryout, "Ece", "Sag");
-        assertThat(refused(parent, noHealth, 400)).isEqualTo("HEALTH_REQUIRED");
+        // Owner decision 2026-12-06: the health block is optional for sports too.
+        String noHealthJson = submit(parent, childBody(sportsTryout, "Ada", "Sag"));
+        String noHealthId = applicationId(noHealthJson);
+        assertThat(jdbc.queryForObject("select count(*) from application_health where application_id = ?::uuid", Integer.class, noHealthId)).isZero();
+        assertThat(jdbc.queryForList("select consent_type from consent_record where application_id = ?::uuid", String.class, noHealthId))
+                .doesNotContain("HEALTH_DATA");
+
+        // Only the support-needs answer, no height and weight.
+        Map<String, Object> supportOnly = sportsChildBody(sportsTryout, "Eda", "Sag", true, "Asthma");
+        @SuppressWarnings("unchecked")
+        Map<String, Object> so = (Map<String, Object>) supportOnly.get("health");
+        so.remove("heightCm");
+        so.remove("weightKg");
+        String supportOnlyId = applicationId(submit(parent, supportOnly));
+        assertThat(jdbc.queryForObject("select height_cm is null and weight_kg is null from application_health where application_id = ?::uuid",
+                Boolean.class, supportOnlyId)).isTrue();
+        assertThat(jdbc.queryForList("select consent_type from consent_record where application_id = ?::uuid", String.class, supportOnlyId))
+                .contains("HEALTH_DATA");
 
         Map<String, Object> noConsent = sportsChildBody(sportsTryout, "Ece", "Sag", false, null);
         consents(noConsent).remove("healthDataConsent");

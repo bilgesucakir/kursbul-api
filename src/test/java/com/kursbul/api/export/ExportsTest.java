@@ -267,33 +267,26 @@ class ExportsTest extends SearchTestBase {
     }
 
     @Test
-    void healthColumnsAreAbsentByDefaultAndPresentWithIncludeHealth() throws Exception {
-        try (Workbook wb = book(ok(ownerA, applicantsUrl(providerA, cSport, "acknowledgeKvkk=true")))) {
-            assertThat(headers(wb.getSheet("Başvurular"))).doesNotContain("Boy (cm)", "Kilo (kg)", "Destek ihtiyacı", "Destek ihtiyacı açıklaması");
-            assertThat(allText(wb)).doesNotContain("Astım").doesNotContain("140");
-        }
-        try (Workbook wb = book(ok(ownerA, applicantsUrl(providerA, cSport, "acknowledgeKvkk=true&includeHealth=true")))) {
-            Sheet s = wb.getSheet("Başvurular");
-            assertThat(headers(s)).endsWith("Boy (cm)", "Kilo (kg)", "Destek ihtiyacı", "Destek ihtiyacı açıklaması");
-            Row child = rowWhere(s, CHILD_FIRST + " " + CHILD_LAST);
-            assertThat(child.getCell(10).getNumericCellValue()).isEqualTo(140.0);
-            assertThat(child.getCell(11).getNumericCellValue()).isEqualTo(35.5);
-            assertThat(cell(child, 12)).isEqualTo("Evet");
-            assertThat(cell(child, 13)).isEqualTo(SUPPORT_TEXT); // decrypted, Turkish letters kept
-            // No health row at all: empty cells.
-            Row adult = rowWhere(s, "Mehmet Yılmaz");
-            assertThat(cell(adult, 10)).isNull();
-            assertThat(cell(adult, 12)).isNull();
-        }
-        // The education course has no height and weight columns, even with health.
-        try (Workbook wb = book(ok(ownerA, applicantsUrl(providerA, cEdu, "acknowledgeKvkk=true&includeHealth=true")))) {
-            Sheet s = wb.getSheet("Başvurular");
-            assertThat(headers(s)).endsWith("Destek ihtiyacı", "Destek ihtiyacı açıklaması").doesNotContain("Boy (cm)");
-            assertThat(cell(s.getRow(1), 9)).isEqualTo("Evet");
-            assertThat(cell(s.getRow(1), 10)).isEqualTo("Disleksi");
+    void healthDataIsNeverExported() throws Exception {
+        // Owner decision 2026-12-06: no health column, with or without includeHealth (the parameter is ignored, not refused).
+        for (String q : new String[]{"acknowledgeKvkk=true", "acknowledgeKvkk=true&includeHealth=true"}) {
+            for (String course : new String[]{cSport, cEdu}) {
+                MockHttpServletResponse res = ok(ownerA, applicantsUrl(providerA, course, q));
+                try (Workbook wb = book(res)) {
+                    assertThat(headers(wb.getSheet("Başvurular"))).doesNotContain("Boy (cm)", "Kilo (kg)", "Destek ihtiyacı", "Destek ihtiyacı açıklaması");
+                    assertThat(allText(wb)).doesNotContain("Astım").doesNotContain(SUPPORT_TEXT).doesNotContain("Disleksi").doesNotContain("140");
+                    assertThat(allText(wb)).contains("Sağlık bilgileri (boy, kilo, özel destek ihtiyacı) dışa aktarılmaz.");
+                }
+                try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(res.getContentAsByteArray()))) {
+                    ZipEntry e;
+                    while ((e = zip.getNextEntry()) != null) {
+                        String xml = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
+                        assertThat(xml).as(e.getName()).doesNotContain("Astım").doesNotContain("Disleksi").doesNotContain("Destek ihtiyacı");
+                    }
+                }
+            }
         }
     }
-
     @Test
     void theKvkkAcknowledgementIsRequired() throws Exception {
         for (String q : new String[]{null, "includeHealth=true", "acknowledgeKvkk=false"}) {
@@ -317,7 +310,7 @@ class ExportsTest extends SearchTestBase {
 
     @Test
     void textThatLooksLikeAFormulaIsStoredAsPlainText() throws Exception {
-        MockHttpServletResponse res = ok(ownerA, applicantsUrl(providerA, cSport, "acknowledgeKvkk=true&includeHealth=true"));
+        MockHttpServletResponse res = ok(ownerA, applicantsUrl(providerA, cSport, "acknowledgeKvkk=true"));
         try (Workbook wb = book(res)) {
             Sheet s = wb.getSheet("Başvurular");
             Row evil = null;
@@ -333,7 +326,6 @@ class ExportsTest extends SearchTestBase {
             assertThat(evil.getCell(4).getStringCellValue()).startsWith("'+SUM(1+1)");
             // The phone number keeps its plus sign (digits only cannot be a formula).
             assertThat(evil.getCell(5).getStringCellValue()).isEqualTo("+905550001122");
-            assertThat(evil.getCell(13).getStringCellValue()).isEqualTo("'@SUM(A1)");
             for (Sheet sheet : wb) {
                 for (Row row : sheet) {
                     for (Cell c : row) {
@@ -397,7 +389,7 @@ class ExportsTest extends SearchTestBase {
         String p = createProviderNamed(logOwner, "CLUB", "Log " + newTag());
         venue(logOwner, p, districtId(7, 0), centreLat(districtId(7, 0)), centreLng(districtId(7, 0)), true, true, null, "Test Sokak 3", "Hall");
         String course = publish(logOwner, p, courseBody("SPORTS", "Log course " + newTag()));
-        ok(logOwner, applicantsUrl(p, course, "acknowledgeKvkk=true&includeHealth=true"));
+        ok(logOwner, applicantsUrl(p, course, "acknowledgeKvkk=true"));
         ok(logOwner, "/api/v1/providers/" + p + "/exports/stats.xlsx?from=2026-11-01&to=2026-11-30");
         ok(logOwner, "/api/v1/providers/" + p + "/exports/summary.pdf?from=2026-11-01&to=2026-11-30");
         // A refused export (no acknowledgement, bad period) writes nothing.
@@ -406,7 +398,7 @@ class ExportsTest extends SearchTestBase {
 
         List<String> a = logged("EXPORT_APPLICANTS", p);
         assertThat(a).hasSize(1);
-        assertThat(a.get(0)).contains("\"rowCount\": 0").contains("\"includeHealth\": true").contains("COURSE").contains(course);
+        assertThat(a.get(0)).contains("\"rowCount\": 0").doesNotContain("includeHealth").contains("COURSE").contains(course);
         List<String> s = logged("EXPORT_STATS", p);
         assertThat(s).hasSize(1);
         assertThat(s.get(0)).contains("2026-11-01").contains("2026-11-30").contains("PROVIDER").contains(p);
@@ -415,7 +407,7 @@ class ExportsTest extends SearchTestBase {
         // The log of the main provider never holds a name, a phone or a support text of the file.
         ok(ownerA, applicantsUrl(providerA, cSport, "acknowledgeKvkk=true&includeHealth=true"));
         String all = String.join("\n", logged("EXPORT_APPLICANTS", providerA));
-        assertThat(all).contains("\"rowCount\": 4").contains("\"includeHealth\": true");
+        assertThat(all).contains("\"rowCount\": 4").doesNotContain("includeHealth");
         for (String secret : new String[]{CHILD_FIRST, CHILD_LAST, GUARDIAN_FIRST, "+90555", "Astım", EVIL_FIRST, applicantEmail}) {
             assertThat(all).doesNotContain(secret);
         }

@@ -32,7 +32,7 @@
 | Announcement / event posted, edited, deleted | |
 | Location / provider page changed | old → new for public fields |
 | Manager added / removed, role changed | "Added staff member", "Made X owner" |
-| **Export made** | "Exported applicant list of *Volleyball 8–12* (health fields: excluded)" |
+| **Export made** | "Exported applicant list of *Volleyball 8–12* (health data is never exported)" |
 
 ### Admin / system actions
 - Moderation actions, deletions on request, logins to admin tools. **Built (doc 23):** every admin action and every single view of a report, account or provider is recorded with actor role `ADMIN` (ids and fixed words only; the notes of provider-scoped actions are shown to that provider's team); admin logins as `ADMIN_LOGIN`. Deletions on request by an admin are not built.

@@ -122,7 +122,7 @@ Details: `docs/23-api-admin.md`.
 
 No new environment entries. Variables used: `providerId`, `courseId` (your own provider and one of its courses). Environment **local-provider**, OWNER or STAFF (a manager of another provider and admins get 403).
 
-`Applicants xlsx` (needs `acknowledgeKvkk=true`, otherwise 400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`; optional `includeHealth`, `statuses`), `Stats xlsx` and `Summary pdf` (optional `from` / `to`). The answer is a file download (`Content-Disposition: attachment`), so use "Save response" in Bruno to open it. 30 exports an hour per account (429). Every export is written to the activity log (counts and flags only).
+`Applicants xlsx` (needs `acknowledgeKvkk=true`, otherwise 400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`; optional `statuses`; health data is never exported), `Stats xlsx` and `Summary pdf` (optional `from` / `to`). The answer is a file download (`Content-Disposition: attachment`), so use "Save response" in Bruno to open it. 30 exports an hour per account (429). Every export is written to the activity log (counts and flags only).
 
 Details: `docs/24-api-exports.md`.
 

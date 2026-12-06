@@ -32,10 +32,11 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 
 ## Possibly sensitive data
 
-- **Height and weight are on the application form for SPORTS courses only** (decided 2026-11-28 for sports; the other four types don't ask for them, decided 2026-12-02, [research/course-types.md](research/course-types.md)). They may count as health-related data, a *special category* under KVKK with stricter rules. So:
+- **Height and weight are on the application form for SPORTS courses only** (decided 2026-11-28 for sports; the other four types don't ask for them, decided 2026-12-02, [research/course-types.md](research/course-types.md)). **They are optional** (owner decision 2026-12-06): an applicant can leave them out and still apply, and they come both or neither. They may count as health-related data, a *special category* under KVKK with stricter rules. So:
   - collect explicit consent with a clear explanation of why (the provider uses them for grouping and fitness)
   - show them only to that course's provider, delete them with the application, and keep them out of logs
-  - ⚠️ **legal check needed** on whether they're special-category data, and whether collecting them for *every sports* course is proportionate
+  - **providers can never export health data** (owner decision 2026-12-06): no height, weight or support-needs column in the applicant Excel, and no option to add one (doc 24). The applicant's own "download my data" file keeps their own health data (their right of access).
+  - ⚠️ **legal check needed** on whether they're special-category data, and whether collecting them for *every sports* course is proportionate (still open, even though they are now optional)
 - **Support needs** on the application form (doc 03) are **health data**, a special category under KVKK (Art. 6):
   - a yes/no question, with the text box shown only if yes. Never required to describe them.
   - **separate explicit consent** for this field, not bundled with the general consent

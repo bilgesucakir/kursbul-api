@@ -87,8 +87,8 @@ Built from **anonymous search data** across the platform, not tied to any user:
 - **Applicant list exports contain personal data, including minors'.**
   - Only owner / staff of that provider, only for their own courses (ownership checks as always).
   - Before exporting, a warning: the provider becomes responsible (data controller) for the exported file under KVKK.
-  - **Health-related fields** (height and weight for sports courses, support needs) are **left out by default**. Including them needs an explicit extra choice.
-  - Every export is **logged** in the activity log (doc 11). **Built:** `acknowledgeKvkk=true` is required (400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`), health fields only with `includeHealth=true`, 30 exports an hour per account, log entries `EXPORT_APPLICANTS` / `EXPORT_STATS` / `EXPORT_SUMMARY` with counts and flags only, text that looks like a formula is stored as plain text (doc 24).
+  - **Health-related fields** (height and weight for sports courses, support needs) are **never exported** (owner decision 2026-12-06; before that they were off by default with an opt-in).
+  - Every export is **logged** in the activity log (doc 11). **Built:** `acknowledgeKvkk=true` is required (400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`), no health fields at all (an `includeHealth` parameter is ignored), 30 exports an hour per account, log entries `EXPORT_APPLICANTS` / `EXPORT_STATS` / `EXPORT_SUMMARY` with counts and flags only, text that looks like a formula is stored as plain text (doc 24).
 - Deleted users' data disappears from future stats and exports. Past aggregates without personal data can stay.
 - Store privacy answers must mention usage analytics (Apple "usage data") once we track views.
 

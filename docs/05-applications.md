@@ -75,7 +75,7 @@ The user's profile has separate tabs:
 - **Applying again** is allowed once the earlier application has ended (`WITHDRAWN`, `REJECTED`, `LEFT`, `REMOVED`) (decided 2026-12-03).
 - **Spam limit:** at most **20 new applications per account per day** (decided 2026-12-03).
 - **Eğitim:** the form asks the applicant's **Sınıf** (required, Eğitim only) and checks it against the course's grade range (doc 09 Q46).
-- **Height and weight** are asked only on applications to SPORTS courses (doc 03, doc 07). **Support needs** can be given for every type (optional outside SPORTS, decided 2026-12-03).
+- **Height and weight** are asked only on applications to SPORTS courses, and are **optional** there (owner decision 2026-12-06; doc 03, doc 07). Providers never export them (doc 24). **Support needs** can be given for every type (optional outside SPORTS, decided 2026-12-03).
 - The provider sees the full form data **only for applications to its own courses**.
 - When the provider has switched "accepting applications" off, the Apply button is disabled.
 - Capacity isn't counted automatically. The provider switches applications off by hand when the course is full.

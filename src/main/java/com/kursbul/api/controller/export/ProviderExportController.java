@@ -48,15 +48,14 @@ public class ProviderExportController {
     }
 
     @Operation(summary = "Applicant / student list of one course as .xlsx. acknowledgeKvkk=true is required (400 KVKK_ACKNOWLEDGEMENT_REQUIRED); "
-            + "health fields only with includeHealth=true; statuses = comma separated, default all; 30 exports an hour per account")
+            + "health data is never exported (an includeHealth parameter is ignored); statuses = comma separated, default all; 30 exports an hour per account")
     @GetMapping("/courses/{courseId}/exports/applicants.xlsx")
     @PreAuthorize(MEMBER)
     public ResponseEntity<byte[]> applicants(@PathVariable UUID providerId, @PathVariable UUID courseId,
                                              @RequestParam(required = false) List<ApplicationStatus> statuses,
-                                             @RequestParam(defaultValue = "false") boolean includeHealth,
                                              @RequestParam(defaultValue = "false") boolean acknowledgeKvkk) {
         EnumSet<ApplicationStatus> set = statuses == null || statuses.isEmpty() ? null : EnumSet.copyOf(statuses);
-        return download(applicants.applicants(providerId, courseId, set, includeHealth, acknowledgeKvkk));
+        return download(applicants.applicants(providerId, courseId, set, acknowledgeKvkk));
     }
 
     @Operation(summary = "The dashboard numbers as .xlsx: course overview, funnel per course and month, applications, who applies (groups under 5 shown as \"<5\")")

@@ -60,6 +60,6 @@ tests {
 }
 
 docs {
-  SPORTS courses only: the health block (height, weight, support needs yes / no and an optional text, which is stored encrypted) is required there and refused for the other four types, with consents.healthDataConsent true. A male or female sports course also checks the gender. healthWarningsAcknowledged must be true when the course has health warnings.
+  SPORTS courses only: the health block (height, weight, support needs yes / no and an optional text, which is stored encrypted) is optional (owner decision 2026-12-06; height and weight come both or neither: 400 BODY_MEASURES_BOTH_OR_NONE) and height / weight are refused for the other four types. consents.healthDataConsent must be true whenever a health block is sent. A male or female sports course also checks the gender. healthWarningsAcknowledged must be true when the course has health warnings.
   Put a SPORTS course id into publicCourseId first (Course search with types=SPORTS).
 }

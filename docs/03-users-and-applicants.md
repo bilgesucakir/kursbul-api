@@ -4,7 +4,7 @@
 
 The person who **owns the account** is not always the person who **takes the course**.
 
-Example: a father creates an account and applies for his 10-year-old daughter (a volleyball course, a piano course or maths lessons). The account is the father's. The application form carries the daughter's name and birth date (and, for a sports course only, her height and weight).
+Example: a father creates an account and applies for his 10-year-old daughter (a volleyball course, a piano course or maths lessons). The account is the father's. The application form carries the daughter's name and birth date (and, for a sports course only, her height and weight if the family wants to give them).
 
 > **Status:** the account side is **built** (sign-up, login, email code, Google / Apple, deletion: [doc 13](13-auth.md)). The user profile endpoints (phone, home location, branch interests: [doc 17](17-api-users.md), API step 4) are **built**; the application form (API step 6) is **to be built**. The phone is **optional** on the account for now (doc 03 says "probably" required). The rules below apply to all five course types unless marked **sports only** (decided 2026-12-02, [research/course-types.md](research/course-types.md)).
 
@@ -52,8 +52,8 @@ Filled in fresh each time the user applies. **No saved applicant profiles** (dec
 | Gender | ✅ | Needed to match gender-specific courses (**sports only**: the other types are always mixed) |
 | School grade | ✅ **Eğitim courses only** | 1.–12. sınıf or Üniversite. Must fall within the course's grade range, otherwise the application can't be submitted (decided 2026-12-03, doc 09 Q46). |
 | Phone | | Applicant's phone. For a child, the guardian's phone is used. |
-| Height | ✅ **on the form for SPORTS courses only** (decided 2026-11-28 for sports, narrowed 2026-12-02) | ⚠️ May be health data under KVKK. See doc 07. Not asked for ART, MUSIC, CRAFTS_HOBBIES or EDUCATION. |
-| Weight | ✅ **SPORTS courses only** | ⚠️ same |
+| Height | ⬜ **optional, on the form for SPORTS courses only** (sports only since 2026-12-02; optional since 2026-12-06, owner decision) | ⚠️ May be health data under KVKK. See doc 07. Not asked for ART, MUSIC, CRAFTS_HOBBIES or EDUCATION. Height and weight come both or neither. Never exported by providers. |
+| Weight | ⬜ **optional, SPORTS courses only** (owner decision 2026-12-06) | ⚠️ same |
 | Relationship to account holder | ✅ | Self / child / other (guardian) |
 | **Guardian info** | ✅ **if the applicant is under 18** | First name, last name, phone, relationship (mother / father / legal guardian). Pre-filled from the account. |
 | **Has support needs?** | ✅ (yes/no); **every course type**, optional outside SPORTS (2026-12-03) | Decided 2026-11-28. If **yes**, a **text box** appears for the support needs, e.g. "uses a wheelchair", "hearing aid", "needs a companion". ⚠️ Health data under KVKK: separate consent, shown only to that course's provider. See doc 07. |

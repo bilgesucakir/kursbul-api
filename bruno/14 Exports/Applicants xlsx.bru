@@ -12,7 +12,6 @@ get {
 
 params:query {
   acknowledgeKvkk: true
-  ~includeHealth: false
   ~statuses: ACCEPTED,SUBMITTED
 }
 
@@ -26,5 +25,5 @@ tests {
 }
 
 docs {
-  The applicant / student list of one course as an Excel file. acknowledgeKvkk=true is REQUIRED (the app shows the warning that the provider becomes the data controller of the file); without it: 400 KVKK_ACKNOWLEDGEMENT_REQUIRED. includeHealth=true adds height and weight (sports) and the support needs text (default false). statuses: comma separated ApplicationStatus values, default all. OWNER or STAFF of the provider only; a foreign course is 404; 30 exports an hour per account (429). Save the response body to open it (Bruno shows the raw bytes).
+  The applicant / student list of one course as an Excel file. acknowledgeKvkk=true is REQUIRED (the app shows the warning that the provider becomes the data controller of the file); without it: 400 KVKK_ACKNOWLEDGEMENT_REQUIRED. Health data (height, weight, support needs) is never exported; an includeHealth parameter is ignored.statuses: comma separated ApplicationStatus values, default all. OWNER or STAFF of the provider only; a foreign course is 404; 30 exports an hour per account (429). Save the response body to open it (Bruno shows the raw bytes).
 }
