@@ -1,0 +1,21 @@
+meta {
+  name: Delete cover
+  type: http
+  seq: 30
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/cover
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Removes the cover photo. 404 IMAGE_NOT_FOUND when there is none. OWNER only.
+}

@@ -395,4 +395,55 @@ class PublicSearchPrivacyTest extends SearchTestBase {
         MvcResult draftOfOther = mvc.perform(authed(getReq("/api/v1/providers/" + providerId + "/courses/" + draftCourse), stranger.token())).andReturn();
         assertThat(draftOfOther.getResponse().getStatus()).isEqualTo(403);
     }
+
+    // ---------------------------------------------------------------- pictures (doc 25)
+
+    @org.springframework.beans.factory.annotation.Autowired
+    private com.kursbul.api.support.InMemoryImageStorage imageStorage;
+
+    private String uploadPicture(org.springframework.http.HttpMethod method, String url) throws Exception {
+        MvcResult r = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart(method, url)
+                .file(new org.springframework.mock.web.MockMultipartFile("file", "p.jpg", "image/jpeg",
+                        com.kursbul.api.support.TestImages.jpegWithExif(com.kursbul.api.support.TestImages.quadrants(640, 480), 1)))
+                .header("Authorization", "Bearer " + owner.token())).andReturn();
+        assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isIn(200, 201);
+        return r.getResponse().getContentAsString();
+    }
+
+    @Test
+    void pictureAddressesAreAlwaysPublicOnesAndTheHiddenVenuesPhotosNeverShow() throws Exception {
+        String base = "/api/v1/providers/" + providerId;
+        String venueId = read(mvc.perform(authed(getReq(base + "/locations"), owner.token())).andReturn().getResponse().getContentAsString(), "$[0].id");
+        assertThat(jdbc.queryForObject("select show_exact_address from location where id = ?::uuid", Boolean.class, venueId)).isFalse();
+        String venuePhoto = uploadPicture(org.springframework.http.HttpMethod.POST, base + "/locations/" + venueId + "/photos");
+        String coursePhoto = uploadPicture(org.springframework.http.HttpMethod.POST, base + "/courses/" + visibleCourse + "/photos");
+        String logo = uploadPicture(org.springframework.http.HttpMethod.PUT, base + "/logo");
+        String venueKey = com.kursbul.api.support.InMemoryImageStorage.keyOf(read(venuePhoto, "$.urls.small"));
+        String venueFolder = venueKey.substring(0, venueKey.lastIndexOf('/'));
+
+        List<String> bodies = List.of(publicOk("/api/v1/courses/" + visibleCourse + "/public"), publicOk("/api/v1/providers/" + providerId + "/public"),
+                searchText(TAG), publicOk("/api/v1/courses/map?q=" + TAG + "&districtId=" + districtId(34, 0)), publicOk("/api/v1/providers/search?q=" + TAG));
+        for (String body : bodies) {
+            assertNoSecrets("public picture output", body);
+            // Hidden venue: its photo and its folder are nowhere.
+            assertThat(body).doesNotContain(venueFolder).doesNotContain(read(venuePhoto, "$.id"));
+            // No storage address, no bucket, no signature: every address is under the public base.
+            assertThat(body).doesNotContain("r2.cloudflarestorage").doesNotContain("kursbul-images").doesNotContain("X-Amz").doesNotContain("Signature");
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("https?://[^\"]+").matcher(body);
+            while (m.find()) {
+                String url = m.group();
+                if (url.contains("/img/")) {
+                    assertThat(url).startsWith(com.kursbul.api.support.InMemoryImageStorage.PUBLIC_BASE + "/img/");
+                }
+            }
+        }
+        assertThat(bodies.get(0)).contains(read(coursePhoto, "$.id"));
+        assertThat(bodies.get(1)).contains(read(logo, "$.id"));
+        // The same picture ids are known to the owner's own answers, so the above is not vacuous.
+        String own = mvc.perform(authed(getReq(base + "/locations/" + venueId), owner.token())).andReturn().getResponse().getContentAsString();
+        assertThat(own).contains(read(venuePhoto, "$.id"));
+        // Not even a search for the file names finds anything.
+        assertThat(itemNames(searchText("p.jpg"))).isEmpty();
+        imageStorage.reset();
+    }
 }

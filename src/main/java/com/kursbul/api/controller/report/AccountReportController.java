@@ -39,7 +39,7 @@ public class AccountReportController {
         this.reports = reports;
     }
 
-    @Operation(summary = "Report a MESSAGE (of a thread I am part of), a public COURSE or a public PROVIDER. One open report per target; 409 ALREADY_REPORTED")
+    @Operation(summary = "Report a MESSAGE (of a thread I am part of), a public COURSE, a public PROVIDER or a public IMAGE (a photo or logo the public can see). One open report per target; 409 ALREADY_REPORTED")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize(SELF)
     @ResponseStatus(HttpStatus.CREATED)

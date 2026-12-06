@@ -25,6 +25,7 @@ import java.util.UUID;
  * @param monthlyPrice price converted to a monthly figure (doc 18), null when free or when no conversion is possible
  * @param exactVenue  label, address and map point, only when the provider chose to show the exact address (else null)
  * @param gender       only for SPORTS courses, null for the other types
+ * @param thumbnailUrl the small (320 px) file of the first course photo, or null without a photo (doc 25)
  */
 public record CourseCardResponse(
         UUID id,
@@ -63,7 +64,8 @@ public record CourseCardResponse(
         boolean acceptingApplications,
         CourseLevel level,
         Badges badges,
-        Instant publishedAt) {
+        Instant publishedAt,
+        String thumbnailUrl) {
 
     /** The provider of the course, as much as a card needs. */
     public record ProviderRef(UUID id, String name, ProviderType type) {

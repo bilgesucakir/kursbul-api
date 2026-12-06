@@ -4,5 +4,6 @@ public enum ReportTargetType {
     REVIEW,
     MESSAGE,
     COURSE,
-    PROVIDER
+    PROVIDER,
+    IMAGE
 }

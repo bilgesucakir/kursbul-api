@@ -167,10 +167,10 @@ Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 
 | 404 | `COURSE_NOT_FOUND`, `PROVIDER_NOT_FOUND` |
 | 429 | `TOO_MANY_REQUESTS` |
 
-## Filters in doc 04 that are not supported
+## Pictures in the answers (images step, V23, [doc 25](25-api-images.md))\n\n- `CourseCardResponse.thumbnailUrl` (search, map list rows `MapCourse.thumbnailUrl`, saved courses): the **first photo of the course, small size** (320 px wide JPEG), null when the course has no photo. It is read with the card query itself (a scalar sub-select), so there is no extra query per card.\n- The course page has `photos` (all, in order) and `venuePhotos` (the photos of the venue the course is held in, **only when that venue shows its exact address**, else an empty list). The provider page has `logo`, `cover` and, on each `venues[]` entry, `photos` (again only for a venue with `show_exact_address`; a hidden venue has an empty list).\n- All addresses are `R2_PUBLIC_BASE_URL/img/<uuid>/<size>.jpg`; the storage endpoint never appears. Photos of a draft or archived course, or of an inactive provider, are not reachable (the course page is 404 as before).\n\n## Filters in doc 04 that are not supported
 
 - **None are missing** from the table in doc 04. Notes on how some are read: "Free / paid" and "Price range (+ billing period)": the billing period is not a filter, prices are compared as monthly equivalents; "Venue accessibility" uses AND; "Wheelchair-accessible venue" is the step-free-access answer; "Disability type" is the course's list.
-- Not available because the data does not exist: provider **images / logos** (images step), **reviews and ratings** (so no rating sort), applicant height and weight, "remaining places".
+- Not available because the data does not exist: **reviews and ratings** (so no rating sort), applicant height and weight, "remaining places".
 
 ## Decisions made where the docs were silent
 
@@ -185,7 +185,7 @@ Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 
 - Price conversion factors as in the price table (52/12 weeks per month, term length from the course dates).
 
 ## Deferred
-- Images, reviews, "featured" placement (not planned), saved searches (a user-visible search history; the anonymous `search_log` is written, see below), `NEW_COURSE_MATCH` notifications, HTTP caching headers, a shared (Redis) rate limiter for several instances. A real provider status (pending / suspended) is still not built; `active` (admin switch, doc 23) is the only switch.
+- Reviews, "featured" placement (not planned), saved searches (a user-visible search history; the anonymous `search_log` is written, see below), `NEW_COURSE_MATCH` notifications, HTTP caching headers, a shared (Redis) rate limiter for several instances. A real provider status (pending / suspended) is still not built; `active` (admin switch, doc 23) is the only switch.
 
 ## Anonymous tracking (added in step 9a, doc 22)
 

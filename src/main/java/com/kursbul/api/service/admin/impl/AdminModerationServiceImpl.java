@@ -2,6 +2,7 @@ package com.kursbul.api.service.admin.impl;
 
 import com.kursbul.api.dto.admin.AdminAccountResponse;
 import com.kursbul.api.dto.admin.AdminCourseResponse;
+import com.kursbul.api.dto.admin.AdminImageResponse;
 import com.kursbul.api.dto.admin.AdminMessageResponse;
 import com.kursbul.api.dto.admin.AdminProviderResponse;
 import com.kursbul.api.entity.account.AccountEntity;
@@ -10,12 +11,14 @@ import com.kursbul.api.entity.account.enums.AccountType;
 import com.kursbul.api.entity.chat.MessageEntity;
 import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.entity.course.enums.CourseStatus;
+import com.kursbul.api.entity.image.ImageEntity;
 import com.kursbul.api.entity.provider.ProviderEntity;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.mapper.admin.AdminViews;
 import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.chat.MessageRepository;
 import com.kursbul.api.repository.course.CourseRepository;
+import com.kursbul.api.repository.image.ImageRepository;
 import com.kursbul.api.repository.provider.ProviderRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.admin.AdminModerationService;
@@ -44,18 +47,20 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     private final AccountRepository accounts;
     private final CourseRepository courses;
     private final MessageRepository messages;
+    private final ImageRepository images;
     private final SessionService sessions;
     private final AdminViews views;
     private final AdminAudit audit;
     private final Clock clock;
 
     public AdminModerationServiceImpl(ProviderRepository providers, AccountRepository accounts, CourseRepository courses, MessageRepository messages,
-                                      SessionService sessions, AdminViews views, AdminAudit audit, Clock clock) {
+                                      ImageRepository images, SessionService sessions, AdminViews views, AdminAudit audit, Clock clock) {
         this.clock = clock;
         this.providers = providers;
         this.accounts = accounts;
         this.courses = courses;
         this.messages = messages;
+        this.images = images;
         this.sessions = sessions;
         this.views = views;
         this.audit = audit;
@@ -184,5 +189,20 @@ public class AdminModerationServiceImpl implements AdminModerationService {
         audit.record(ActivityActions.ADMIN_MESSAGE_REMOVED, ActivityActions.TARGET_MESSAGE, messageId, m.getConversation().getProvider().getId(),
                 m.getConversation().getUserAccount().getId(), AdminAudit.details(AdminAudit.note(rawNote)));
         return new AdminMessageResponse(m.getId(), m.getConversation().getId(), m.getBody());
+    }
+
+    /** Deletes the picture row (the database trigger queues its files for deletion) and writes the log entry in the provider's history, with the note. */
+    @Override
+    @Transactional
+    public AdminImageResponse removeImage(UUID imageId, String rawNote) {
+        ImageEntity i = images.findById(imageId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "IMAGE_NOT_FOUND", "Picture not found."));
+        UUID providerId = i.getProvider().getId();
+        AdminImageResponse answer = new AdminImageResponse(i.getId(), i.getKind(), providerId);
+        images.delete(i);
+        images.flush();
+        // Ids and the kind only (and the note). Scoped to the provider: its team sees "an admin removed a picture".
+        audit.record(ActivityActions.ADMIN_IMAGE_REMOVED, ActivityActions.TARGET_IMAGE, imageId, providerId, null,
+                AdminAudit.details(AdminAudit.note(rawNote), "kind", answer.kind().name()));
+        return answer;
     }
 }

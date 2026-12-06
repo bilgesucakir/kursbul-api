@@ -138,7 +138,6 @@ KVKK consents with the version of the text the person agreed to (docs 07, 11).
 | disability_approach | varchar | `INCLUSIVE` \| `DISABILITY_SPECIFIC` \| `BOTH` (provider level) |
 | staff_experience_text, disability_notes | varchar(2000) | |
 | disability_other_text | varchar(200) | The text for "Other" in the disability types. Required if `OTHER` is selected (service rule) |
-| logo_image_id | FK → image, nullable | |
 | plan_id | FK → plan NOT NULL | Default plan in the first release |
 | active | boolean NOT NULL default true | Q62: admin switch, ANDed into public visibility; read-only for providers (V12) |
 | monthly_summary_email | boolean NOT NULL default true | **V18.** The provider's owners get the PDF summary report by email each month ([doc 24](24-api-exports.md) section 7). Default on; editable by OWNER or admin with the provider update |
@@ -174,10 +173,14 @@ Individuals without a venue (doc 02).
 | provider_id (cascade), district_id. PK both |
 
 ### `image`
-Logos and photos, stored in R2 (doc 08).
-| id, provider_id (cascade), kind (`LOGO` \| `PROVIDER_PHOTO` \| `LOCATION_PHOTO`), location_id (nullable), storage_key (random), content_type, width, height, size_bytes, sort_order, created_at |
+Logo, cover, course photos and venue photos, stored in R2 ([doc 25](25-api-images.md), **V23**; the first draft of this table from V1 was never used and V23 replaces it, together with `provider.logo_image_id`: the logo is now a row here).
+| id, kind (`PROVIDER_LOGO` \| `PROVIDER_COVER` \| `COURSE_PHOTO` \| `LOCATION_PHOTO`), provider_id (cascade), course_id (cascade, nullable), location_id (cascade, nullable), position (0-based, the order within a course or a venue), width, height (of the stored picture), base_key (unique; the random R2 folder `img/<uuid>`), content_type (`image/jpeg` | `image/png`), created_at, created_by (account, set null) |
 
-When a row is deleted, the R2 object is deleted too (by an after-commit hook or a cleanup job).
+Rules in the database: `ck_image_parent` ties the kind to its parent (logo and cover: provider only; course photo: a course; venue photo: a location); a provider has at most one logo and one cover (`uq_image_provider_single`, partial unique index). The limit of 8 per course or venue is enforced by the service under a row lock on the parent.
+
+### `image_deletion`
+The queue of R2 key prefixes to delete (**V23**). A trigger on `image` (after delete, per row) inserts `base_key || '/'` for **every** deleted row, so a delete route, a replaced logo, an admin removal and every cascade (course, location, provider, or the provider's account deletion) are all covered. The upload code also queues the files of an upload whose row could not be saved. `ImageDeletionJob` works the queue off and removes a row only after its files are gone.
+| id (identity), key_prefix varchar(120), queued_at, attempts, last_attempt_at |
 
 ---
 
@@ -426,7 +429,7 @@ One row says "this account saved this course" ("Kaydettiklerim", doc 03). It is 
 
 ### `report`
 Reports of reviews, chat messages, or wrong info. **API step 9b ([doc 23](23-api-admin.md)):** **V16** adds `resolution_note varchar(500)` (the admin's internal note when closing; never shown to the reporter). **API step 8 ([doc 21](21-api-chat-and-reports.md)):** `REVIEW` is refused until reviews exist; **V15** adds the partial unique index `uq_report_open_per_reporter_target (reporter_account_id, target_type, target_id) WHERE status = 'OPEN'` (one open report per reporter and target).
-| id, reporter_account_id (set null), target_type (`REVIEW` \| `MESSAGE` \| `COURSE` \| `PROVIDER`), target_id uuid, reason varchar(500), status (`OPEN` \| `RESOLVED` \| `DISMISSED`), resolved_by, resolved_at, resolution_note varchar(500) (V16), created_at |
+| id, reporter_account_id (set null), target_type (`REVIEW` \| `MESSAGE` \| `COURSE` \| `PROVIDER` \| `IMAGE` (V23)), target_id uuid, reason varchar(500), status (`OPEN` \| `RESOLVED` \| `DISMISSED`), resolved_by, resolved_at, resolution_note varchar(500) (V16), created_at |
 
 ---
 

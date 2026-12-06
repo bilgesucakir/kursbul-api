@@ -1,0 +1,29 @@
+meta {
+  name: Add course photo
+  type: http
+  seq: 31
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/photos
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(photo.jpg)
+}
+
+script:post-response {
+  bru.setEnvVar("imageId", res.body.id);
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Adds a photo at the end of the course (up to 8; the 9th is 409 PHOTO_LIMIT). OWNER or STAFF. Stores "imageId" for the requests below. 409 COURSE_ARCHIVED on an archived course. Same file rules as "Upload logo". Doc 25.
+}

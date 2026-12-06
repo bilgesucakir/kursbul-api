@@ -37,6 +37,13 @@ public abstract class AuthTestBase extends PostgisTestBase {
             return new CapturingEmailSender();
         }
 
+        // Cloudflare R2 is never called from tests: pictures go to memory.
+        @Bean
+        @Primary
+        InMemoryImageStorage inMemoryImageStorage() {
+            return new InMemoryImageStorage();
+        }
+
         // OpenStreetMap is never called from tests: the stubs replace the real clients.
         @Bean
         @Primary

@@ -1,6 +1,7 @@
 package com.kursbul.api.service.search.impl;
 
 import com.kursbul.api.dto.common.PageResponse;
+import com.kursbul.api.dto.image.ImageResponse;
 import com.kursbul.api.dto.search.CourseCardResponse;
 import com.kursbul.api.dto.search.ExactVenueResponse;
 import com.kursbul.api.dto.search.PlaceResponse;
@@ -9,16 +10,19 @@ import com.kursbul.api.dto.search.ProviderContactResponse;
 import com.kursbul.api.dto.search.PublicProviderResponse;
 import com.kursbul.api.dto.search.PublicTransitStopResponse;
 import com.kursbul.api.entity.common.enums.DisabilityType;
+import com.kursbul.api.entity.image.enums.ImageKind;
 import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import com.kursbul.api.entity.provider.ProviderEntity;
 import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
 import com.kursbul.api.entity.provider.enums.ProviderType;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.repository.provider.ProviderRepository;
+import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.service.search.PublicProviderService;
 import com.kursbul.api.service.search.support.CourseCardQueries;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.search.CourseFilters;
+import com.kursbul.api.util.search.PublicVenuePhotos;
 import com.kursbul.api.util.search.PublicVisibility;
 import com.kursbul.api.util.search.PublicTransitStops;
 import java.util.ArrayList;
@@ -49,10 +53,12 @@ public class PublicProviderServiceImpl implements PublicProviderService {
 
     private final CourseCardQueries queries;
     private final ProviderRepository providers;
+    private final ImageViews images;
 
-    public PublicProviderServiceImpl(CourseCardQueries queries, ProviderRepository providers) {
+    public PublicProviderServiceImpl(CourseCardQueries queries, ProviderRepository providers, ImageViews images) {
         this.queries = queries;
         this.providers = providers;
+        this.images = images;
     }
 
     @Override
@@ -133,6 +139,7 @@ public class PublicProviderServiceImpl implements PublicProviderService {
         List<DisabilityType> types = queries.jdbc().queryForList("select disability_type from provider_disability_type "
                 + "where provider_id = :id order by disability_type", p, String.class).stream().map(DisabilityType::valueOf).toList();
 
+        Map<ImageKind, ImageResponse> pictures = images.providerImages(providerId);
         MapSqlParameterSource coursesParams = new MapSqlParameterSource("providerId", providerId);
         List<CourseCardResponse> courses = queries.fetch(" and c.provider_id = :providerId", "0", false,
                 "c.published_at desc, c.id", coursesParams, MAX_PAGE_COURSES, 0);
@@ -141,7 +148,7 @@ public class PublicProviderServiceImpl implements PublicProviderService {
         return new PublicProviderResponse(e.getId(), e.getName(), e.getProviderType(), e.getDescription(), new ProviderContactResponse(e.getPhone(), e.getEmail()), e.getWebsite(), social,
                 e.getWorkingHoursText(), e.getAgeMin(), e.getAgeMax(), e.getActivitiesText(), e.getActiveAthleteCount(),
                 e.getWorksWithDisabilities(), e.getDisabilityApproach(), types, e.getStaffExperienceText(), e.getDisabilityNotes(),
-                e.getDisabilityOtherText(), venues(p), serviceAreas(p), courseCount, courses);
+                e.getDisabilityOtherText(), pictures.get(ImageKind.PROVIDER_LOGO), pictures.get(ImageKind.PROVIDER_COVER), venues(p), serviceAreas(p), courseCount, courses);
     }
 
     // ---------------------------------------------------------------- helpers
@@ -158,6 +165,9 @@ public class PublicProviderServiceImpl implements PublicProviderService {
                 + "where l.provider_id = :id and " + PublicTransitStops.VISIBLE + " order by " + PublicTransitStops.ORDER, p, rs -> {
             stops.computeIfAbsent(rs.getObject("location_id", UUID.class), k -> new ArrayList<>()).add(PublicTransitStops.read(rs));
         });
+        // A photo of the building would reveal a hidden venue: only venues that show their exact address have photos here (doc 25).
+        List<UUID> exactVenueIds = queries.jdbc().queryForList("select l.id from location l where l.provider_id = :id and " + PublicVenuePhotos.VISIBLE, p, UUID.class);
+        Map<UUID, List<ImageResponse>> venuePhotos = images.locationPhotos(exactVenueIds);
         List<PublicProviderResponse.VenueResponse> venues = new ArrayList<>();
         queries.jdbc().query("select l.id, l.is_primary, l.other_accessibility_text, "
                 + "case when l.show_exact_address then l.label end as x_label, case when l.show_exact_address then l.address_line end as x_address, "
@@ -179,7 +189,8 @@ public class PublicProviderServiceImpl implements PublicProviderService {
                     new PlaceResponse(rs.getInt("city_id"), rs.getString("city_name"), rs.getInt("district_id"),
                             rs.getString("district_name"), rs.getString("neighborhood_name")),
                     exact, rs.getBoolean("is_primary"), accessibility.getOrDefault(id, new EnumMap<>(AccessibilityFeature.class)),
-                    rs.getString("other_accessibility_text"), stops.getOrDefault(id, List.of())));
+                    rs.getString("other_accessibility_text"), stops.getOrDefault(id, List.of()),
+                    exact != null ? venuePhotos.getOrDefault(id, List.of()) : List.of()));
         });
         return venues;
     }

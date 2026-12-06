@@ -7,6 +7,7 @@ import com.kursbul.api.dto.search.PublicTransitStopResponse;
 import com.kursbul.api.entity.common.enums.DisabilityType;
 import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import com.kursbul.api.exception.ApiException;
+import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.service.search.PublicCourseService;
 import com.kursbul.api.service.search.support.CourseCardQueries;
 import com.kursbul.api.util.search.PublicTransitStops;
@@ -28,9 +29,11 @@ import org.springframework.transaction.annotation.Transactional;
 public class    PublicCourseServiceImpl implements PublicCourseService {
 
     private final CourseCardQueries queries;
+    private final ImageViews images;
 
-    public PublicCourseServiceImpl(CourseCardQueries queries) {
+    public PublicCourseServiceImpl(CourseCardQueries queries, ImageViews images) {
         this.queries = queries;
+        this.images = images;
     }
 
     @Override
@@ -47,11 +50,13 @@ public class    PublicCourseServiceImpl implements PublicCourseService {
         return queries.jdbc().query("select c.description, c.adaptations_text, c.companion_allowed, c.disability_other_text, "
                 + "c.health_warnings, c.health_report_required, c.equipment_needed, c.equipment_provided, c.equipment_buy, "
                 + "c.equipment_rent, c.equipment_description, c.equipment_cost_note, c.has_other_fees, c.price_notes, "
-                + "c.instructor_count, c.instructor_names, c.location_id is not null as has_venue, l.other_accessibility_text, "
+                + "c.instructor_count, c.instructor_names, c.location_id is not null as has_venue, c.location_id, l.show_exact_address as venue_shown, l.other_accessibility_text, "
                 + "pr.phone as provider_phone, pr.email as provider_email "
                 + "from course c join provider pr on pr.id = c.provider_id left join location l on l.id = c.location_id where c.id = :id", p, rs -> {
             rs.next();
             boolean hasVenue = rs.getBoolean("has_venue");
+            boolean venueShown = rs.getBoolean("venue_shown");
+            UUID locationId = rs.getObject("location_id", UUID.class);
             int instructorCount = rs.getInt("instructor_count");
             Integer instructors = rs.wasNull() ? null : instructorCount;
             return new PublicCourseResponse(card, new ProviderContactResponse(rs.getString("provider_phone"), rs.getString("provider_email")),
@@ -62,7 +67,10 @@ public class    PublicCourseServiceImpl implements PublicCourseService {
                     (Boolean) rs.getObject("equipment_rent"), rs.getString("equipment_description"),
                     rs.getString("equipment_cost_note"), rs.getBoolean("has_other_fees"), otherFees(p), rs.getString("price_notes"),
                     instructors, rs.getString("instructor_names"), hasVenue ? accessibility(p) : null,
-                    hasVenue ? rs.getString("other_accessibility_text") : null, transitStops(p));
+                    hasVenue ? rs.getString("other_accessibility_text") : null, transitStops(p),
+                    images.coursePhotos(courseId),
+                    // A photo of the building would reveal a hidden venue: only a venue that shows its exact address (doc 25).
+                    venueShown && locationId != null ? images.locationPhotos(List.of(locationId)).getOrDefault(locationId, List.of()) : List.of());
         });
     }
 

@@ -47,6 +47,22 @@ public class GlobalExceptionHandler {
         return build(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The request could not be read.");
     }
 
+    @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+    ResponseEntity<ApiError> handleTooBig(org.springframework.web.multipart.MaxUploadSizeExceededException ex) {
+        // The multipart limit of the container (10 MB per file, doc 25); the service checks the same limit again.
+        return build(HttpStatus.PAYLOAD_TOO_LARGE, "FILE_TOO_LARGE", "The file is too big. The most is 10 MB.");
+    }
+
+    @ExceptionHandler({org.springframework.web.multipart.support.MissingServletRequestPartException.class})
+    ResponseEntity<ApiError> handleMissingPart(Exception ex) {
+        return build(HttpStatus.BAD_REQUEST, "FILE_REQUIRED", "Send the picture in the multipart field \"file\".");
+    }
+
+    @ExceptionHandler(org.springframework.web.multipart.MultipartException.class)
+    ResponseEntity<ApiError> handleMultipart(org.springframework.web.multipart.MultipartException ex) {
+        return build(HttpStatus.BAD_REQUEST, "INVALID_REQUEST", "The upload could not be read.");
+    }
+
     @ExceptionHandler(org.springframework.security.access.AccessDeniedException.class)
     ResponseEntity<ApiError> handleDenied(org.springframework.security.access.AccessDeniedException ex) {
         // Thrown by method security (@PreAuthorize) inside controllers.
@@ -76,7 +92,7 @@ public class GlobalExceptionHandler {
 
     @ExceptionHandler(HttpMediaTypeNotSupportedException.class)
     ResponseEntity<ApiError> handleMediaType(HttpMediaTypeNotSupportedException ex) {
-        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE", "Send the request as application/json.");
+        return build(HttpStatus.UNSUPPORTED_MEDIA_TYPE, "UNSUPPORTED_MEDIA_TYPE", "Send the request in the format this route takes: JSON, or multipart/form-data for picture uploads.");
     }
 
     @ExceptionHandler(Exception.class)

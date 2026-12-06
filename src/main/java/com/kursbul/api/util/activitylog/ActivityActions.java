@@ -78,6 +78,12 @@ public final class ActivityActions {
     public static final String ADMIN_COURSE_UNPUBLISHED = "ADMIN_COURSE_UNPUBLISHED";
     public static final String ADMIN_COURSE_HOLD_RELEASED = "ADMIN_COURSE_HOLD_RELEASED";
     public static final String ADMIN_MESSAGE_REMOVED = "ADMIN_MESSAGE_REMOVED";
+    public static final String ADMIN_IMAGE_REMOVED = "ADMIN_IMAGE_REMOVED";
+
+    // Pictures (doc 25). The details hold ids, the kind and counts only.
+    public static final String IMAGE_ADDED = "IMAGE_ADDED";
+    public static final String IMAGE_REMOVED = "IMAGE_REMOVED";
+    public static final String IMAGE_REORDERED = "IMAGE_REORDERED";
 
     public static final String TARGET_ACCOUNT = "ACCOUNT";
     public static final String TARGET_PROVIDER = "PROVIDER";
@@ -92,4 +98,5 @@ public final class ActivityActions {
     public static final String TARGET_MESSAGE = "MESSAGE";
     public static final String TARGET_REPORT = "REPORT";
     public static final String TARGET_SESSION = "SESSION";
+    public static final String TARGET_IMAGE = "IMAGE";
 }

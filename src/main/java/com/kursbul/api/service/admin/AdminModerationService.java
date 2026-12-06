@@ -2,6 +2,7 @@ package com.kursbul.api.service.admin;
 
 import com.kursbul.api.dto.admin.AdminAccountResponse;
 import com.kursbul.api.dto.admin.AdminCourseResponse;
+import com.kursbul.api.dto.admin.AdminImageResponse;
 import com.kursbul.api.dto.admin.AdminMessageResponse;
 import com.kursbul.api.dto.admin.AdminProviderResponse;
 import java.util.UUID;
@@ -38,4 +39,10 @@ public interface AdminModerationService {
 
     /** Replaces the body of a chat message with {@link #REMOVED_MESSAGE_BODY}. The row, its side, sender and time stay. */
     AdminMessageResponse removeMessage(UUID messageId, String rawNote);
+
+    /**
+     * Removes a picture (a logo, a cover, a course photo or a venue photo): the row is deleted and its files are queued for deletion
+     * from the image storage. The provider can upload another one. 404 IMAGE_NOT_FOUND when it does not exist (a double click).
+     */
+    AdminImageResponse removeImage(UUID imageId, String rawNote);
 }

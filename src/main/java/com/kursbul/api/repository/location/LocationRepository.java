@@ -4,7 +4,9 @@ import com.kursbul.api.entity.location.LocationEntity;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -17,6 +19,11 @@ public interface LocationRepository extends JpaRepository<LocationEntity, UUID> 
 
     @Query("select l from LocationEntity l join fetch l.district d join fetch d.city left join fetch l.neighborhood where l.id = :id and l.provider.id = :providerId")
     Optional<LocationEntity> findOfProvider(@Param("id") UUID id, @Param("providerId") UUID providerId);
+
+    /** The location with a row lock: serialises photo uploads and re-ordering, so the limit of 8 cannot be passed by two requests at once. */
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select l from LocationEntity l where l.id = :id and l.provider.id = :providerId")
+    Optional<LocationEntity> findOfProviderForUpdate(@Param("id") UUID id, @Param("providerId") UUID providerId);
 
     long countByProvider_Id(UUID providerId);
 

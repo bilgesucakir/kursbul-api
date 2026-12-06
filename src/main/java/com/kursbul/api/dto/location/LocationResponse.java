@@ -1,5 +1,6 @@
 package com.kursbul.api.dto.location;
 
+import com.kursbul.api.dto.image.ImageResponse;
 import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import java.time.Instant;
 import java.util.List;
@@ -25,6 +26,7 @@ public record LocationResponse(
         Map<AccessibilityFeature, Boolean> accessibility,
         String otherAccessibilityText,
         List<TransitStopResponse> transitStops,
+        List<ImageResponse> photos,
         Instant createdAt,
         Instant updatedAt) {
 }

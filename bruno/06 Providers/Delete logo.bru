@@ -1,0 +1,21 @@
+meta {
+  name: Delete logo
+  type: http
+  seq: 28
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/logo
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Removes the logo (its files are deleted later by the job). 404 IMAGE_NOT_FOUND when there is none. OWNER only.
+}

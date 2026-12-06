@@ -94,9 +94,9 @@ public class CourseMapServiceImpl implements CourseMapService {
         String sql = "select c.id, c.name, c.type, c.custom_branch_name, c.is_free, b.id as branch_id, b.slug as b_slug, "
                 + "b.name_tr as b_name_tr, b.name_en as b_name_en, p.name as provider_name, "
                 + PIN_LAT + " as pin_lat, " + PIN_LNG + " as pin_lng, "
-                + "round(cast(" + CourseCardQueries.MONTHLY_PRICE + " as numeric), 2) as monthly"
+                + "round(cast(" + CourseCardQueries.MONTHLY_PRICE + " as numeric), 2) as monthly" + ", " + CourseCardQueries.THUMB_KEY_COLUMN
                 + CourseCardQueries.FROM + "where " + PublicVisibility.COURSE_PUBLIC + w.sql() + " order by " + orderBy + " limit :limit";
-        List<Row> rows = queries.jdbc().query(sql, params, (rs, i) -> Row.read(rs));
+        List<Row> rows = queries.jdbc().query(sql, params, (rs, i) -> Row.read(rs, queries::thumbnailUrl));
         return group(rows);
     }
 
@@ -175,7 +175,7 @@ public class CourseMapServiceImpl implements CourseMapService {
         double lng;
         MapCourse course;
 
-        static Row read(ResultSet rs) throws SQLException {
+        static Row read(ResultSet rs, java.util.function.Function<String, String> thumbnail) throws SQLException {
             Row r = new Row();
             r.lat = rs.getDouble("pin_lat");
             r.lng = rs.getDouble("pin_lng");
@@ -185,7 +185,8 @@ public class CourseMapServiceImpl implements CourseMapService {
             boolean free = rs.getBoolean("is_free");
             BigDecimal monthly = free ? null : rs.getBigDecimal("monthly");
             r.course = new MapCourse(rs.getObject("id", UUID.class), rs.getString("name"), rs.getString("provider_name"),
-                    CourseType.valueOf(rs.getString("type")), branch, rs.getString("custom_branch_name"), free, monthly);
+                    CourseType.valueOf(rs.getString("type")), branch, rs.getString("custom_branch_name"), free, monthly,
+                    thumbnail.apply(rs.getString("thumb_key")));
             return r;
         }
     }

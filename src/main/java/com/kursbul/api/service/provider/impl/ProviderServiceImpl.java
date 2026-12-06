@@ -2,12 +2,14 @@ package com.kursbul.api.service.provider.impl;
 
 import static com.kursbul.api.util.provider.ProviderSupport.staleVersion;
 
+import com.kursbul.api.dto.image.ImageResponse;
 import com.kursbul.api.dto.provider.KeyPersonRequest;
 import com.kursbul.api.dto.provider.KeyPersonResponse;
 import com.kursbul.api.dto.provider.ProviderRequest;
 import com.kursbul.api.dto.provider.ProviderResponse;
 import com.kursbul.api.entity.activitylog.enums.ActorRole;
 import com.kursbul.api.entity.common.enums.DisabilityType;
+import com.kursbul.api.entity.image.enums.ImageKind;
 import com.kursbul.api.entity.plan.PlanEntity;
 import com.kursbul.api.entity.provider.ProviderDisabilityTypeEntity;
 import com.kursbul.api.entity.provider.ProviderDisabilityTypeId;
@@ -29,6 +31,7 @@ import com.kursbul.api.repository.provider.ProviderRepository;
 import com.kursbul.api.repository.provider.ProviderServiceAreaRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
+import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.service.provider.ProviderService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.Text;
@@ -66,6 +69,7 @@ public class ProviderServiceImpl implements ProviderService {
     private final LocationRepository locations;
     private final PlanRepository plans;
     private final AccountRepository accounts;
+    private final ImageViews imageViews;
     private final ProviderAccess access;
     private final ActivityLogService activity;
     private final EntityManager em;
@@ -74,7 +78,8 @@ public class ProviderServiceImpl implements ProviderService {
     public ProviderServiceImpl(ProviderRepository providers, ProviderMemberRepository members, ProviderKeyPersonRepository keyPeople,
                                ProviderDisabilityTypeRepository disabilityTypes, ProviderServiceAreaRepository serviceAreas,
                                LocationRepository locations, PlanRepository plans, AccountRepository accounts, ProviderAccess access,
-                               ActivityLogService activity, EntityManager em, Clock clock) {
+                               ActivityLogService activity, EntityManager em, Clock clock, ImageViews imageViews) {
+        this.imageViews = imageViews;
         this.providers = providers;
         this.members = members;
         this.keyPeople = keyPeople;
@@ -234,12 +239,13 @@ public class ProviderServiceImpl implements ProviderService {
             }
         }
         ProviderMemberRole myRole = access.roleOf(id, Caller.accountId()).orElse(null);
+        Map<ImageKind, ImageResponse> pictures = imageViews.providerImages(id);
         return new ProviderResponse(id, p.getVersion(), !Boolean.FALSE.equals(p.getActive()), p.isMonthlySummaryEmail(), p.getProviderType(), p.getName(), p.getDescription(), p.getPhone(),
                 p.getEmail(), p.getWebsite(), social, p.getWorkingHoursText(),
                 p.getAgeMin() == null ? null : p.getAgeMin().intValue(), p.getAgeMax() == null ? null : p.getAgeMax().intValue(),
                 p.getActivitiesText(), p.getActiveAthleteCount(), p.getWorksWithDisabilities(), p.getDisabilityApproach(), types,
                 p.getDisabilityOtherText(), p.getStaffExperienceText(), p.getDisabilityNotes(), people,
-                p.getPlan().getCode(), p.getLogoImage() == null ? null : p.getLogoImage().getId(), myRole,
+                p.getPlan().getCode(), pictures.get(ImageKind.PROVIDER_LOGO), pictures.get(ImageKind.PROVIDER_COVER), myRole,
                 completeness(p), p.getCreatedAt(), p.getUpdatedAt());
     }
 

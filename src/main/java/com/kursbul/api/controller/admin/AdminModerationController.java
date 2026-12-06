@@ -3,6 +3,7 @@ package com.kursbul.api.controller.admin;
 import com.kursbul.api.dto.admin.AdminAccountResponse;
 import com.kursbul.api.dto.admin.AdminActionRequest;
 import com.kursbul.api.dto.admin.AdminCourseResponse;
+import com.kursbul.api.dto.admin.AdminImageResponse;
 import com.kursbul.api.dto.admin.AdminMessageResponse;
 import com.kursbul.api.dto.admin.AdminProviderResponse;
 import com.kursbul.api.service.admin.AdminModerationService;
@@ -12,14 +13,15 @@ import jakarta.validation.Valid;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-/** Moderation actions of the platform admin (doc 23): provider switch, account suspension, course takedown, message removal. Admins only. */
-@Tag(name = "Admin: moderation", description = "Deactivate a provider, suspend an account, unpublish a course, remove a message")
+/** Moderation actions of the platform admin (doc 23): provider switch, account suspension, course takedown, message removal, picture removal. Admins only. */
+@Tag(name = "Admin: moderation", description = "Deactivate a provider, suspend an account, unpublish a course, remove a message or a picture")
 @RestController
 @RequestMapping(path = "/api/v1/admin", produces = MediaType.APPLICATION_JSON_VALUE)
 @PreAuthorize("@access.isAdmin()")
@@ -71,6 +73,12 @@ public class AdminModerationController {
     @PostMapping("/messages/{messageId}/remove")
     public AdminMessageResponse removeMessage(@PathVariable UUID messageId, @Valid @RequestBody(required = false) AdminActionRequest request) {
         return moderation.removeMessage(messageId, note(request));
+    }
+
+    @Operation(summary = "Remove a picture (logo, cover, course photo or venue photo): the row is deleted and its files are queued for deletion from the image storage. Optional note; 404 IMAGE_NOT_FOUND")
+    @DeleteMapping("/images/{imageId}")
+    public AdminImageResponse removeImage(@PathVariable UUID imageId, @Valid @RequestBody(required = false) AdminActionRequest request) {
+        return moderation.removeImage(imageId, note(request));
     }
 
     private static String note(AdminActionRequest request) {

@@ -173,6 +173,10 @@ At most 30 locations per provider (409 `LOCATION_LIMIT_REACHED`). The response c
 - Local and test profiles do not send mail: the logging sender writes `invitation for provider <uuid>: <token>` (the token on purpose, never the address).
 - Plan limits (`MAX_MANAGERS`) are not checked yet: the `DEFAULT` plan is unlimited, and `EntitlementService` comes with the first limited plan.
 
+## Logo and cover photo (doc 25)
+
+`PUT /providers/{providerId}/logo`, `PUT .../cover` (multipart field `file`, owner or admin) upload or replace; `DELETE` removes. `ProviderResponse` has `logo` and `cover` (`ImageResponse` or null; the old `logoImageId` is gone), the public provider page has them too. Rules, sizes, limits and errors: [doc 25](25-api-images.md). Venue photos are on the location answers (`LocationResponse.photos`, always for the provider's own reads), see doc 25.
+
 ## Deleting a provider
 Owner only, and only after re-authentication, like account deletion: the **current password**, or for accounts **without a password** a 6-digit code sent by `POST .../deletion-code` (purpose `DELETE_PROVIDER`, valid 15 minutes, 5 wrong tries kill it; with a password that call is 409 `PASSWORD_REAUTH_REQUIRED`). Missing: 400 `REAUTHENTICATION_REQUIRED`; wrong password: 403 `REAUTHENTICATION_FAILED`; wrong code: 400 `INVALID_OR_EXPIRED_CODE`. Google / Apple tokens are not accepted here: a social-only owner uses the email code.
 
@@ -202,7 +206,7 @@ Written in the **same transaction** as the change, by `ActivityLogService.record
 - **What is sent to OpenStreetMap (doc 07):** only the typed address text and the mahalle / ilçe / il names (Nominatim), and the venue's coordinates (Overpass), plus our fixed User-Agent. Never an account id, name, email, phone, provider name or token. The calls are made from our server only; the web and mobile apps never call OSM directly for this. **Attribution:** every UI that shows OSM data (suggested pins, suggested stops, an OSM based map) must show "© OpenStreetMap contributors"; the answers carry it in `attribution`.
 
 ## Deferred
-- **Images and logo** (needs Cloudflare R2): `logo_image_id` stays null, no upload endpoints.
+- **Images and logo**: built in the images step (V23, [doc 25](25-api-images.md)): logo, cover and venue photos.
 - **Transit stops from city transit feeds** (`source` `GTFS`). OSM suggestions are built (see above). Stops are not refreshed automatically: the provider asks for suggestions again when needed.
 - (done in step 3, doc 16) the "location in use" check and the publishing rule.
 - **Public provider pages** and their search: step 5.

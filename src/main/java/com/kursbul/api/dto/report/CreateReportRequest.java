@@ -6,7 +6,7 @@ import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import java.util.UUID;
 
-/** Report a message, a course or a provider. Reviews do not exist yet, so {@code REVIEW} is refused. */
+/** Report a message, a course, a provider or a picture (IMAGE, doc 25). Reviews do not exist yet, so {@code REVIEW} is refused. */
 public record CreateReportRequest(
         @NotNull ReportTargetType targetType,
         @NotNull UUID targetId,

@@ -13,7 +13,7 @@ Provider (club / school / individual / municipality)
 
 > These are **requirements** (what has to be captured), not a database schema (that is [12-data-model.md](12-data-model.md)).
 > **Required** = enforced by the API. Everything else is optional.
-> **Built:** the provider side (provider, managers, locations, service areas) in API step 2, see [doc 15](15-api-providers.md); courses in API step 3, see [doc 16](16-api-courses.md). Not built yet: reviews, images, public pages and search, applications, course space.
+> **Built:** the provider side (provider, managers, locations, service areas) in API step 2, see [doc 15](15-api-providers.md); courses in API step 3, see [doc 16](16-api-courses.md). Images (logo, cover, course and venue photos) are built, see [doc 25](25-api-images.md).
 > **Five course types** (Spor, Sanat, Müzik, El İşi & Hobi, Eğitim): see [01-product-overview.md](01-product-overview.md) and [research/course-types.md](research/course-types.md). Fields that apply to **sports only** are marked below.
 
 ### One course per age band / time slot (decided 2026-11-28)
@@ -31,8 +31,8 @@ To avoid retyping, the provider UI offers **"Duplicate course"**: copy an existi
 | Name | ✅ | |
 | Provider type | ✅ | **Club / school / individual instructor or teacher / municipality (*belediye*) or public centre** (`CLUB`, `SCHOOL`, `INDIVIDUAL`, `MUNICIPALITY`). "School" (`SCHOOL`) covers sports schools **and** music and art schools, course centres and *dershane*s (decided 2026-12-02: one type, not a new one per kind). The type decides some validation rules (see "Rules per provider type"). Built, doc 15. |
 | Description / about | | Free text |
-| Logo | optional | Asked for at sign-up, not enforced |
-| Photos | optional | Gallery of the venue, lessons, workshops… (images are not built yet: needs Cloudflare R2) |
+| Logo | optional | One logo, uploaded through the API after sign-up (PNG keeps transparency). Not enforced. Plus one **cover photo** ([doc 25](25-api-images.md)) |
+| Photos | optional | **Up to 8 photos per course** and **up to 8 photos per venue**, in an order the provider sets (built 2026-12-05, [doc 25](25-api-images.md)). Venue photos are public only when the venue shows its exact address. No profile photos of users or children |
 | Branches offered | | Can be several. Could also be derived from its courses (not exposed yet, doc 16). |
 | Primary location | depends on type | Required for clubs, schools and municipalities. Optional for individuals. |
 | Other locations | | A provider can have **several locations / venues** |
