@@ -91,7 +91,7 @@ public abstract class AuthTestBase extends PostgisTestBase {
     protected static String registerBody(String email, String password) {
         return json("email", email, "password", password, "firstName", "Test", "lastName", "Person",
                 "birthDate", "1990-05-17", "accountType", "USER",
-                "acceptedTermsVersion", "2026-12", "acceptedPrivacyVersion", "2026-12");
+                "acceptedTermsVersion", "2026-12-01", "acceptedPrivacyVersion", "2026-12-01");
     }
 
     protected MockHttpServletRequestBuilder postJson(String url, String body) {

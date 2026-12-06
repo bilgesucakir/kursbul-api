@@ -28,4 +28,12 @@ public interface ApplicationService {
     ApplicationResponse withdraw(UUID accountId, UUID applicationId);
 
     ApplicationResponse leave(UUID accountId, UUID applicationId);
+
+    /**
+     * Withdraws the health data consent of the application (docs/26-api-legal.md): the active HEALTH_DATA consent rows get
+     * {@code withdrawn_at}, the health row (height, weight, support needs) is deleted, the provider's managers get a short
+     * in-app note. The application stays. 404 APPLICATION_NOT_FOUND for another account's application, 404
+     * HEALTH_CONSENT_NOT_FOUND when there is no active health consent.
+     */
+    void withdrawHealthConsent(UUID accountId, UUID applicationId);
 }

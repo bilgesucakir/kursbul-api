@@ -69,7 +69,7 @@ public abstract class SocialTestBase extends AuthTestBase {
 
     protected String completeBody(String signupToken, String birthDate) {
         return json("signupToken", signupToken, "birthDate", birthDate, "accountType", "USER",
-                "acceptedTermsVersion", "2026-12", "acceptedPrivacyVersion", "2026-12", "firstName", "Ayşe", "lastName", "Demir");
+                "acceptedTermsVersion", "2026-12-01", "acceptedPrivacyVersion", "2026-12-01", "firstName", "Ayşe", "lastName", "Demir");
     }
 
     /** Completes a sign-up (adult) and returns the SESSION body. */

@@ -21,6 +21,8 @@ import com.kursbul.api.service.auth.AuthService;
 import com.kursbul.api.service.auth.OneTimeCodeService;
 import com.kursbul.api.service.auth.PasswordService;
 import com.kursbul.api.service.auth.SessionService;
+import com.kursbul.api.service.legal.LegalService;
+import com.kursbul.api.service.legal.LegalText;
 import com.kursbul.api.util.auth.AgePolicy;
 import java.time.Clock;
 import java.util.Optional;
@@ -51,10 +53,11 @@ public class AuthServiceImpl implements AuthService {
     private final RateLimiter rateLimiter;
     private final RateLimitProperties limits;
     private final Clock clock;
+    private final LegalService legal;
 
     public AuthServiceImpl(AccountRepository accounts, AuthIdentityRepository identities, AccountRegistrar registrar,
                            PasswordService passwords, SessionService sessions, OneTimeCodeService codes, EmailSender emailSender,
-                           RateLimiter rateLimiter, RateLimitProperties limits, Clock clock) {
+                           RateLimiter rateLimiter, RateLimitProperties limits, Clock clock, LegalService legal) {
         this.accounts = accounts;
         this.identities = identities;
         this.registrar = registrar;
@@ -65,6 +68,7 @@ public class AuthServiceImpl implements AuthService {
         this.rateLimiter = rateLimiter;
         this.limits = limits;
         this.clock = clock;
+        this.legal = legal;
     }
 
     /**
@@ -75,6 +79,8 @@ public class AuthServiceImpl implements AuthService {
     @Override
     public void register(RegisterRequest request, String ip) {
         rateLimiter.check("register-ip", ip, limits.registerPerIp(), limits.registerWindow());
+        legal.requireCurrent(LegalText.TERMS, request.acceptedTermsVersion());
+        legal.requireCurrent(LegalText.PRIVACY, request.acceptedPrivacyVersion());
         AgePolicy.requireAdult(request.birthDate(), clock);
         passwords.checkPolicy(request.password());
         String hash = passwords.hash(request.password());

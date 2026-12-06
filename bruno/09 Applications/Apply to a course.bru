@@ -28,8 +28,9 @@ body:json {
     },
     "notes": "Has played for two years.",
     "consents": {
-      "privacyNoticeVersion": "2026-12",
-      "guardianConsent": true
+      "privacyNoticeVersion": "2026-12-01",
+      "guardianConsent": true,
+      "guardianVersion": "2026-12-01"
     }
   }
 }
@@ -54,6 +55,7 @@ tests {
 }
 
 docs {
+  Every consent text has its own version and each must be the current one from "15 Legal / Legal versions" (else 400 LEGAL_VERSION_OUTDATED): privacyNoticeVersion always, guardianVersion for an applicant under 18, healthConsentVersion when a health block is sent (400 VERSION_REQUIRED when missing). The values here are the defaults of the API settings.
   Applies to the course stored in publicCourseId (run "08 Search / Course search" first; the course must be published and accepting applications; the sample applicant is 10 years old, so it fits a course for ages 8 to 12 that is not SPORTS or EDUCATION). Self only, needs a verified email.
   The applicant under 18 needs the guardian block and consents.guardianConsent true. The age is computed from birthDate on the day of applying. Stores applicationId and applicationVersion.
   For a SPORTS course use "Apply to a sports course" (height / weight block), for an EDUCATION course "Apply to an education course" (grade).

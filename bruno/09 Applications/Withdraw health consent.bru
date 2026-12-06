@@ -1,0 +1,21 @@
+meta {
+  name: Withdraw health consent
+  type: http
+  seq: 17
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/applications/{{applicationId}}/health-consent
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Withdraws the health data consent of the application and deletes its health data (height, weight, support needs). The consent row gets withdrawn_at, the provider's members get a short note without health detail, the application stays (any status). Self only. Errors: 404 APPLICATION_NOT_FOUND (not your application), 404 HEALTH_CONSENT_NOT_FOUND (no active health consent, for example already withdrawn).
+}

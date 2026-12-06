@@ -1,0 +1,35 @@
+meta {
+  name: Legal versions
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/legal/versions
+  body: none
+  auth: none
+}
+
+script:post-response {
+  if (res.status === 200) {
+    bru.setVar("currentTermsVersion", res.body.terms.version);
+    bru.setVar("currentPrivacyVersion", res.body.privacy.version);
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("five texts with a version and two addresses", function () {
+    ["terms", "privacy", "healthConsent", "guardian", "cookies"].forEach((k) => {
+      expect(res.body[k].version).to.be.a("string");
+      expect(res.body[k].urlTr).to.be.a("string");
+      expect(res.body[k].urlEn).to.be.a("string");
+    });
+  });
+}
+
+docs {
+  The current version and the page addresses (Turkish and English) of the terms of use, privacy notice, health data consent, guardian declaration and cookie policy. Public: no token. Cache-Control public, max-age 3600. The script stores the terms and privacy versions in "currentTermsVersion" and "currentPrivacyVersion" for "Accept new legal versions".
+}

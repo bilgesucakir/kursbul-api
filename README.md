@@ -26,6 +26,8 @@ Copy `.env.example` to `.env` for local use. The `.env` file is git-ignored.
 | `DB_USERNAME` | Database user |
 | `DB_PASSWORD` | Database password |
 
+Legal text versions (docs/26-api-legal.md): `LEGAL_TERMS_VERSION`, `LEGAL_PRIVACY_VERSION`, `LEGAL_HEALTH_CONSENT_VERSION`, `LEGAL_GUARDIAN_VERSION`, `LEGAL_COOKIES_VERSION` (all default `2026-12-01`, the only versions accepted at sign-up and on an application; set them to the publish date at go-live) and `LEGAL_BASE_URL` (default `https://kursbul.app`).
+
 Optional settings (not environment variables by default; Spring relaxed binding also accepts them as `KURSBUL_OSM_ENABLED` and so on): `kursbul.osm.enabled` (default true; the test profile sets false), `kursbul.osm.nominatim-url`, `kursbul.osm.overpass-url`, `kursbul.osm.nominatim-min-interval` (1s), `kursbul.osm.overpass-min-interval` (2s), `kursbul.osm.max-wait` (2s), `kursbul.osm.geocode-cache-ttl` (24h), `kursbul.osm.transit-cache-ttl` (7d), `kursbul.osm.cache-max-entries` (2000), `kursbul.osm.transit-radius-m` (800); rate limits `kursbul.rate-limit.geocode-per-account-per-hour` (30) and `transit-suggestions-per-account-per-hour` (60). See docs/15-api-providers.md.
 
 ## Documentation

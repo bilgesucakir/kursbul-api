@@ -51,6 +51,8 @@ public class SecurityConfig {
                 PATHS.matcher(HttpMethod.GET, "/actuator/health"),
                 // Reference lists (doc 14): cities, districts, branches, enums. The public search needs them for its filters.
                 PATHS.matcher(HttpMethod.GET, "/api/v1/reference/**"),
+                // Current legal text versions (docs/26): the sign-up screens need them before there is a token.
+                PATHS.matcher(HttpMethod.GET, "/api/v1/legal/versions"),
                 // Public search and public pages (doc 18): read only, GET only.
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/search"),
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/map"),

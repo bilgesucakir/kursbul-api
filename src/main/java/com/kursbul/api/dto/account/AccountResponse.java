@@ -7,7 +7,7 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
-/** What an account looks like to its owner or an admin. No hashes, tokens or codes. Phone (E.164) and home location are null when unset. {@code language} (TR or EN) is the language of the emails the account gets. */
+/** What an account looks like to its owner or an admin. No hashes, tokens or codes. Phone (E.164) and home location are null when unset. {@code language} (TR or EN) is the language of the emails the account gets. {@code acceptedTermsVersion} and {@code acceptedPrivacyVersion} are the versions accepted last (null when missing); {@code legalUpdateRequired} is true when either is not the current one (the API does not block anything, the apps show an accept screen, docs/26). */
 public record AccountResponse(
         UUID id,
         AccountType accountType,
@@ -26,5 +26,8 @@ public record AccountResponse(
         Integer homeNeighborhoodId,
         String homeNeighborhoodName,
         AccountLanguage language,
-        Instant createdAt) {
+        Instant createdAt,
+        String acceptedTermsVersion,
+        String acceptedPrivacyVersion,
+        boolean legalUpdateRequired) {
 }

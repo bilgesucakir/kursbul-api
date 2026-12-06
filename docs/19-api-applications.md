@@ -46,7 +46,8 @@ All provider actions answer 200 with the updated application (detail view). Page
   "notes": "Has played for two years.",
   "health": { "heightCm": 140, "weightKg": 35.5, "hasSupportNeeds": true, "supportNeedsText": "Uses a hearing aid" },
   "healthWarningsAcknowledged": true,
-  "consents": { "privacyNoticeVersion": "2026-12", "guardianConsent": true, "healthDataConsent": true }
+  "consents": { "privacyNoticeVersion": "2026-12-01", "guardianConsent": true, "guardianVersion": "2026-12-01",
+                "healthDataConsent": true, "healthConsentVersion": "2026-12-01" }
 }
 ```
 
@@ -74,17 +75,21 @@ Courses with `healthReportRequired` need nothing here: health reports are never 
 
 ### Consents (`consent_record`, doc 07)
 
-`privacyNoticeVersion` (required, up to 20 characters of letters, digits, `.`, `_`, `-`) is the version of the privacy notice (*aydınlatma metni*) the client showed. One row per consent, all with that version and the time of the application:
+Every text has its own version (up to 20 characters of letters, digits, `.`, `_`, `-`), and **each must be the current one** from `GET /api/v1/legal/versions` ([doc 26](26-api-legal.md)); an old one is 400 `LEGAL_VERSION_OUTDATED` (the message names the text). `privacyNoticeVersion` is always required (the privacy notice, *aydınlatma metni*). `healthConsentVersion` is required when a health block is sent (missing: 400 `VERSION_REQUIRED`). `guardianVersion` is required when the applicant is under 18 (missing: 400 `VERSION_REQUIRED`). A version for a block that is not sent is ignored. One row per consent, each with **the version of its own text** and the time of the application:
 
 | Row | When |
 |---|---|
-| `PRIVACY_NOTICE` | always |
-| `GUARDIAN_FOR_MINOR` | when the applicant is under 18; `consents.guardianConsent` must be `true` (else 400) |
-| `HEALTH_DATA` | when a health block is sent; `consents.healthDataConsent` must be `true` (else 400). Separate from the privacy notice (doc 07: separate explicit consent) |
+| `PRIVACY_NOTICE` | always; stores `privacyNoticeVersion` |
+| `GUARDIAN_FOR_MINOR` | when the applicant is under 18; `consents.guardianConsent` must be `true` (else 400); stores `guardianVersion` |
+| `HEALTH_DATA` | when a health block is sent; `consents.healthDataConsent` must be `true` (else 400); stores `healthConsentVersion`. Separate from the privacy notice (doc 07: separate explicit consent) |
 
 A checkbox that does not apply (`guardianConsent` for an adult, `healthDataConsent` without health data, `healthWarningsAcknowledged` on a course without warnings) is **ignored and nothing is stored**. Data that does not apply (guardian block for an adult, health block for a non-sports course, grade outside Eğitim) is **refused**.
 
 The rows are tied to the application: they are deleted with it (cascade).
+
+### Withdrawing the health data consent
+
+`DELETE /api/v1/accounts/{accountId}/applications/{applicationId}/health-consent` (self only, 204, no body). In one transaction: `withdrawn_at = now` on the active `HEALTH_DATA` row, the `application_health` row (height, weight, support needs, encrypted text) is **deleted**, an activity entry `APPLICATION_HEALTH_CONSENT_WITHDRAWN` is written (no health value), and the provider's members get an in-app note (`type: APPLICATION_STATUS`, payload `{applicationId, courseId, providerId, status: "HEALTH_CONSENT_WITHDRAWN"}`, no email, no health detail). It works in every status. **The application stays**; the provider's detail view shows `health: null` afterwards. Another account's application under your own account id is 404 `APPLICATION_NOT_FOUND`; an application with no active health consent (never sent, or already withdrawn) is 404 `HEALTH_CONSENT_NOT_FOUND`. The withdrawn consent row is kept as proof and shows `withdrawnAt` in the data export. More in [doc 26](26-api-legal.md).
 
 ## Response (`ApplicationResponse`, applicant detail and provider detail)
 
@@ -133,6 +138,7 @@ Push does not exist yet. Each event writes an **in-app `notification` row** (`AP
 | Tryout invitation | the applicant | yes | yes, **with date and place** |
 | Withdrawn, left | the provider's members | yes | no (doc 05: push / in-app) |
 | Provider deleted | each applicant with a running application | yes (`status: COURSE_UNAVAILABLE`) | no |
+| Health consent withdrawn | the provider's members | yes (`status: HEALTH_CONSENT_WITHDRAWN`, ids only) | no |
 
 Emails (`EmailTemplates.applicationBody`, Turkish and English, like the other mails) hold **only the course name and what happened** (and date and place for a tryout): never health data, never the applicant's name, never the provider's free text (notes, reasons). The tryout reminder (doc 05, "suggestion") is not built (it needs a job).
 
@@ -149,9 +155,9 @@ Emails (`EmailTemplates.applicationBody`, Turkish and English, like the other ma
 
 | Status | Codes |
 |---|---|
-| 400 | `VALIDATION_FAILED`, `INVALID_REQUEST`, `INVALID_PHONE`, `VERSION_REQUIRED`, `INVALID_BIRTH_DATE`, `SELF_APPLICANT_MISMATCH`, `AGE_OUT_OF_RANGE`, `GENDER_MISMATCH`, `GRADE_REQUIRED`, `GRADE_OUT_OF_RANGE`, `GRADE_EDUCATION_ONLY`, `GUARDIAN_REQUIRED`, `GUARDIAN_NOT_ALLOWED`, `GUARDIAN_CONSENT_REQUIRED`, `BODY_MEASURES_SPORTS_ONLY`, `BODY_MEASURES_BOTH_OR_NONE`, `HEALTH_CONSENT_REQUIRED`, `SUPPORT_NEEDS_TEXT_WITHOUT_NEEDS`, `HEALTH_WARNINGS_NOT_ACKNOWLEDGED`, `TRYOUT_DATE_IN_PAST` |
+| 400 | `VALIDATION_FAILED`, `INVALID_REQUEST`, `INVALID_PHONE`, `VERSION_REQUIRED`, `INVALID_BIRTH_DATE`, `SELF_APPLICANT_MISMATCH`, `AGE_OUT_OF_RANGE`, `GENDER_MISMATCH`, `GRADE_REQUIRED`, `GRADE_OUT_OF_RANGE`, `GRADE_EDUCATION_ONLY`, `GUARDIAN_REQUIRED`, `GUARDIAN_NOT_ALLOWED`, `GUARDIAN_CONSENT_REQUIRED`, `LEGAL_VERSION_OUTDATED`, `BODY_MEASURES_SPORTS_ONLY`, `BODY_MEASURES_BOTH_OR_NONE`, `HEALTH_CONSENT_REQUIRED`, `SUPPORT_NEEDS_TEXT_WITHOUT_NEEDS`, `HEALTH_WARNINGS_NOT_ACKNOWLEDGED`, `TRYOUT_DATE_IN_PAST` |
 | 403 | `FORBIDDEN` (someone else's account or provider, an admin), `EMAIL_NOT_VERIFIED` |
-| 404 | `COURSE_NOT_FOUND` (not public, or another provider's course), `APPLICATION_NOT_FOUND` (not yours, or not this provider's) |
+| 404 | `COURSE_NOT_FOUND` (not public, or another provider's course), `APPLICATION_NOT_FOUND` (not yours, or not this provider's), `HEALTH_CONSENT_NOT_FOUND` (withdrawing: no active health consent) |
 | 409 | `COURSE_NOT_ACCEPTING_APPLICATIONS`, `DUPLICATE_APPLICATION`, `INVALID_STATUS_TRANSITION`, `TRYOUT_NOT_REQUIRED`, `STALE_VERSION`, `COURSE_HAS_APPLICATIONS` (course delete, unchanged) |
 | 429 | `APPLICATION_LIMIT_REACHED` |
 

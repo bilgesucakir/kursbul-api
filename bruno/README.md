@@ -126,6 +126,10 @@ No new environment entries. Variables used: `providerId`, `courseId` (your own p
 
 Details: `docs/24-api-exports.md`.
 
+## Legal versions (15 Legal)
+
+No new environment entries. `Legal versions` (`GET /api/v1/legal/versions`, public, no token) shows the current version and the Turkish and English page address of each legal text, and stores `currentTermsVersion` and `currentPrivacyVersion`. `02 Account / Accept new legal versions` (`POST /accounts/{accountId}/consents`, 204) sends those two; use it when `Get account` shows `legalUpdateRequired: true`. `09 Applications / Withdraw health consent` (`DELETE /accounts/{accountId}/applications/{applicationId}/health-consent`, 204) deletes the health data of the application stored in `applicationId`; run `Apply to a sports course` first (it sends a health block). The apply requests send `guardianVersion` and `healthConsentVersion` next to `privacyNoticeVersion`: every one must be the current version (400 `LEGAL_VERSION_OUTDATED` otherwise; the `termsVersion` and `privacyVersion` of the environments too). Details: `docs/26-api-legal.md`.
+
 ## Google and Apple tokens
 
 - **Google:** the ID token must come from a real Google sign-in in the web app (Google Identity Services, a client id listed in `GOOGLE_CLIENT_IDS`). Copy the `idToken` into `googleIdToken` right away (it expires within about an hour), then run `03 Social sign-in / Google sign-in`. `SIGNUP_REQUIRED` stores `signupToken` (valid 10 minutes); fill `birthDate` etc. and run `Complete social sign-up`.
@@ -396,6 +400,17 @@ JSON
 
 ```bash
 curl -sS -i -X DELETE "$BASE/api/v1/accounts/$ACCOUNT_ID/identities/$IDENTITY_ID" \
+  -H "Authorization: Bearer $TOKEN"
+```
+
+### Legal: versions, accept again, withdraw health consent
+
+```bash
+curl -sS -i "$BASE/api/v1/legal/versions"
+curl -sS -i -X POST "$BASE/api/v1/accounts/$ACCOUNT_ID/consents" \
+  -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" \
+  --data "{\"termsVersion\":\"$TERMS_VERSION\",\"privacyVersion\":\"$PRIVACY_VERSION\"}"
+curl -sS -i -X DELETE "$BASE/api/v1/accounts/$ACCOUNT_ID/applications/$APPLICATION_ID/health-consent" \
   -H "Authorization: Bearer $TOKEN"
 ```
 

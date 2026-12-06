@@ -3,6 +3,7 @@ package com.kursbul.api.service.account.impl;
 import com.kursbul.api.config.RateLimitProperties;
 import com.kursbul.api.dto.account.AccountResponse;
 import com.kursbul.api.dto.account.ChangePasswordRequest;
+import com.kursbul.api.dto.account.LegalStatus;
 import com.kursbul.api.dto.account.UpdateProfileRequest;
 import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.account.AuthIdentityEntity;
@@ -20,6 +21,7 @@ import com.kursbul.api.repository.reference.NeighborhoodRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.security.ratelimit.RateLimiter;
 import com.kursbul.api.service.account.AccountService;
+import com.kursbul.api.service.account.ConsentService;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.auth.PasswordService;
 import com.kursbul.api.service.auth.SessionService;
@@ -56,11 +58,12 @@ public class AccountServiceImpl implements AccountService {
     private final DistrictRepository districts;
     private final NeighborhoodRepository neighborhoods;
     private final ActivityLogService activity;
+    private final ConsentService consents;
 
     public AccountServiceImpl(AccountRepository accounts, AuthIdentityRepository identities, PasswordService passwords,
                               SessionService sessions, RateLimiter rateLimiter, RateLimitProperties limits,
                               CityRepository cities, DistrictRepository districts, NeighborhoodRepository neighborhoods,
-                              ActivityLogService activity) {
+                              ActivityLogService activity, ConsentService consents) {
         this.accounts = accounts;
         this.identities = identities;
         this.passwords = passwords;
@@ -71,6 +74,7 @@ public class AccountServiceImpl implements AccountService {
         this.districts = districts;
         this.neighborhoods = neighborhoods;
         this.activity = activity;
+        this.consents = consents;
     }
 
     @Override
@@ -149,13 +153,15 @@ public class AccountServiceImpl implements AccountService {
         CityEntity city = a.getHomeCity();
         DistrictEntity district = a.getHomeDistrict();
         NeighborhoodEntity neighborhood = a.getHomeNeighborhood();
+        LegalStatus legalStatus = consents.status(a.getId());
         return new AccountResponse(a.getId(), a.getAccountType(), a.getEmail(), a.getEmailVerifiedAt() != null,
                 a.getFirstName(), a.getLastName(), a.getPhone(), a.getBirthDate(), a.getStatus(),
                 identities.existsByAccount_IdAndMethod(a.getId(), AuthMethod.EMAIL_PASSWORD),
                 idOf(city), city == null ? null : city.getName(),
                 idOf(district), district == null ? null : district.getName(),
                 idOf(neighborhood), neighborhood == null ? null : neighborhood.getName(),
-                a.getLanguage(), a.getCreatedAt());
+                a.getLanguage(), a.getCreatedAt(), legalStatus.acceptedTermsVersion(), legalStatus.acceptedPrivacyVersion(),
+                legalStatus.legalUpdateRequired());
     }
 
     /** A Turkish mobile number in any usual notation to {@code +905XXXXXXXXX}; null for blank; 400 INVALID_PHONE otherwise. */

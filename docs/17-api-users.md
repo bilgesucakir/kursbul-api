@@ -10,6 +10,8 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13), exc
 |---|---|---|
 | `GET /api/v1/accounts/{accountId}` | self, admin | 200 account (now with phone and home location) |
 | `PUT /api/v1/accounts/{accountId}/profile` | **self only** (an admin gets 403) | 200 account |
+| `POST /api/v1/accounts/{accountId}/consents` `{termsVersion, privacyVersion}` | **self only** | 204; accepts the current terms and privacy notice again after a new version, see [doc 26](26-api-legal.md) |
+| `DELETE /api/v1/accounts/{accountId}/applications/{applicationId}/health-consent` | **self only** | 204; withdraws the health data consent of one application and deletes its health data, see [doc 19](19-api-applications.md) and [doc 26](26-api-legal.md) |
 | `GET /api/v1/accounts/{accountId}/data-export` | **self only** | 200 JSON attachment, see "Data export" |
 | `GET /api/v1/accounts/{accountId}/sessions`, `DELETE .../sessions/{sessionId}` | **self only** | list / 204 (doc 13 "Settings") |
 | `POST .../email-change/code`, `POST .../email-change`, `POST .../email-change/confirm` | **self only** | 202 / 202 / 204 (doc 13 "Settings") |
@@ -31,10 +33,12 @@ The profile update lives under `/profile` (not on `PUT /accounts/{accountId}`) s
   "homeDistrictId": 1, "homeDistrictName": "…",
   "homeNeighborhoodId": null, "homeNeighborhoodName": null,
   "language": "TR",
-  "createdAt": "…"
+  "createdAt": "…",
+  "acceptedTermsVersion": "2026-12-01", "acceptedPrivacyVersion": "2026-12-01",
+  "legalUpdateRequired": false
 }
 ```
-`phone` and the home location fields are `null` when unset.
+`phone` and the home location fields are `null` when unset. `acceptedTermsVersion` and `acceptedPrivacyVersion` are the versions of the newest account-level `TERMS` and `PRIVACY_NOTICE` rows (`null` when there is none). `legalUpdateRequired` is `true` when either of them is not the current version (or is missing). The API **does not block** any other request in that case: the apps show an accept screen and call `POST .../consents` ([doc 26](26-api-legal.md)).
 
 ## Profile update (`UpdateProfileRequest`)
 

@@ -53,7 +53,7 @@ JSON only (`application/json`), unknown fields are rejected (400). No `/me` URLs
 | `GET /api/v1/accounts/{accountId}/sessions`, `DELETE .../sessions/{sessionId}` | self, verified | list / 204, see "Settings" |
 | `POST /api/v1/accounts/{accountId}/email-change/code`, `POST .../email-change`, `POST .../email-change/confirm` | self, verified | 202 / 202 / 204, see "Settings" |
 
-Sign-up body: `email, password, firstName, lastName, birthDate (yyyy-MM-dd), accountType (USER | PROVIDER_MANAGER), acceptedTermsVersion, acceptedPrivacyVersion`. `ADMIN`, `role` or any other field gives 400. 18+ is checked against today's date in **Europe/Istanbul**. Email is trimmed and lower-cased. Two `consent_record` rows (`TERMS`, `PRIVACY_NOTICE`) are written with the given versions. An `ADMIN` account is created by hand in the database, never through the API: [setup/admin-account.md](setup/admin-account.md), [doc 23](23-api-admin.md). A sign-in of an admin writes an `ADMIN_LOGIN` activity entry (any method).
+Sign-up body: `email, password, firstName, lastName, birthDate (yyyy-MM-dd), accountType (USER | PROVIDER_MANAGER), acceptedTermsVersion, acceptedPrivacyVersion`. `ADMIN`, `role` or any other field gives 400. 18+ is checked against today's date in **Europe/Istanbul**. Email is trimmed and lower-cased. Two `consent_record` rows (`TERMS`, `PRIVACY_NOTICE`) are written with the given versions. **Only the current versions are accepted** (400 `LEGAL_VERSION_OUTDATED`, same for social sign-up completion): get them from the public `GET /api/v1/legal/versions` ([doc 26](26-api-legal.md)). An `ADMIN` account is created by hand in the database, never through the API: [setup/admin-account.md](setup/admin-account.md), [doc 23](23-api-admin.md). A sign-in of an admin writes an `ADMIN_LOGIN` activity entry (any method).
 
 ### Decisions beyond the owner brief
 - **Sign-up answers 202 with no tokens, for new and existing emails alike.** The owner asked both "don't reveal duplicates" and "return the token pair"; they conflict (tokens only for new accounts would reveal who is new). The client logs in right after sign-up (unverified accounts may log in). For an existing email nothing is sent and nothing changes; the password is still hashed so timing is similar. Residual leak: sending the mail for a new account takes time (SMTP); making mail sending asynchronous would close it.
@@ -74,7 +74,7 @@ Every request body is checked (`@Valid`); a broken rule gives **400 `VALIDATION_
 | `password` / `newPassword` | 10–128 characters, at least one letter and one digit (`WEAK_PASSWORD`); over 128 is `VALIDATION_FAILED`. |
 | `birthDate` | `yyyy-MM-dd` and a real date (`1990-02-30` or `17.05.1990` give 400 `INVALID_REQUEST`), in the past, not before 1900-01-01, and 18+ in Europe/Istanbul (`UNDERAGE`). |
 | `code` | Exactly 6 digits. |
-| `acceptedTermsVersion`, `acceptedPrivacyVersion` | Required, max 20, letters, digits, `.`, `_`, `-`. |
+| `acceptedTermsVersion`, `acceptedPrivacyVersion` | Required, max 20, letters, digits, `.`, `_`, `-`, and equal to the current version (400 `LEGAL_VERSION_OUTDATED`, doc 26). |
 | `accountType` | `USER` or `PROVIDER_MANAGER` only. |
 | Tokens (`refreshToken`, `idToken`, `identityToken`, `signupToken`, `rawNonce`) | Required where used, with a length cap; then checked cryptographically. |
 | `deviceLabel` | Optional, max 100, no control characters. |
@@ -90,7 +90,7 @@ Always `{ "code": "...", "message": "..." }`; messages are fixed texts and never
 
 | Status | Codes |
 |---|---|
-| 400 | `VALIDATION_FAILED`, `INVALID_REQUEST` (unreadable JSON, unknown field, bad enum), `WEAK_PASSWORD`, `UNDERAGE`, `INVALID_OR_EXPIRED_CODE`, `REAUTHENTICATION_REQUIRED` |
+| 400 | `VALIDATION_FAILED`, `INVALID_REQUEST` (unreadable JSON, unknown field, bad enum), `WEAK_PASSWORD`, `UNDERAGE`, `LEGAL_VERSION_OUTDATED` (doc 26), `INVALID_OR_EXPIRED_CODE`, `REAUTHENTICATION_REQUIRED` |
 | 401 | `UNAUTHENTICATED`, `INVALID_CREDENTIALS`, `INVALID_REFRESH_TOKEN` |
 | 403 | `FORBIDDEN`, `EMAIL_NOT_VERIFIED`, `ACCOUNT_DISABLED`, `REAUTHENTICATION_FAILED` |
 | 404 | `NOT_FOUND` |

@@ -16,6 +16,7 @@ import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -79,6 +80,14 @@ public class AccountApplicationController {
     @PreAuthorize(SELF)
     public ApplicationResponse leave(@PathVariable UUID accountId, @PathVariable UUID applicationId) {
         return applications.leave(accountId, applicationId);
+    }
+
+    @Operation(summary = "Withdraw the health data consent of an application (204; deletes the health data, the application stays; 404 HEALTH_CONSENT_NOT_FOUND when there is none)")
+    @DeleteMapping("/applications/{applicationId}/health-consent")
+    @PreAuthorize(SELF)
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void withdrawHealthConsent(@PathVariable UUID accountId, @PathVariable UUID applicationId) {
+        applications.withdrawHealthConsent(accountId, applicationId);
     }
 
     @Operation(summary = "Kurslarım: my accepted courses")
