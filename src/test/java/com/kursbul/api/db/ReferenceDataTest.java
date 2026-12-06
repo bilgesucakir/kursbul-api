@@ -23,10 +23,10 @@ class ReferenceDataTest extends PostgisTestBase {
         assertThat(count("select count(*) from city")).isEqualTo(81);
         assertThat(count("select count(*) from district")).isEqualTo(973);
         assertThat(count("select count(*) from neighborhood")).isEqualTo(32_354);
-        assertThat(count("select count(*) from branch_category")).isEqualTo(22);
-        assertThat(count("select count(*) from branch")).isEqualTo(152);
-        assertThat(count("select count(*) from sub_branch")).isEqualTo(116);
-        assertThat(count("select count(*) from branch_alias")).isEqualTo(83);
+        assertThat(count("select count(*) from branch_category")).isEqualTo(23);
+        assertThat(count("select count(*) from branch")).isEqualTo(155);
+        assertThat(count("select count(*) from sub_branch")).isEqualTo(121);
+        assertThat(count("select count(*) from branch_alias")).isEqualTo(95);
     }
 
     // V6 filled the centroid of every district (used for distance search).
@@ -61,5 +61,16 @@ class ReferenceDataTest extends PostgisTestBase {
         assertThat(count("select count(*) from branch_category where slug in ('takim-sporlari', 'raket-sporlari', "
                 + "'su-sporlari', 'dovus-sporlari', 'cimnastik-ve-dans', 'atletizm', 'kis-sporlari', "
                 + "'fitness-ve-studyo', 'diger') and type = 'SPORTS'")).isEqualTo(9);
+    }
+
+    // V24 moved chess to the new Akıl ve Zeka Oyunları category (not sports), added squash, ayak tenisi and zeka oyunları,
+    // and renamed Klinik Pilates to Sağlık için Pilates (same slug).
+    @Test
+    void v24BranchChanges() {
+        assertThat(count("select count(*) from branch b join branch_category c on c.id = b.category_id "
+                + "where b.slug in ('satranc', 'zeka-oyunlari') and c.slug = 'akil-ve-zeka-oyunlari' and c.type = 'CRAFTS_HOBBIES'")).isEqualTo(2);
+        assertThat(count("select count(*) from branch where slug in ('squash', 'ayak-tenisi')")).isEqualTo(2);
+        assertThat(count("select count(*) from sub_branch where slug = 'klinik-pilates' and name_tr = 'Sağlık için Pilates'")).isEqualTo(1);
+        assertThat(count("select count(*) from branch_alias where alias in ('fıtık', 'parkour', 'futnet')")).isEqualTo(3);
     }
 }
