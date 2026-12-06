@@ -19,6 +19,8 @@ import com.kursbul.api.service.auth.SignupTokenService;
 import com.kursbul.api.service.auth.SocialAccountStore;
 import com.kursbul.api.service.auth.SocialAccountStore.Lookup;
 import com.kursbul.api.service.auth.SocialAuthService;
+import com.kursbul.api.service.legal.LegalService;
+import com.kursbul.api.service.legal.LegalText;
 import com.kursbul.api.util.auth.AgePolicy;
 import com.kursbul.api.util.auth.AuthSupport;
 import java.time.Clock;
@@ -50,11 +52,12 @@ public class SocialAuthServiceImpl implements SocialAuthService {
     private final RateLimiter rateLimiter;
     private final RateLimitProperties limits;
     private final Clock clock;
+    private final LegalService legal;
 
     public SocialAuthServiceImpl(SocialVerifiers verifiers, SocialAccountStore store, SignupTokenService signupTokens,
                                  AppleTokenService apple, SessionService sessions, AccountRegistrar registrar,
                                  AccountRepository accounts, AuthIdentityRepository identities, RateLimiter rateLimiter,
-                                 RateLimitProperties limits, Clock clock) {
+                                 RateLimitProperties limits, Clock clock, LegalService legal) {
         this.verifiers = verifiers;
         this.store = store;
         this.signupTokens = signupTokens;
@@ -66,6 +69,7 @@ public class SocialAuthServiceImpl implements SocialAuthService {
         this.rateLimiter = rateLimiter;
         this.limits = limits;
         this.clock = clock;
+        this.legal = legal;
     }
 
     @Override
@@ -102,6 +106,8 @@ public class SocialAuthServiceImpl implements SocialAuthService {
     @Override
     public SocialSignInResponse complete(SocialCompleteRequest request, String ip) {
         limitByIp(ip);
+        legal.requireCurrent(LegalText.TERMS, request.acceptedTermsVersion());
+        legal.requireCurrent(LegalText.PRIVACY, request.acceptedPrivacyVersion());
         SignupTokenService.Claims claims = signupTokens.parse(request.signupToken());
         AgePolicy.requireAdult(request.birthDate(), clock);
         if (identities.findByMethodAndSubject(claims.method(), claims.subject()).isPresent()) {

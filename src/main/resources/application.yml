@@ -68,6 +68,16 @@ management:
       enabled: false
 
 kursbul:
+  legal:
+    # Current versions of the legal texts (docs/26-api-legal.md). Only these are accepted at sign-up and on an application.
+    # At go-live set them to the publish date of each text (Render env vars); pattern ^[A-Za-z0-9._-]{1,20}$.
+    terms-version: ${LEGAL_TERMS_VERSION:2026-12-01}
+    privacy-version: ${LEGAL_PRIVACY_VERSION:2026-12-01}
+    health-consent-version: ${LEGAL_HEALTH_CONSENT_VERSION:2026-12-01}
+    guardian-version: ${LEGAL_GUARDIAN_VERSION:2026-12-01}
+    cookies-version: ${LEGAL_COOKIES_VERSION:2026-12-01}
+    # The site that serves the pages; the paths (kursbul.legal.terms-path-tr ... cookies-path-en) have defaults in LegalProperties.
+    base-url: ${LEGAL_BASE_URL:https://kursbul.app}
   images:
     # Cloudflare R2 (docs/setup/r2.md). All five empty = no R2: local profile keeps files in ./local-images, other profiles answer 503.
     endpoint: ${R2_ENDPOINT:}

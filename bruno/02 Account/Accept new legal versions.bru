@@ -1,0 +1,28 @@
+meta {
+  name: Accept new legal versions
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/consents
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "termsVersion": "{{currentTermsVersion}}",
+    "privacyVersion": "{{currentPrivacyVersion}}"
+  }
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Run "15 Legal / Legal versions" first (it stores the two versions). Accepts the current terms of use and privacy notice again: two new consent rows, an activity entry with the versions. Both must be current (else 400 LEGAL_VERSION_OUTDATED). Self only (403 FORBIDDEN under another account id). Use it when "Get account" shows legalUpdateRequired: true; the API does not block other requests meanwhile.
+}

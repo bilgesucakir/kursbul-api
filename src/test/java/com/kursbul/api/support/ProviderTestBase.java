@@ -13,10 +13,19 @@ public abstract class ProviderTestBase extends AuthTestBase {
     protected record Login(String accountId, String token, String email) {
     }
 
+    /** The current text versions (application.yml default). A test class that changes kursbul.legal.* overrides these. */
+    protected String termsVersion() {
+        return "2026-12-01";
+    }
+
+    protected String privacyVersion() {
+        return "2026-12-01";
+    }
+
     protected Login registerAs(String email, String accountType) throws Exception {
         String body = json("email", email, "password", PASSWORD, "firstName", "Test", "lastName", "Person",
                 "birthDate", "1990-05-17", "accountType", accountType,
-                "acceptedTermsVersion", "2026-12", "acceptedPrivacyVersion", "2026-12");
+                "acceptedTermsVersion", termsVersion(), "acceptedPrivacyVersion", privacyVersion());
         mvc.perform(postJson("/api/v1/auth/register", body)).andExpect(status().isAccepted());
         String first = login(email, PASSWORD).getResponse().getContentAsString();
         String id = read(first, "$.accountId");

@@ -15,7 +15,14 @@ import org.springframework.test.web.servlet.MvcResult;
  */
 public abstract class ApplicationTestBase extends SearchTestBase {
 
-    protected static final String PRIVACY_VERSION = "2026-12";
+    /** The current health consent and guardian declaration versions; a test class that changes kursbul.legal.* overrides these. */
+    protected String healthVersion() {
+        return "2026-12-01";
+    }
+
+    protected String guardianVersion() {
+        return "2026-12-01";
+    }
 
     /** A provider with its owner, one STAFF member and a venue. */
     protected record Org(Login owner, Login staff, String providerId) {
@@ -51,7 +58,7 @@ public abstract class ApplicationTestBase extends SearchTestBase {
         applicant.put("birthDate", birthYearsAgo(30));
         applicant.put("gender", "FEMALE");
         Map<String, Object> consents = new LinkedHashMap<>();
-        consents.put("privacyNoticeVersion", PRIVACY_VERSION);
+        consents.put("privacyNoticeVersion", privacyVersion());
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("courseId", courseId);
         m.put("applicant", applicant);
@@ -72,6 +79,7 @@ public abstract class ApplicationTestBase extends SearchTestBase {
         guardian.put("relationship", "MOTHER");
         m.put("guardian", guardian);
         consents(m).put("guardianConsent", true);
+        consents(m).put("guardianVersion", guardianVersion());
         return m;
     }
 
@@ -87,6 +95,7 @@ public abstract class ApplicationTestBase extends SearchTestBase {
         }
         m.put("health", health);
         consents(m).put("healthDataConsent", true);
+        consents(m).put("healthConsentVersion", healthVersion());
         return m;
     }
 

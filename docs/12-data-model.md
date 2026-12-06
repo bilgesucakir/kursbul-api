@@ -110,6 +110,7 @@ Push notification targets.
 ### `consent_record`
 KVKK consents with the version of the text the person agreed to (docs 07, 11).
 | id, account_id (cascade), application_id (nullable, cascade), consent_type (`PRIVACY_NOTICE` \| `TERMS` \| `HEALTH_DATA` \| `GUARDIAN_FOR_MINOR` …), text_version, given_at, withdrawn_at |
+Each row stores the version of **its own text** (since 2026-12-06: privacy notice, health consent and guardian declaration have their own versions, doc 26). Account-level rows (`application_id` null, `TERMS` and `PRIVACY_NOTICE`) are added again, never changed, when the account accepts a new version. `withdrawn_at` is set when the health data consent is withdrawn; the row is kept as proof. No migration.
 
 ### User preferences
 - `account_branch_interest` (account_id, branch_id), PK both. Interested branches (doc 03).

@@ -136,7 +136,7 @@ class AuthFlowTest extends AuthTestBase {
         String[] badNames = {"", "   ", "\u00A0\u00A0", "123", "-Ali", ".", "Ali3", "<b>Ali</b>", "Ali\u200B", "Ali!"};
         for (String bad : badNames) {
             String body = json("email", uniqueEmail(), "password", PASSWORD, "firstName", bad, "lastName", "Person",
-                    "birthDate", "1990-05-17", "accountType", "USER", "acceptedTermsVersion", "2026-12", "acceptedPrivacyVersion", "2026-12");
+                    "birthDate", "1990-05-17", "accountType", "USER", "acceptedTermsVersion", "2026-12-01", "acceptedPrivacyVersion", "2026-12-01");
             mvc.perform(postJson("/api/v1/auth/register", body))
                     .andExpect(status().isBadRequest()).andExpect(jsonPath("$.code").value("VALIDATION_FAILED"));
         }
@@ -150,7 +150,7 @@ class AuthFlowTest extends AuthTestBase {
     void signUpAcceptsRealNamesAndTidiesSpaces() throws Exception {
         String email = uniqueEmail();
         String body = json("email", email, "password", PASSWORD, "firstName", "  Ayşe   Nur ", "lastName", "O\u2019Brien-Çelik",
-                "birthDate", "1990-05-17", "accountType", "USER", "acceptedTermsVersion", "2026-12", "acceptedPrivacyVersion", "2026-12");
+                "birthDate", "1990-05-17", "accountType", "USER", "acceptedTermsVersion", "2026-12-01", "acceptedPrivacyVersion", "2026-12-01");
         mvc.perform(postJson("/api/v1/auth/register", body)).andExpect(status().isAccepted());
         assertThat(jdbc.queryForObject("select first_name || '|' || last_name from account where email = ?::citext", String.class, email))
                 .isEqualTo("Ayşe Nur|O\u2019Brien-Çelik");

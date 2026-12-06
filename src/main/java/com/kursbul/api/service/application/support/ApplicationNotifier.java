@@ -87,6 +87,23 @@ public class ApplicationNotifier {
         }
     }
 
+    /**
+     * The applicant withdrew the health data consent (docs/26): the provider's managers get a short in-app note. The payload
+     * holds ids and {@code status: HEALTH_CONSENT_WITHDRAWN} only, nothing about the health data. No email.
+     */
+    public void healthConsentWithdrawn(ApplicationEntity a, UUID providerId) {
+        Map<String, Object> p = new LinkedHashMap<>();
+        p.put("applicationId", a.getId().toString());
+        if (a.getCourse() != null) {
+            p.put("courseId", a.getCourse().getId().toString());
+        }
+        p.put("providerId", providerId.toString());
+        p.put("status", "HEALTH_CONSENT_WITHDRAWN");
+        for (AccountEntity manager : managers(providerId)) {
+            inApp(manager, NotificationType.APPLICATION_STATUS, p);
+        }
+    }
+
     /** The provider was deleted together with its applications (doc 07): an in-app note for each affected account. */
     public void providerDeleted(UUID accountId) {
         NotificationEntity n = new NotificationEntity();

@@ -31,6 +31,8 @@ public final class ActivityActions {
 
     public static final String APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED";
     public static final String APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED";
+    /** The applicant withdrew the health data consent (docs/26). No health values in the details. */
+    public static final String APPLICATION_HEALTH_CONSENT_WITHDRAWN = "APPLICATION_HEALTH_CONSENT_WITHDRAWN";
 
     public static final String ANNOUNCEMENT_CREATED = "ANNOUNCEMENT_CREATED";
     public static final String ANNOUNCEMENT_UPDATED = "ANNOUNCEMENT_UPDATED";
@@ -62,6 +64,8 @@ public final class ActivityActions {
 
     public static final String ACCOUNT_PROFILE_UPDATED = "ACCOUNT_PROFILE_UPDATED";
     public static final String ACCOUNT_INTERESTS_UPDATED = "ACCOUNT_INTERESTS_UPDATED";
+    /** New versions of the terms and the privacy notice accepted after launch (docs/26). The details hold the two versions only. */
+    public static final String ACCOUNT_LEGAL_ACCEPTED = "ACCOUNT_LEGAL_ACCEPTED";
 
     // Admin actions and views (doc 23). Every one has actor_role ADMIN.
     public static final String ADMIN_LOGIN = "ADMIN_LOGIN";

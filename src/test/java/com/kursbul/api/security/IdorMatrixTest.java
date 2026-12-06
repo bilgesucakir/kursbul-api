@@ -39,7 +39,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *                        PUT /{courseId}/accepting-applications
  *   /applications        GET . GET /{applicationId} . POST /{applicationId}/review,tryout-invitation,accept,reject,remove
  *   /courses/{courseId}/applications   GET
- * accounts/{accountId}/applications   POST . GET . GET /{applicationId} . POST /{applicationId}/withdraw,leave
+ * accounts/{accountId}/applications   POST . GET . GET /{applicationId} . POST /{applicationId}/withdraw,leave . DELETE /{applicationId}/health-consent
+ * accounts/{accountId}/consents       POST (new terms and privacy versions, docs/26)
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
  *                        accounts/{a}/courses/{course}/announcements GET . /{ann} GET . /{ann}/read POST . /events GET . /{evt} GET . /{evt}/read POST . accounts/{a}/events GET .
@@ -52,6 +53,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * exports (step 9c)     providers/{p}/courses/{course}/exports/applicants.xlsx GET . providers/{p}/exports/stats.xlsx GET . providers/{p}/exports/summary.pdf GET
  * provider-invitations/accept (a token, no id) and POST /providers (no id) are only checked for "401 without a token".
  * The reference data has no owner and is public since 2026-12-05 (doc 14): checked for "200 / 404 without a token".
+ * GET /legal/versions has no owner either and is public (docs/26): checked for "200 without a token".
  * </pre>
  * What is checked:
  * <ol>
@@ -175,7 +177,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 + "\",\"birthDate\":\"" + java.time.LocalDate.now().minusYears(10).minusDays(40) + "\",\"gender\":\"FEMALE\"},\"relationship\":\"CHILD\","
                 + "\"guardian\":{\"firstName\":\"Gfirst\",\"lastName\":\"" + guardianLast + "\",\"phone\":\"0532 123 45 67\",\"relationship\":\"MOTHER\"},"
                 + "\"notes\":\"" + note + "\",\"health\":{\"heightCm\":140,\"weightKg\":35.5,\"hasSupportNeeds\":true,\"supportNeedsText\":\"" + support + "\"},"
-                + "\"consents\":{\"privacyNoticeVersion\":\"2026-12\",\"guardianConsent\":true,\"healthDataConsent\":true}}";
+                + "\"consents\":{\"privacyNoticeVersion\":\"2026-12-01\",\"healthConsentVersion\":\"2026-12-01\",\"guardianVersion\":\"2026-12-01\",\"guardianConsent\":true,\"healthDataConsent\":true}}";
     }
 
     private String created(Login who, String url, String body) throws Exception {
@@ -228,6 +230,8 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET application", "GET", a + "/applications/{app}", null),
                 new Route("POST application/withdraw", "POST", a + "/applications/{app}/withdraw", null),
                 new Route("POST application/leave", "POST", a + "/applications/{app}/leave", null),
+                new Route("DELETE application/health-consent", "DELETE", a + "/applications/{app}/health-consent", null),
+                new Route("POST consents", "POST", a + "/consents", "{\"termsVersion\":\"2026-12-01\",\"privacyVersion\":\"2026-12-01\"}"),
                 new Route("GET my courses", "GET", a + "/courses", null));
     }
 
@@ -587,7 +591,7 @@ class IdorMatrixTest extends ProviderTestBase {
                     "APPLICATION_NOT_FOUND", secrets);
             checked++;
         }
-        assertThat(checked).isEqualTo(3);
+        assertThat(checked).isEqualTo(4);
         assertThat(problems).isEmpty();
         assertThat(accountSnapshot(userB)).isEqualTo(before);
         // Control: the same route with A's own application id works.
@@ -1320,6 +1324,11 @@ class IdorMatrixTest extends ProviderTestBase {
             if (status != 200 && status != 404) {
                 problems.add("anonymous -> GET reference" + ref + ": expected 200 or 404 but got " + status);
             }
+        }
+        // The legal versions are public (docs/26): no owner, read only.
+        int legalStatus = send(null, "GET", "/api/v1/legal/versions", null).getResponse().getStatus();
+        if (legalStatus != 200) {
+            problems.add("anonymous -> GET legal/versions: expected 200 but got " + legalStatus);
         }
         assertThat(problems).isEmpty();
     }

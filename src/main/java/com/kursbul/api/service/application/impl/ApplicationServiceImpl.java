@@ -35,6 +35,8 @@ import com.kursbul.api.repository.course.CourseRepository;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.application.ApplicationService;
 import com.kursbul.api.service.application.support.ApplicationNotifier;
+import com.kursbul.api.service.legal.LegalService;
+import com.kursbul.api.service.legal.LegalText;
 import com.kursbul.api.util.FieldEncryptor;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.activitylog.ActivityActions;
@@ -89,11 +91,12 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final FieldEncryptor encryptor;
     private final RateLimitProperties limits;
     private final Clock clock;
+    private final LegalService legal;
 
     public ApplicationServiceImpl(ApplicationRepository applications, ApplicationHealthRepository healthRows, ConsentRecordRepository consents,
                                   AccountRepository accounts, CourseRepository courses, EntityManager em, ApplicationMapper mapper,
                                   ApplicationNotifier notifier, ActivityLogService activity, FieldEncryptor encryptor,
-                                  RateLimitProperties limits, Clock clock) {
+                                  RateLimitProperties limits, Clock clock, LegalService legal) {
         this.applications = applications;
         this.healthRows = healthRows;
         this.consents = consents;
@@ -106,6 +109,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         this.encryptor = encryptor;
         this.limits = limits;
         this.clock = clock;
+        this.legal = legal;
     }
 
     // ---------------------------------------------------------------- submit
@@ -150,6 +154,14 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
         if (req.health() != null && !Boolean.TRUE.equals(c.healthDataConsent())) {
             throw bad("HEALTH_CONSENT_REQUIRED", "Consent for the health data is required.");
+        }
+        // Every text must be at its current version (docs/26). A version for a block that is not sent is ignored.
+        legal.requireCurrent(LegalText.PRIVACY, c.privacyNoticeVersion());
+        if (req.health() != null) {
+            requireVersion(LegalText.HEALTH_CONSENT, "healthConsentVersion", c.healthConsentVersion());
+        }
+        if (minor) {
+            requireVersion(LegalText.GUARDIAN, "guardianVersion", c.guardianVersion());
         }
         boolean hasWarnings = Text.trimToNull(course.getHealthWarnings()) != null;
         if (hasWarnings && !Boolean.TRUE.equals(req.healthWarningsAcknowledged())) {
@@ -198,12 +210,13 @@ public class ApplicationServiceImpl implements ApplicationService {
         if (req.health() != null) {
             saveHealth(a, req.health());
         }
+        // Each consent row stores the version of its own text.
         saveConsent(a, account, ConsentType.PRIVACY_NOTICE, c.privacyNoticeVersion(), now);
         if (minor) {
-            saveConsent(a, account, ConsentType.GUARDIAN_FOR_MINOR, c.privacyNoticeVersion(), now);
+            saveConsent(a, account, ConsentType.GUARDIAN_FOR_MINOR, c.guardianVersion(), now);
         }
         if (req.health() != null) {
-            saveConsent(a, account, ConsentType.HEALTH_DATA, c.privacyNoticeVersion(), now);
+            saveConsent(a, account, ConsentType.HEALTH_DATA, c.healthConsentVersion(), now);
         }
 
         // Field names and flags only, never values (doc 11).
@@ -263,6 +276,28 @@ public class ApplicationServiceImpl implements ApplicationService {
             throw invalidTransition("Only an accepted application can be left.");
         }
         return endByApplicant(a, ApplicationStatus.LEFT);
+    }
+
+    @Override
+    @Transactional
+    public void withdrawHealthConsent(UUID accountId, UUID applicationId) {
+        ApplicationEntity a = find(accountId, applicationId);
+        List<ConsentRecordEntity> active = consents.findByApplication_IdAndConsentTypeAndWithdrawnAtIsNull(a.getId(), ConsentType.HEALTH_DATA);
+        if (active.isEmpty()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "HEALTH_CONSENT_NOT_FOUND", "There is no active health data consent for this application.");
+        }
+        Instant now = clock.instant();
+        active.forEach(r -> r.setWithdrawnAt(now));
+        consents.saveAll(active);
+        healthRows.findById(a.getId()).ifPresent(healthRows::delete);
+        healthRows.flush();
+        UUID providerId = a.getCourse() == null ? null : a.getCourse().getProvider().getId();
+        // No health value in the log (doc 11): the ids come from the target and the actor.
+        activity.record(accountId, ActorRole.USER, providerId, accountId, ActivityActions.APPLICATION_HEALTH_CONSENT_WITHDRAWN,
+                ActivityActions.TARGET_APPLICATION, a.getId(), Map.of());
+        if (providerId != null) {
+            notifier.healthConsentWithdrawn(a, providerId);
+        }
     }
 
     private ApplicationResponse endByApplicant(ApplicationEntity a, ApplicationStatus to) {
@@ -376,6 +411,14 @@ public class ApplicationServiceImpl implements ApplicationService {
         String text = Text.trimToNull(h.supportNeedsText());
         row.setSupportNeedsText(text == null ? null : encryptor.encrypt(text));
         healthRows.saveAndFlush(row);
+    }
+
+    /** The text version of a block that was sent: required (400 VERSION_REQUIRED) and the current one (400 LEGAL_VERSION_OUTDATED). */
+    private void requireVersion(LegalText text, String field, String version) {
+        if (Text.trimToNull(version) == null) {
+            throw bad("VERSION_REQUIRED", "Send " + field + " (the version of the " + text.label() + " the applicant accepted).");
+        }
+        legal.requireCurrent(text, version);
     }
 
     private void saveConsent(ApplicationEntity a, AccountEntity account, ConsentType type, String version, Instant now) {
