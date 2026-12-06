@@ -93,7 +93,7 @@ public class SummaryReportServiceImpl implements SummaryReportService {
     @Transactional
     public ExportFile summary(UUID providerId, LocalDate from, LocalDate to) {
         ProviderEntity provider = access.load(providerId);
-        entitlements.requireStats(providerId, StatsFeature.EXPORTS);
+        entitlements.requireStats(providerId, StatsFeature.REPORT_PDF);
         StatsPeriod period = StatsPeriod.resolve(from, to, clock);
         limiter.check();
 
@@ -111,7 +111,7 @@ public class SummaryReportServiceImpl implements SummaryReportService {
     @Transactional(readOnly = true)
     public ExportFile summaryForJob(UUID providerId, StatsPeriod period) {
         ProviderEntity provider = access.load(providerId);
-        entitlements.requireStats(providerId, StatsFeature.EXPORTS);
+        entitlements.requireStats(providerId, StatsFeature.REPORT_PDF);
         return new ExportFile(render(provider, period), ExportNames.summary(period.from(), period.to()), ExportFile.PDF);
     }
 

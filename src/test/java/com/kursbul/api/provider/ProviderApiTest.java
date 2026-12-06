@@ -45,7 +45,7 @@ class ProviderApiTest extends ProviderTestBase {
         assertThat(jdbc.queryForObject("select role from provider_member where account_id = ?::uuid", String.class, owner.accountId()))
                 .isEqualTo("OWNER");
         assertThat(jdbc.queryForObject("select count(*) from plan_entitlement e join plan p on p.id = e.plan_id where p.code = 'DEFAULT' and e.enabled and e.limit_value is null",
-                Integer.class)).isEqualTo(8);
+                Integer.class)).isEqualTo(10);
     }
 
     @Test

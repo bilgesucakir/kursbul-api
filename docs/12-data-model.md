@@ -465,12 +465,19 @@ Push and email are **sent** from these (an outbox-style job), with retries. Old 
 
 | Table | Columns |
 |---|---|
-| `plan` | id, code (`DEFAULT`, later e.g. `INDIVIDUAL`, `CLUB`), name, active |
-| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `COURSE_SPACE_EVENTS`, `CHAT` …), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
+| `plan` | id, code (`DEFAULT`, `STARTER`, `PRO`, `FREE_PERIOD`; V25), name, active |
+| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
 
 - One `EntitlementService.check(providerId, feature)` used by every gated endpoint.
-- The first release seeds one `DEFAULT` plan with everything enabled.
-- Billing tables (subscriptions, invoices) come later with pricing.
+- V1 seeded one `DEFAULT` plan with everything enabled. V25 seeds `STARTER`, `PRO` and `FREE_PERIOD` (numbers: [27-api-membership.md](27-api-membership.md); open points are placeholders until Q54 is closed).
+
+### `provider_membership` (V25)
+
+A membership bought in a store. id, provider_id (FK, cascade), plan_id, source (`APP_STORE`, `GOOGLE_PLAY`), status (`ACTIVE`, `GRACE`, `EXPIRED`, `REVOKED`), purchased_by_account_id (the payer, Q58; FK set null; never shown), store_original_transaction_id, store_product_id, starts_at, expires_at, grace_expires_at, auto_renew, last_signed_at, created_at, updated_at. Unique (source, store_original_transaction_id). The **free period is not a row**: it is `provider.created_at + kursbul.membership.free-period`.
+
+### `store_notification` (V25)
+
+Idempotency for store notifications: id, source, notification_uuid, notification_type, subtype, received_at, result. Unique (source, notification_uuid). The signed payload is not stored. No card or payment data is stored (the stores handle payment).
 
 ---
 

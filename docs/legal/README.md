@@ -15,8 +15,8 @@ Every text has the version `2026-12-06-taslak` until it is published; the publis
 ## The owner has to fill in (placeholders `[...]`)
 
 1. **Data controller (decided 2026-12-06):** the owner, Bilgesu Çakır, as a real person (no company), named with the brand: `Bilgesu Çakır ("Kursbul")`. No tax number in the texts: for a person it is the T.C. kimlik number, which is never published.
-   - **Address: il / ilçe only for now (owner decision 2026-12-06, test phase).** ⚠️ **Before launch a full postal address is needed** (KVKK written applications must reach it; e-commerce rules ask for a reachable address). Options to ask about later: a virtual office (sanal ofis), the mali müşavir's office address, or the home address. Also ask the mali müşavir whether the vergi muafiyeti belgesi (esnaf muaflığı) covers paid memberships.
-2. ~~Contact addresses~~ **Decided 2026-12-06:** `support@kursbul.app` for KVKK requests and support. ⚠️ The mailbox must exist before launch (e.g. Cloudflare Email Routing to the owner's inbox).
+   - **Address: il / ilçe only for now (owner decision 2026-12-06, test phase).** ⚠️ **Before launch a full postal address is needed** (KVKK written applications must reach it; e-commerce rules ask for a reachable address). Options to ask about later: a virtual office (sanal ofis), the mali müşavir's office address, or the home address. Tax: the owner plans the GVK mükerrer 20/B exemption for app developers (doc 09 Q55), which covers app store earnings; it needs a separate bank account for them (the account given to Apple / Google) and 15% withholding. Confirm with the mali müşavir.
+2. ~~Contact addresses~~ **Decided 2026-12-06:** `support@kursbul.app` for KVKK requests and support. ✅ Set up 2026-12-06: Cloudflare Email Routing forwards it to the owner's inbox; replies go out as "Kursbul Destek" through Brevo SMTP (own SMTP key). One SPF record covers both Cloudflare and Brevo.
 3. **City for disputes** (Kullanım Koşulları, section 11).
 4. **VERBİS:** check whether registration is needed (exemptions depend on employees / balance sheet, but processing special-category data is a reason to check with the lawyer).
 

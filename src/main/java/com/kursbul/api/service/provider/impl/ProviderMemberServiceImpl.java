@@ -9,6 +9,7 @@ import com.kursbul.api.repository.provider.ProviderMemberRepository;
 import com.kursbul.api.repository.provider.ProviderRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
+import com.kursbul.api.service.membership.MembershipService;
 import com.kursbul.api.service.provider.ProviderMemberService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.activitylog.ActivityActions;
@@ -31,9 +32,11 @@ public class ProviderMemberServiceImpl implements ProviderMemberService {
     private final ProviderRepository providers;
     private final ProviderAccess access;
     private final ActivityLogService activity;
+    private final MembershipService membership;
 
     public ProviderMemberServiceImpl(ProviderMemberRepository members, ProviderRepository providers, ProviderAccess access,
-                                     ActivityLogService activity) {
+                                     ActivityLogService activity, MembershipService membership) {
+        this.membership = membership;
         this.members = members;
         this.providers = providers;
         this.access = access;
@@ -66,6 +69,10 @@ public class ProviderMemberServiceImpl implements ProviderMemberService {
             activity.record(Caller.accountId(), access.actorRole(providerId), providerId, accountId,
                     ActivityActions.MEMBER_ROLE_CHANGED, ActivityActions.TARGET_MEMBER, accountId,
                     Map.of("from", oldRole.name(), "to", newRole.name()));
+            // Doc 09 Q58: ownership handed over, so a membership paid by the old owner ends.
+            if (oldRole == ProviderMemberRole.OWNER) {
+                membership.revokeIfPayerLostOwnership(accountId, providerId);
+            }
         }
         return new MemberResponse(accountId, member.getAccount().getFirstName(), member.getAccount().getLastName(),
                 member.getAccount().getEmail(), member.getRole(), member.getCreatedAt());
@@ -91,6 +98,7 @@ public class ProviderMemberServiceImpl implements ProviderMemberService {
         activity.record(Caller.accountId(), actor, providerId, accountId,
                 leaving ? ActivityActions.MEMBER_LEFT : ActivityActions.MEMBER_REMOVED, ActivityActions.TARGET_MEMBER, accountId,
                 Map.of("role", role.name()));
+        membership.revokeIfPayerLostOwnership(accountId, providerId); // Q58: the payer left or was removed
     }
 
     private void lockProvider(UUID providerId) {

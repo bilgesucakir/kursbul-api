@@ -27,6 +27,7 @@ import com.kursbul.api.repository.reference.NeighborhoodRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.image.support.ImageViews;
+import com.kursbul.api.service.membership.EntitlementService;
 import com.kursbul.api.service.location.LocationService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.Text;
@@ -83,13 +84,15 @@ public class LocationServiceImpl implements LocationService {
     private final EntityManager em;
     private final Clock clock;
     private final ImageViews imageViews;
+    private final EntitlementService entitlements;
 
     public LocationServiceImpl(LocationRepository locations, LocationAccessibilityRepository accessibility,
                                LocationTransitStopRepository stops, CourseRepository courses, DistrictRepository districts,
                                NeighborhoodRepository neighborhoods,
                                ProviderAccess access, ActivityLogService activity, EntityManager em, Clock clock,
-                               ImageViews imageViews) {
+                               ImageViews imageViews, EntitlementService entitlements) {
         this.imageViews = imageViews;
+        this.entitlements = entitlements;
         this.locations = locations;
         this.accessibility = accessibility;
         this.stops = stops;
@@ -122,6 +125,7 @@ public class LocationServiceImpl implements LocationService {
         access.requireOwnerOrAdmin(providerId);
         ProviderEntity provider = access.load(providerId);
         Checked c = check(req);
+        entitlements.requireBelowLimit(providerId, com.kursbul.api.entity.plan.enums.FeatureKey.MAX_LOCATIONS, locations.countByProvider_Id(providerId));
         if (locations.countByProvider_Id(providerId) >= MAX_LOCATIONS) {
             throw new ApiException(HttpStatus.CONFLICT, "LOCATION_LIMIT_REACHED", "A provider can have at most 30 locations.");
         }

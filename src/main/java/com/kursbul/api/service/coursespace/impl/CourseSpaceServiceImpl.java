@@ -26,6 +26,7 @@ import com.kursbul.api.repository.coursespace.CourseEventRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.security.ratelimit.RateLimiter;
 import com.kursbul.api.service.activitylog.ActivityLogService;
+import com.kursbul.api.service.membership.EntitlementService;
 import com.kursbul.api.service.coursespace.CourseSpaceReadService;
 import com.kursbul.api.service.coursespace.CourseSpaceService;
 import com.kursbul.api.service.coursespace.support.CourseSpaceNotifier;
@@ -70,11 +71,13 @@ public class CourseSpaceServiceImpl implements CourseSpaceService {
     private final RateLimiter rateLimiter;
     private final RateLimitProperties limits;
     private final Clock clock;
+    private final EntitlementService entitlements;
 
     public CourseSpaceServiceImpl(AnnouncementRepository announcements, CourseEventRepository events, CourseRepository courses,
                                   ApplicationRepository applications, AccountRepository accounts, ProviderAccess access,
                                   CourseSpaceNotifier notifier, CourseSpaceReadService reads, ActivityLogService activity,
-                                  RateLimiter rateLimiter, RateLimitProperties limits, Clock clock) {
+                                  RateLimiter rateLimiter, RateLimitProperties limits, Clock clock, EntitlementService entitlements) {
+        this.entitlements = entitlements;
         this.reads = reads;
         this.announcements = announcements;
         this.events = events;
@@ -175,6 +178,7 @@ public class CourseSpaceServiceImpl implements CourseSpaceService {
     @Transactional
     public EventResponse createEvent(UUID providerId, UUID courseId, EventRequest req) {
         CourseEntity course = writableCourse(providerId, courseId);
+        entitlements.require(providerId, com.kursbul.api.entity.plan.enums.FeatureKey.COURSE_SPACE_EVENTS);
         limitPosts();
         CourseEventEntity e = new CourseEventEntity();
         e.setCourse(course);
@@ -192,6 +196,7 @@ public class CourseSpaceServiceImpl implements CourseSpaceService {
     @Transactional
     public EventResponse updateEvent(UUID providerId, UUID courseId, UUID eventId, EventRequest req) {
         writableCourse(providerId, courseId);
+        entitlements.require(providerId, com.kursbul.api.entity.plan.enums.FeatureKey.COURSE_SPACE_EVENTS);
         CourseEventEntity e = findEvent(providerId, courseId, eventId);
         fill(e, req);
         events.saveAndFlush(e);

@@ -194,3 +194,7 @@ Both public reads (search and course page; **not the map**, see "Courses on a ma
 - A search (page 0 only, successful answers only) writes **one `search_log` row**: the place resolved to ids (city, district), the branch ids, the age and gender filters, the filters used (names and flags only) and the result count. The `q` text is **not stored**, only `hadText`. No latitude or longitude, no account, no IP.
 - A search adds **one impression** per course card shown (batched upsert into `course_daily_counter`). The public course page adds **one page view**.
 - Two public beacons, `POST /courses/{courseId}/events/contact-tap` and `/apply-start`, count the other two steps of the funnel (doc 22). They are public (POST only), 404 for anything not public, and limited per IP (`beacon-per-ip`, 60 per minute).
+
+## Membership (step 10, [doc 27](27-api-membership.md))
+
+While `kursbul.membership.enforce` is on, courses of a provider without a free period or a membership are **not public**: they vanish from search, the map, the public course and provider pages and the saved lists (404 on the pages), and applying to them is 404 `COURSE_NOT_FOUND`. It is one more SQL condition of the visibility rules above (`PublicVisibilitySql`, no extra query per card). Drafts and data are kept; the courses come back with a membership.

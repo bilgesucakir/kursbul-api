@@ -66,6 +66,9 @@ public class MonthlySummaryServiceImpl implements MonthlySummaryService {
                 } else {
                     skipped++;
                 }
+            } catch (com.kursbul.api.exception.ApiException e) {
+                // The plan has no PDF report (doc 27): nothing to send, not a failure.
+                skipped++;
             } catch (RuntimeException e) {
                 failed++;
                 // The provider id and the exception type only: messages can hold addresses or row values.

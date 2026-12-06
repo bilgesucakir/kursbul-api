@@ -78,6 +78,21 @@ kursbul:
     cookies-version: ${LEGAL_COOKIES_VERSION:2026-12-01}
     # The site that serves the pages; the paths (kursbul.legal.terms-path-tr ... cookies-path-en) have defaults in LegalProperties.
     base-url: ${LEGAL_BASE_URL:https://kursbul.app}
+  membership:
+    # Provider membership (docs/27-api-membership.md). Off until launch: every provider then has the PRO entitlements and nothing is gated.
+    enforce: ${MEMBERSHIP_ENFORCE:false}
+    # The free period after a provider is created (doc 09 Q56): an ISO-8601 period.
+    free-period: ${MEMBERSHIP_FREE_PERIOD:P1M}
+  store:
+    apple:
+      # Empty bundle id = Apple purchases are not configured (the Apple endpoints answer 503 STORE_NOT_CONFIGURED).
+      bundle-id: ${APPLE_BUNDLE_ID:}
+      # Production, Sandbox or both (comma separated). Use Sandbox,Production while testing with TestFlight.
+      environments: ${APPLE_ENVIRONMENTS:Production}
+      # App Store product ids per plan, comma separated (empty = the plan cannot be bought yet).
+      products:
+        STARTER: ${APPLE_PRODUCTS_STARTER:}
+        PRO: ${APPLE_PRODUCTS_PRO:}
   images:
     # Cloudflare R2 (docs/setup/r2.md). All five empty = no R2: local profile keeps files in ./local-images, other profiles answer 503.
     endpoint: ${R2_ENDPOINT:}

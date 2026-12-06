@@ -41,7 +41,7 @@ import com.kursbul.api.util.FieldEncryptor;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.provider.ProviderRules;
-import com.kursbul.api.util.search.PublicVisibility;
+import com.kursbul.api.service.search.support.PublicVisibilitySql;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
@@ -92,11 +92,12 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final RateLimitProperties limits;
     private final Clock clock;
     private final LegalService legal;
+    private final PublicVisibilitySql publicSql;
 
     public ApplicationServiceImpl(ApplicationRepository applications, ApplicationHealthRepository healthRows, ConsentRecordRepository consents,
                                   AccountRepository accounts, CourseRepository courses, EntityManager em, ApplicationMapper mapper,
                                   ApplicationNotifier notifier, ActivityLogService activity, FieldEncryptor encryptor,
-                                  RateLimitProperties limits, Clock clock, LegalService legal) {
+                                  RateLimitProperties limits, Clock clock, LegalService legal, PublicVisibilitySql publicSql) {
         this.applications = applications;
         this.healthRows = healthRows;
         this.consents = consents;
@@ -110,6 +111,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         this.limits = limits;
         this.clock = clock;
         this.legal = legal;
+        this.publicSql = publicSql;
     }
 
     // ---------------------------------------------------------------- submit
@@ -324,7 +326,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     /** A course that is not public (draft, archived, inactive provider) answers exactly like one that does not exist. */
     private CourseEntity publicCourse(UUID courseId) {
         Number visible = (Number) em.createNativeQuery("select count(*) from course c join provider p on p.id = c.provider_id where c.id = :id and "
-                + PublicVisibility.COURSE_PUBLIC).setParameter("id", courseId).getSingleResult();
+                + publicSql.coursePublic()).setParameter("id", courseId).getSingleResult();
         if (visible.longValue() == 0) {
             throw new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Course not found.");
         }

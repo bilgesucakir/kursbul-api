@@ -16,7 +16,7 @@ import com.kursbul.api.service.stats.DemandStatsService;
 import com.kursbul.api.service.stats.support.StatsEntitlements;
 import com.kursbul.api.service.stats.support.StatsEntitlements.StatsFeature;
 import com.kursbul.api.util.search.MonthlyPriceSql;
-import com.kursbul.api.util.search.PublicVisibility;
+import com.kursbul.api.service.search.support.PublicVisibilitySql;
 import com.kursbul.api.util.stats.StatsPrivacy;
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -49,8 +49,10 @@ public class DemandStatsServiceImpl implements DemandStatsService {
     private final NamedParameterJdbcTemplate jdbc;
     private final StatsEntitlements entitlements;
     private final Clock clock;
+    private final PublicVisibilitySql publicSql;
 
-    public DemandStatsServiceImpl(NamedParameterJdbcTemplate jdbc, StatsEntitlements entitlements, Clock clock) {
+    public DemandStatsServiceImpl(NamedParameterJdbcTemplate jdbc, StatsEntitlements entitlements, Clock clock, PublicVisibilitySql publicSql) {
+        this.publicSql = publicSql;
         this.jdbc = jdbc;
         this.entitlements = entitlements;
         this.clock = clock;
@@ -148,7 +150,7 @@ public class DemandStatsServiceImpl implements DemandStatsService {
                 + "where c.provider_id = :provider and c.status = 'PUBLISHED' and c.location_mode = 'VENUE' and c.branch_id is not null";
         String others = "select c.branch_id, l.district_id, round(cast(" + MonthlyPriceSql.EXPRESSION + " as numeric), 2) as monthly "
                 + "from course c join provider p on p.id = c.provider_id join location l on l.id = c.location_id " + MonthlyPriceSql.SESSIONS_JOIN + " "
-                + "where " + PublicVisibility.COURSE_PUBLIC + " and c.provider_id <> :provider and c.location_mode = 'VENUE' and c.branch_id is not null "
+                + "where " + publicSql.coursePublic() + " and c.provider_id <> :provider and c.location_mode = 'VENUE' and c.branch_id is not null "
                 + "and exists (select 1 from mine m where m.branch_id = c.branch_id and m.district_id = l.district_id)";
         return jdbc.query("with mine as (" + mine + "), others as (" + others + ") "
                 + "select m.id, m.name, m.branch_id, b.name_tr, m.district_id, d.name as district, m.monthly, "

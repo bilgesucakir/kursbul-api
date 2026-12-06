@@ -104,6 +104,10 @@ Every table is deleted in batches of about 1000 rows per statement, in a loop, e
 
 **Doc conflicts found:** none on the periods (07, 11 and 12 all say 2 years / 90 days). Additions that the docs did not say: chat threads after 2 years (owner decision 2026-12-04), the purge of expired codes, and `COURSE_DELETED`.
 
+## Store purchases (membership, step 10, doc 27)
+
+For a paid membership we store: the provider, the plan, the store transaction ids and product id, the dates, whether it renews, and the **account id of the payer** (needed for the Q58 rule; deleted when the account is deleted, never shown to other managers). We keep a list of processed store notification ids (type and result, not the signed payload). **No card, bank or Apple ID data ever reaches us**: payment happens in the App Store / Google Play. Logs hold no purchase data.
+
 ## Must-haves (draft)
 
 - Privacy notice (*aydınlatma metni*) shown at sign-up and on the application form

@@ -38,7 +38,7 @@ import com.kursbul.api.service.chat.BlockedProviderService;
 import com.kursbul.api.service.dataexport.DataExportService;
 import com.kursbul.api.util.FieldEncryptor;
 import com.kursbul.api.util.activitylog.ActivityActions;
-import com.kursbul.api.util.search.PublicVisibility;
+import com.kursbul.api.service.search.support.PublicVisibilitySql;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -67,6 +67,7 @@ public class DataExportServiceImpl implements DataExportService {
     private final AuthIdentityRepository identities;
     private final NotificationRepository notifications;
     private final JdbcTemplate jdbc;
+    private final PublicVisibilitySql publicSql;
     private final FieldEncryptor encryptor;
     private final AccountSessionService sessions;
     private final BlockedProviderService blocks;
@@ -77,7 +78,8 @@ public class DataExportServiceImpl implements DataExportService {
 
     public DataExportServiceImpl(AccountRepository accounts, AuthIdentityRepository identities, NotificationRepository notifications,
                                  JdbcTemplate jdbc, FieldEncryptor encryptor, AccountSessionService sessions, BlockedProviderService blocks,
-                                 ActivityLogService activity, RateLimiter rateLimiter, RateLimitProperties limits, Clock clock) {
+                                 ActivityLogService activity, RateLimiter rateLimiter, RateLimitProperties limits, Clock clock, PublicVisibilitySql publicSql) {
+        this.publicSql = publicSql;
         this.accounts = accounts;
         this.identities = identities;
         this.notifications = notifications;
@@ -152,7 +154,7 @@ public class DataExportServiceImpl implements DataExportService {
                 """, (rs, n) -> new CourseSpaceRead(rs.getString("item_type"), rs.getObject("item_id", UUID.class), instant(rs, "read_at")),
                 accountId, accountId);
 
-        List<SavedCourse> savedCourseList = jdbc.query("select sc.course_id, c.name, sc.saved_at, (" + PublicVisibility.COURSE_PUBLIC + ") as visible "
+        List<SavedCourse> savedCourseList = jdbc.query("select sc.course_id, c.name, sc.saved_at, (" + publicSql.coursePublic() + ") as visible "
                 + "from saved_course sc join course c on c.id = sc.course_id join provider p on p.id = c.provider_id "
                 + "where sc.account_id = ? order by sc.saved_at desc, sc.course_id", (rs, n) -> new SavedCourse(rs.getObject("course_id", UUID.class), rs.getString("name"), instant(rs, "saved_at"), rs.getBoolean("visible")), accountId);
 

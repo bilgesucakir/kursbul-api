@@ -44,5 +44,7 @@ public record RateLimitProperties(
         @DefaultValue("120") int savedCoursesPerAccountPerMinute,
         @DefaultValue("30") int geocodePerAccountPerHour,
         @DefaultValue("60") int transitSuggestionsPerAccountPerHour,
-        @DefaultValue("60") int imageUploadsPerAccountPerHour) {
+        @DefaultValue("60") int imageUploadsPerAccountPerHour,
+        @DefaultValue("120") int storeNotificationsPerIp,
+        @DefaultValue("30") int membershipPurchasesPerAccountPerHour) {
 }

@@ -11,6 +11,7 @@ import com.kursbul.api.security.ratelimit.RateLimiter;
 import com.kursbul.api.service.savedcourse.SavedCourseService;
 import com.kursbul.api.service.search.support.CourseCardQueries;
 import com.kursbul.api.service.search.support.PublicVisibilityChecker;
+import com.kursbul.api.service.search.support.PublicVisibilitySql;
 import com.kursbul.api.util.search.PublicVisibility;
 import java.time.Clock;
 import java.time.Duration;
@@ -40,13 +41,15 @@ public class SavedCourseServiceImpl implements SavedCourseService {
     private final NamedParameterJdbcTemplate jdbc;
     private final CourseCardQueries cards;
     private final PublicVisibilityChecker visibility;
+    private final PublicVisibilitySql publicSql;
     private final RateLimiter rateLimiter;
     private final RateLimitProperties rateLimits;
     private final SavedCoursesProperties settings;
     private final Clock clock;
 
     public SavedCourseServiceImpl(NamedParameterJdbcTemplate jdbc, CourseCardQueries cards, PublicVisibilityChecker visibility,
-                                  RateLimiter rateLimiter, RateLimitProperties rateLimits, SavedCoursesProperties settings, Clock clock) {
+                                  RateLimiter rateLimiter, RateLimitProperties rateLimits, SavedCoursesProperties settings, Clock clock, PublicVisibilitySql publicSql) {
+        this.publicSql = publicSql;
         this.jdbc = jdbc;
         this.cards = cards;
         this.visibility = visibility;
@@ -93,7 +96,7 @@ public class SavedCourseServiceImpl implements SavedCourseService {
     public PageResponse<SavedCourseResponse> list(UUID accountId, int page, int size) {
         MapSqlParameterSource p = new MapSqlParameterSource("account", accountId).addValue("limit", size).addValue("offset", (long) page * size);
         String visible = " from saved_course sc join course c on c.id = sc.course_id join provider p on p.id = c.provider_id "
-                + "where sc.account_id = :account and " + PublicVisibility.COURSE_PUBLIC;
+                + "where sc.account_id = :account and " + publicSql.coursePublic();
         Long total = jdbc.queryForObject("select count(*)" + visible, p, Long.class);
         long count = total == null ? 0 : total;
 
@@ -125,7 +128,7 @@ public class SavedCourseServiceImpl implements SavedCourseService {
     @Transactional(readOnly = true)
     public SavedCourseIdsResponse ids(UUID accountId) {
         List<UUID> ids = jdbc.queryForList("select sc.course_id from saved_course sc join course c on c.id = sc.course_id "
-                + "join provider p on p.id = c.provider_id where sc.account_id = :account and " + PublicVisibility.COURSE_PUBLIC
+                + "join provider p on p.id = c.provider_id where sc.account_id = :account and " + publicSql.coursePublic()
                 + " order by sc.saved_at desc, sc.course_id", new MapSqlParameterSource("account", accountId), UUID.class);
         return new SavedCourseIdsResponse(ids);
     }
