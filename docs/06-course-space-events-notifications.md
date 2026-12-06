@@ -70,7 +70,7 @@ Technical note for later: push on iOS uses APNs and on Android FCM (FCM can cove
 - **Unread badges** and a **push notification** for new messages (both directions), plus a web notification for providers.
 - **Block and report:** a user can block a provider and vice versa, and either can report a message to the admin.
 - Rate limits on sending (anti-spam), and maximum message length.
-- **KVKK:** messages are personal data. Only the two sides (and the admin, for a report) can read them. They're deleted when the user deletes their account (or anonymised on the provider side), and kept out of logs. Retention to be decided.
+- **KVKK:** messages are personal data. Only the two sides and the Kursbul admin can read them. **Owner decision 2026-12-06 (web admin-panel.md A5):** the admin may read conversations per course and per provider, not only through a report; **not built**: needs the admin routes (doc 23), every opened thread logged, and the Aydınlatma Metni (docs/legal) must say that Kursbul staff can read messages for support and safety **before** it is built. Until then the rule stays: the admin reads messages only through a report. They're deleted when the user deletes their account (or anonymised on the provider side), and kept out of logs. Retention to be decided.
 - **Technical (phase 3):** start simple with REST + **polling** (or Server-Sent Events) and push notifications. WebSockets only if needed. Record "message sent" in the activity log without the message text.
 - The provider sees **response time** for chats as well (doc 10).
 
