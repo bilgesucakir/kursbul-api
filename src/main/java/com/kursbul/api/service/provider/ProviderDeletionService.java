@@ -17,4 +17,10 @@ public interface ProviderDeletionService {
 
     /** Failed attempts are saved (noRollbackFor), so five wrong codes really kill the code. */
     void delete(UUID providerId, DeleteProviderRequest request, String ip);
+
+    /**
+     * The same deletion (applications deleted and their users told, activity log, the provider row and its cascade) without the owner
+     * check and re-authentication, for the platform admin (doc 23, admin panel A2). 404 PROVIDER_NOT_FOUND. The caller logs it.
+     */
+    void deleteWithoutReauthentication(UUID providerId);
 }

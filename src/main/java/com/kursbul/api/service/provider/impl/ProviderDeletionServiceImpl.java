@@ -107,7 +107,20 @@ public class ProviderDeletionServiceImpl implements ProviderDeletionService {
         rateLimiter.check("code-account", accountId.toString(), limits.codeAttemptPerAccount(), limits.codeAttemptWindow());
         access.load(providerId);
         reauthenticate(accountId, request);
+        remove(providerId);
+        activity.record(accountId, ActorRole.OWNER, null, null, ActivityActions.PROVIDER_DELETED,
+                ActivityActions.TARGET_PROVIDER, providerId, Map.of());
+    }
 
+    /** The admin's deletion (doc 23): the same steps without the owner check and re-authentication. The caller is an admin and logs it. */
+    @Override
+    @Transactional
+    public void deleteWithoutReauthentication(UUID providerId) {
+        access.load(providerId);
+        remove(providerId);
+    }
+
+    private void remove(UUID providerId) {
         // Doc 07: the applications to its courses go with the provider, and the affected users are told. They are deleted
         // explicitly, before the courses (course_id is ON DELETE SET NULL, so the cascade would leave them behind).
         List<UUID> affected = applications.findAccountIdsWithApplicationsAt(providerId,
@@ -116,8 +129,6 @@ public class ProviderDeletionServiceImpl implements ProviderDeletionService {
         affected.forEach(applicationNotifier::providerDeleted);
         activityLog.deleteAllForProvider(providerId);
         providers.deleteProvider(providerId);
-        activity.record(accountId, ActorRole.OWNER, null, null, ActivityActions.PROVIDER_DELETED,
-                ActivityActions.TARGET_PROVIDER, providerId, Map.of());
     }
 
     private void reauthenticate(UUID accountId, DeleteProviderRequest request) {
