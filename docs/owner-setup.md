@@ -148,3 +148,4 @@ Not now, listed so nothing is forgotten:
 1. Set the legal text versions in Render (`LEGAL_*_VERSION`) to the publication date, and fill in [YAYIN TARİHİ] in the texts.
 2. Turn on `MEMBERSHIP_ENFORCE=true` in Render when paid plans start.
 3. Publish the legal pages on kursbul.app (the footer links point there).
+4. **Delete the demo data** before the launch database is used: run `tools/demo-seed/cleanup.sql` (see its README). The launch database is a new one, so this only matters if the test database becomes the live one. Also delete the test accounts you made for it (bilgesucakir+kurum… / +veli…).
