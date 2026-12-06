@@ -62,7 +62,7 @@ Bu Koşulları değiştirebiliriz. Yeni sürüm Platform'da yayımlanır. Esasl�
 
 ## 11. Uygulanacak hukuk ve uyuşmazlıkların çözümü
 
-Bu Koşullara Türkiye Cumhuriyeti hukuku uygulanır. Tüketici uyuşmazlıklarında, kanunda belirlenen parasal sınırlar dahilinde Tüketici Hakem Heyetleri, bu sınırları aşan uyuşmazlıklarda Tüketici Mahkemeleri; diğer uyuşmazlıklarda **İstanbul Anadolu** mahkemeleri ve icra daireleri yetkilidir.
+Bu Koşullara Türkiye Cumhuriyeti hukuku uygulanır. Tüketici uyuşmazlıklarında, kanunda belirlenen parasal sınırlar dahilinde Tüketici Hakem Heyetleri, bu sınırları aşan uyuşmazlıklarda Tüketici Mahkemeleri; diğer uyuşmazlıklarda **İstanbul** mahkemeleri ve icra daireleri yetkilidir.
 
 ## 12. İletişim
 

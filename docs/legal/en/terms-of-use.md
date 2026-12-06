@@ -62,7 +62,7 @@ We may change these Terms. The new version is published on the Platform. For mat
 
 ## 11. Governing law and disputes
 
-These Terms are governed by the law of the Republic of Türkiye. For consumer disputes, Consumer Arbitration Committees have jurisdiction within the monetary limits set by law and Consumer Courts above those limits; for other disputes, the courts and enforcement offices of **İstanbul Anadolu** have jurisdiction.
+These Terms are governed by the law of the Republic of Türkiye. For consumer disputes, Consumer Arbitration Committees have jurisdiction within the monetary limits set by law and Consumer Courts above those limits; for other disputes, the courts and enforcement offices of **Istanbul** have jurisdiction.
 
 ## 12. Contact
 
