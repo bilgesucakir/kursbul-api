@@ -161,7 +161,7 @@ public final class EmailTemplates {
             case REJECTED -> course + " kursuna başvurunuz sonuçlandı. Ayrıntılar uygulamada \"Başvurularım\" bölümünde.";
             case REMOVED -> course + " kursundaki kaydınız sağlayıcı tarafından sonlandırıldı. Ayrıntılar uygulamada \"Başvurularım\" bölümünde.";
             case NEW_APPLICATION -> course + " kursunuza yeni bir başvuru geldi. Başvuruyu uygulamada inceleyebilirsiniz.";
-            case NEW_MESSAGE -> "Kursbul'ta yeni bir mesajınız var. Okumak ve yanıtlamak için uygulamayı açın.";
+            case NEW_MESSAGE -> "Kursbul'da yeni bir mesajınız var. Okumak ve yanıtlamak için uygulamayı açın.";
         };
         String en = switch (e.kind()) {
             case SUBMITTED -> "Your application to " + course + " was received. Follow it under \"My applications\" in the app.";
