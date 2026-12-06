@@ -80,7 +80,18 @@ public class AccountDeletionServiceImpl implements AccountDeletionService {
         accounts.findById(accountId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "NOT_FOUND", "Not found."));
 
         reauthenticate(accountId, request);
+        remove(accountId);
+    }
 
+    /** The admin's deletion (doc 23): the same steps without re-authentication. The caller checks that it is an admin. */
+    @Override
+    @Transactional
+    public void deleteWithoutReauthentication(UUID accountId) {
+        accounts.findById(accountId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ACCOUNT_NOT_FOUND", "Account not found."));
+        remove(accountId);
+    }
+
+    private void remove(UUID accountId) {
         if (!members.findProviderIdsWhereSoleOwner(accountId, ProviderMemberRole.OWNER).isEmpty()) {
             throw new ApiException(HttpStatus.CONFLICT, "SOLE_PROVIDER_OWNER",
                     "You are the only owner of a provider. Hand over the ownership before deleting your account.");

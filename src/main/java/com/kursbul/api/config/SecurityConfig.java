@@ -120,7 +120,8 @@ public class SecurityConfig {
         if (!origins.isEmpty()) {
             CorsConfiguration config = new CorsConfiguration();
             config.setAllowedOrigins(origins);
-            config.setAllowedMethods(List.of("GET", "POST", "PUT", "DELETE", "OPTIONS"));
+            // PATCH: the admin edits (doc 23 section 6), called from the web admin panel.
+            config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
             config.setAllowedHeaders(List.of("Authorization", "Content-Type"));
             config.setExposedHeaders(List.of("Content-Disposition")); // the file name of the exports (doc 24)
             config.setAllowCredentials(false);

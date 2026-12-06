@@ -159,8 +159,8 @@ class AdminReadTest extends AdminTestBase {
         assertThat(errorCode("POST", admin, A + "/accounts/lookup", "{}", 400)).isEqualTo("VALIDATION_FAILED");
         // There is no way to list accounts.
         assertThat(errorCode("POST", admin, A + "/accounts/lookup", "{\"email\":\"" + email + "\",\"page\":0}", 400)).isEqualTo("INVALID_REQUEST");
-        // The old GET variant is gone: an email in the URL is never accepted.
-        assertThat(call("GET", admin, A + "/accounts?email=" + email, null).getResponse().getStatus()).isIn(404, 405);
+        // The old GET variant is gone: an email in the URL is never accepted (the account list of doc 23 section 7 refuses unknown parameters).
+        assertThat(errorCode("GET", admin, A + "/accounts?email=" + email, null, 400)).isEqualTo("INVALID_REQUEST");
 
         // Logged: found or not, never the email itself.
         List<Map<String, Object>> rows = logRows("ADMIN_ACCOUNT_LOOKUP", user.accountId());

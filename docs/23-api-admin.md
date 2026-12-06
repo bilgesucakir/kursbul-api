@@ -2,6 +2,8 @@
 
 Status: built (branch `feature/admin`, API step 9b). Requirements: [11-activity-log.md](11-activity-log.md) ("admin sees everything", "moderation actions, logins to admin tools"), [21-api-chat-and-reports.md](21-api-chat-and-reports.md) (reports), [09-open-questions.md](09-open-questions.md) Q9 (moderation: none before publishing, the admin handles reports) and Q62 (`provider.active`), [07-privacy-kvkk.md](07-privacy-kvkk.md). Schema: [12-data-model.md](12-data-model.md) (`report`, `activity_log`); migrations **V16** (`report.resolution_note`) and **V17** (`course.admin_hold_at`, `admin_hold_note`). Code: the area `admin` (`controller/admin`, `service/admin` + `service/admin/impl`, `dto/admin`, `AdminRateLimitConfig` in `config`), the two `Session` and `ActivityActions` additions below. **Not in scope:** exports (Excel / PDF), admin stats, plan gating, notifying the people an action concerns.
 
+**Admin panel step (branch `feature/admin-panel-routes`, 2026-12-06):** sections 6 and 7 below add the routes the web admin panel needs (web `kursbul-vue-ui/docs/admin-panel.md` sections 3, 8, 9; owner decisions A1, A2, A3, A6, A7 of 2026-12-06). No migration. Code: `AdminManageController` + `AdminEditService` / `AdminDeletionService`, `AdminDirectoryController` + `AdminDirectoryService`, `service/admin/support/AdminPatcher`; `AccountDeletionService` and `ProviderDeletionService` gained `deleteWithoutReauthentication` (the same deletion, used by the admin). CORS now allows `PATCH`. **Still not built from that list:** admin 2FA (A4, own step), reading conversations per course or provider (A5: needs the Aydınlatma Metni and docs 06 / 07 changed first), the provider, course, image and membership lists, the admin course view, the counts on the account view, "add a Diğer name to the fixed list".
+
 Every route lives under **`/api/v1/admin/...`**, needs a logged-in account of type **`ADMIN`** with a verified email, and is checked with `@PreAuthorize("@access.isAdmin()")` on the controller class. The role comes from the database on each request (doc 13). A `USER` or `PROVIDER_MANAGER` (also the owner of the provider named in the path) gets **403 `FORBIDDEN`**, no token **401**; an unknown id is **404** for an admin. JSON only, unknown fields are 400 `INVALID_REQUEST`, no `/me`. The existing routes keep their behaviour: an admin can still read a provider (`GET /providers/{id}`) and an account (`GET /accounts/{id}`) as before, and is still 403 on chat, applications, stats and the provider history (nothing was widened).
 
 ## How an admin account comes to exist
@@ -73,10 +75,52 @@ Every action and single view below writes an entry in the **same transaction** (
 | `ADMIN_COURSE_UNPUBLISHED` (sets the hold), `ADMIN_COURSE_HOLD_RELEASED` | COURSE | yes | `note` if given |
 | `ADMIN_ACCOUNT_SUSPENDED` / `ADMIN_ACCOUNT_REACTIVATED` | ACCOUNT | no | `note` if given |
 | `ADMIN_MESSAGE_REMOVED` | MESSAGE | yes (hidden from the provider's history like all message targets, doc 22) | `note` if given |
+| `ADMIN_EDITED` (section 6) | ACCOUNT, PROVIDER, LOCATION or COURSE | yes for PROVIDER, LOCATION, COURSE; no for ACCOUNT (subject = the account) | `fields` (the names of the changed fields, never their values) and `note` |
+| `ADMIN_ACCOUNT_DELETED` | ACCOUNT | no, and **no subject**: the entry must survive the deletion it records | `note` if given |
+| `ADMIN_PROVIDER_DELETED` | PROVIDER | **no** (the provider's log is deleted with it) | `note` if given |
+| `ADMIN_COURSE_DELETED` | COURSE | yes | `note` if given |
+| `ADMIN_PLAN_CHANGED` | PROVIDER_MEMBERSHIP | yes | `from`, `to` (plan codes) and `note` |
+| `ADMIN_ACCOUNTS_LISTED` (section 7, A1) | ACCOUNT, no id | no | `page`, `type`, `status`, `nameSearch` (true / false: **never the searched text**), `results` |
+| `ADMIN_APPLICATIONS_LISTED` | APPLICATION, no id | no | `page`, `status`, `courseId`, `providerId`, `results` |
+| `ADMIN_APPLICATION_VIEWED` | APPLICATION | no (the team does not see the admin reading) ; subject = the applying account | none |
+
+The owner's own service writes its usual entry too when an admin edits or deletes through it (`COURSE_UPDATED`, `PROVIDER_UPDATED`, `LOCATION_UPDATED`, `ACCOUNT_PROFILE_UPDATED`, `COURSE_DELETED`, with actor role ADMIN), as before when an admin used the provider routes; `ADMIN_EDITED` / `ADMIN_*_DELETED` add the note. The edit, plan and course-deletion notes are **shown to the provider's team** ("Kursbul tarafından düzenlendi" in the web), so they are written for them.
 
 **The note of an action that is scoped to a provider (deactivate, activate, unpublish, release-hold) is shown to that provider's team** in its history (doc 22: admins show as kind `ADMIN`, no id, but the details are returned), so write it for them ("price is misleading", not a name). That is deliberate: the provider learns why. The notes of the other actions stay internal.
 
 Subject accounts: account actions and views set the target account as `subject_account_id`, so the entries disappear with that account's deletion (doc 11 / 07 rule). Report entries have no subject (the log holds only the report id and the target id). **Not logged:** reading the activity log itself (it would log its own reads), the report queue list. The 2-year cleanup job of doc 11 still does not exist.
+
+## 6. Edits, deletions and the plan switch (admin panel A7, A2, A3)
+
+| Endpoint | Answer |
+|---|---|
+| `PATCH /admin/accounts/{accountId}` `{note, changes}` | 200 the admin account view. Fields: `firstName`, `lastName`, `phone`, `homeCityId`, `homeDistrictId`, `homeNeighborhoodId`, `language`: what the person edits themself (doc 13). **Never `email`** (400 `UNKNOWN_FIELD`: it changes only through the person's own email-change flow with the code); `birthDate` neither (the person cannot change it either). An admin account (also oneself) is 409 `ADMIN_ACCOUNT_PROTECTED` |
+| `PATCH /admin/providers/{providerId}` `{note, version, changes}` | 200 `ProviderResponse` (doc 15). Every field of the owner's `ProviderRequest` |
+| `PATCH /admin/providers/{providerId}/locations/{locationId}` `{note, version, changes}` | 200 `LocationResponse`. Every field of `LocationRequest`; the location is looked up **together with the provider of the path** (another provider's location: 404) |
+| `PATCH /admin/courses/{courseId}` `{note, version, changes}` | 200 `CourseResponse` (doc 16). Every field of `CourseRequest`. The admin hold is not touched. **Course discount (İndirim, doc 16, planned):** the `discountType` / `discountValue` / `discountEndsAt` columns do not exist yet, so a discount field here is 400 `UNKNOWN_FIELD` today. When they are built in `CourseRequest` / `CourseResponse` (with `INVALID_DISCOUNT`, `DISCOUNT_INCONSISTENT`, `DISCOUNT_ON_FREE_COURSE` in the course rules), they join this edit: the only change needed here is to copy them into the base request in `AdminEditServiceImpl.editCourse`; the rules then apply to the admin exactly as to the provider. Sponsor promotions (Kampanya, doc 28) are a separate thing and never part of a course edit |
+| `DELETE /admin/accounts/{accountId}` `{note?}` | 200 `{id, targetType, removed {applications, conversations}}`. The person's own deletion (doc 07: listeners, Apple revoke, membership Q58, the account's log, the row and its cascade) **without the re-authentication**. 409 `ADMIN_ACCOUNT_PROTECTED` (an admin, also oneself), 409 `SOLE_PROVIDER_OWNER` (delete or hand over the provider first) |
+| `DELETE /admin/providers/{providerId}` `{note?}` | 200 `{…, removed {courses, locations, applications, conversations}}`. The owner's own deletion (doc 07: applications deleted and their users told, the provider's log, courses, locations, pictures queued for R2, threads, invitations); the managers' accounts stay |
+| `DELETE /admin/courses/{courseId}` `{note?}` | 200 `{…, removed {}}`. The provider's own deletion: 409 `COURSE_HAS_APPLICATIONS` when it has applications (unpublish or archive it instead, doc 16) |
+| `POST /admin/providers/{providerId}/membership/plan` `{plan, note}` | 200 the admin provider view. `plan` is `STARTER` or `PRO` (else 400 `VALIDATION_FAILED`). Changes the plan of the **running** (ACTIVE or GRACE) membership row; dates, source and payer stay. 409 `NO_RUNNING_MEMBERSHIP` (free period or nothing: there is no admin grant, Q57), 409 `PLAN_ALREADY_SET` |
+
+**How an edit works (decision).** `changes` holds only the fields to change, named as in the owner's request; a field sent as `null` is cleared. The server reads the object through the owner's service, writes it as the owner's request, lays `changes` over it (`AdminPatcher`), validates the result with the request's own constraints and saves it **through the owner's service**, so every rule of doc 13 / 15 / 16 applies unchanged (type rules, location checks, pins, optimistic locking with `version`: 409 `STALE_VERSION`). Errors: `note` missing, blank or over 500 characters 400 `VALIDATION_FAILED`; a name that is not a field of the request, or `version` inside `changes`, 400 `UNKNOWN_FIELD`; `changes` not an object 400 `INVALID_REQUEST`; nothing would change 409 `NO_CHANGES`; the owner's own codes (for example 400 `TRYOUT_SPORTS_ONLY`) as they are. Why a merge and not a full `PUT`: the panel edits one section at a time, and the log should name exactly the fields the admin changed.
+
+**Plan switch (decision).** Only to fix a problem (A3), for example a store purchase that arrived with the wrong product. The next store notification for that purchase sets the plan from the store's product again: the store stays the source of truth. Creating a membership by hand stays impossible.
+
+**Deletion (decision).** The deletion entries are written after the deletion, with no subject and (account, provider) no provider scope, so they survive the log clean-up that the deletion itself does. Softer actions (suspend, deactivate, unpublish) come first in the panel; the API does not force that order.
+
+## 7. Lists and counts (admin panel 3.1, 3.3, 3.6, 3.9)
+
+| Endpoint | Answer |
+|---|---|
+| `GET /admin/overview` | 200 `{accountsByType {USER, PROVIDER_MANAGER, ADMIN}, accountsByStatus {ACTIVE, DISABLED}, providers {active, inactive, noActiveManager}, coursesByStatus {DRAFT, PUBLISHED, ARCHIVED}, coursesOnAdminHold, applicationsLast30Days, openReports}`. Counts only. `noActiveManager`: active providers whose managers are all suspended (hidden from the public, doc 18). Not logged |
+| `GET /admin/accounts?type=&status=&q=&page=&size=` | 200 page of `{id, accountType, status, firstName, lastName, emailVerified, createdAt}`, newest first. **No email, phone or birth date** (A1). Any other query parameter (such as `email` or `phone`) is 400 `INVALID_REQUEST`, never silently ignored, so contact data cannot be put in the URL. `q` (up to 100 characters) is a "contains" on "first last", Turkish-folded (below), `%` and `_` are plain characters. **Every page is logged** (`ADMIN_ACCOUNTS_LISTED`, without the searched text) |
+| `GET /admin/applications?status=&courseId=&providerId=&type=&from=&to=&page=&size=` | 200 page of `{id, status, courseId, courseType, courseName, providerId, providerName, accountId, applicantFirstName, applicantLastName, submittedAt, updatedAt}`, newest first. `from` / `to` are local days (Istanbul) of `submittedAt`, `to` before `from` is 400 `INVALID_PERIOD`. No contact or health data. Every page is logged |
+| `GET /admin/applications/{applicationId}` | 200 every answer of the form (applicant with phone, guardian, notes, tryout, rejection, removal, the times) **except the health data** (height, weight, support needs; owner decision A6, 2026-12-06: **the admin never sees it**. The answer has no field for it and the health row is never read). **Logged** (`ADMIN_APPLICATION_VIEWED`). 404 `APPLICATION_NOT_FOUND` |
+| `GET /admin/branches` | 200 `{types [{type, courseCount, publishedCount, categories [{id, slug, nameTr, nameEn, active, courseCount, publishedCount, branches [{…, subBranches [{…}]}]}]}], uncategorized []}`: all five types, inactive entries included. `courseCount` counts courses of every status |
+| `GET /admin/custom-branches?type=&page=&size=` | 200 page of `{name, type, courseCount, publishedCount}`: the "Diğer" names (`course.custom_branch_name`), grouped per type, most used first (`size` default 50) |
+
+**Turkish letters (decision, 2026-12-06).** Storing is plain UTF-8 and was never a problem. Matching is: Postgres `lower()` / `ilike` follow the database locale, so "ZIPZIP" lower-cases to "zipzip", not "zıpzıp", and "Işık" is not found by "ISIK". The name search and the "Diğer" grouping therefore use **`fold_tr`** (V11, the function the public search already uses; its Java twin is `Text.fold`): İ, I, ı → i, and ş, ğ, ü, ö, ç, â, î, û → s, g, u, o, c, a, i, u, then lower case. So "Işıkçı", "IŞIKÇI", "isikci" and "işikçi" find the same person, and "Zıpzıp Şişe", "ZIPZIP ŞİŞE" and "zipzip sise" are one "Diğer" name. The price: names that differ only in those letters fall together ("Çan" and "Can"), the same as in the public search.
 
 ## 5. Rate limit
 
@@ -86,11 +130,11 @@ Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-ac
 
 | Status | Codes |
 |---|---|
-| 400 | `VALIDATION_FAILED` (note too long, blank email, size / page), `INVALID_REQUEST` (unknown field or enum value, bad uuid, missing `email`), `INVALID_PERIOD` |
+| 400 | `VALIDATION_FAILED` (note too long, missing or blank where required, blank email, size / page, plan not STARTER / PRO), `INVALID_REQUEST` (unknown field or enum value, bad uuid, missing `email`, `changes` not an object), `UNKNOWN_FIELD` (a field in `changes` that cannot be edited), `INVALID_PERIOD`, and the owner's own rule codes on an edit |
 | 401 | no or invalid token |
 | 403 | `FORBIDDEN` (not an admin), `EMAIL_NOT_VERIFIED` |
-| 404 | `REPORT_NOT_FOUND`, `PROVIDER_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `COURSE_NOT_FOUND`, `MESSAGE_NOT_FOUND` |
-| 409 | `REPORT_NOT_OPEN`, `PROVIDER_ALREADY_ACTIVE`, `PROVIDER_ALREADY_INACTIVE`, `ACCOUNT_ALREADY_SUSPENDED`, `ACCOUNT_NOT_SUSPENDED`, `ADMIN_ACCOUNT_PROTECTED`, `INVALID_COURSE_STATE`, `COURSE_NOT_ON_HOLD`, `MESSAGE_ALREADY_REMOVED` |
+| 404 | `REPORT_NOT_FOUND`, `PROVIDER_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `COURSE_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `APPLICATION_NOT_FOUND`, the location's own 404 |
+| 409 | `REPORT_NOT_OPEN`, `PROVIDER_ALREADY_ACTIVE`, `PROVIDER_ALREADY_INACTIVE`, `ACCOUNT_ALREADY_SUSPENDED`, `ACCOUNT_NOT_SUSPENDED`, `ADMIN_ACCOUNT_PROTECTED`, `INVALID_COURSE_STATE`, `COURSE_NOT_ON_HOLD`, `MESSAGE_ALREADY_REMOVED`, `NO_CHANGES`, `STALE_VERSION`, `SOLE_PROVIDER_OWNER`, `COURSE_HAS_APPLICATIONS`, `NO_RUNNING_MEMBERSHIP`, `PLAN_ALREADY_SET` |
 | 429 | `TOO_MANY_REQUESTS` |
 
 ## Decisions where the docs were silent
@@ -105,11 +149,14 @@ Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-ac
 
 ## Not built
 
-- Exports, admin stats, notifications about moderation, an appeal flow, a bulk action, deleting an account or a provider on request (the owner's own deletion flows exist; deletion by an admin does not).
-- Creating or removing an admin through the API (SQL only, see above), two-factor authentication for admins (worth adding before the admin web tool is used on the live system).
-- Listing or searching accounts (by design), a user-side or provider-side view of what the admin did beyond the provider history entries.
+- Exports, admin stats, notifications about moderation (nobody is told about an admin edit or deletion either, except the provider's history and the users of a deleted provider's applications), an appeal flow, a bulk action.
+- Creating or removing an admin through the API (SQL only, see above), **two-factor authentication for admins** (owner decision A4: yes, before the admin panel is used on the live system; its own step).
+- Reading conversations per course or provider (A5): waits for docs 06 / 07 and the Aydınlatma Metni to say that Kursbul staff can read messages for support and safety.
+- Course discount fields (İndirim, doc 16) in `PATCH /admin/courses/{id}`: they join the edit when the discount itself is built (see section 6).
+- From the web panel spec: the provider, course, image and membership lists, the admin course view, the counts on the account view, "add a Diğer name to the fixed list". A user-side view of what the admin did (beyond the provider history entries).
+- The application status history (the activity log holds it; the admin filters `targetId`).
 - The 2-year activity-log cleanup job and a retention rule that keeps admin entries longer (doc 11 leaves it open).
 
 ## Tests
 
-`AdminReportsTest` (queue order and filters, detail per target type with the message window from one thread only, resolve / dismiss, 409, note limits, log), `AdminModerationTest` (provider switch against search, pages, beacons and chat; suspension against tokens, refresh and login, self and admin protection; course takedown, hold blocks publish, release; message removal), `AdminReadTest` (activity filters, exact email, account and provider views, view logging, admin login), `AdminAccessMatrixTest` (every admin route: 401, 403 for users and managers with no change, 404 for an admin; the route list is compared with the registered routes), `AdminRateLimitTest`.
+`AdminReportsTest` (queue order and filters, detail per target type with the message window from one thread only, resolve / dismiss, 409, note limits, log), `AdminModerationTest` (provider switch against search, pages, beacons and chat; suspension against tokens, refresh and login, self and admin protection; course takedown, hold blocks publish, release; message removal), `AdminReadTest` (activity filters, exact email, account and provider views, view logging, admin login), `AdminAccessMatrixTest` (every admin route: 401, 403 for users and managers with no change, 404 for an admin; the route list is compared with the registered routes), `AdminRateLimitTest`, `AdminManageTest` (edits change only the sent fields, owner rules, stale version, body checks, email never, admin protected, location under the wrong provider 404, the three deletions with their refusals and surviving log entries, plan switch), `AdminDirectoryTest` (overview, account list without contact data and logged without the search text, Turkish folding, applications without health data and logged, branch and "Diğer" counts). `IdorMatrixTest` covers the new id routes (403 for everyone else, also the owner of the id).

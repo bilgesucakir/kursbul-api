@@ -52,6 +52,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * saved courses       accounts/{a}/saved-courses GET . /ids GET . /{courseId} PUT,DELETE
  * exports (step 9c)     providers/{p}/courses/{course}/exports/applicants.xlsx GET . providers/{p}/exports/stats.xlsx GET . providers/{p}/exports/summary.pdf GET
  * membership (step 10)   providers/{p}/membership GET (any manager) . providers/{p}/membership/apple POST (owner only). POST store/apple/notifications is public (signature only)
+ * admin panel step       admin/applications/{app} GET . admin/accounts/{a} PATCH,DELETE . admin/providers/{p} PATCH,DELETE . admin/providers/{p}/locations/{loc} PATCH .
+ *                        admin/courses/{course} PATCH,DELETE . admin/providers/{p}/membership/plan POST (admins only; every admin route is also in AdminAccessMatrixTest)
  * provider-invitations/accept (a token, no id) and POST /providers (no id) are only checked for "401 without a token".
  * The reference data has no owner and is public since 2026-12-05 (doc 14): checked for "200 / 404 without a token".
  * GET /legal/versions has no owner either and is public (docs/26): checked for "200 without a token".
@@ -1519,5 +1521,52 @@ class IdorMatrixTest extends ProviderTestBase {
         }
         assertThat(problems).isEmpty();
         assertThat(imageSnapshot()).isEqualTo(before);
+    }
+
+    /**
+     * Admin panel step (doc 23 sections 6 and 7): the admin routes that take an id are refused for everyone but an admin, also for the
+     * owner of the very id (B on B's account, owner2 on P2); nothing changes. An admin's location edit looks the location up together
+     * with the provider of the path: P1's id with P2's location is 404 and P2 is untouched.
+     */
+    @Test
+    void theAdminPanelRoutesWithIdsAreAdminOnlyAndALocationIsLookedUpWithItsProvider() throws Exception {
+        String accountBefore = accountSnapshot(userB);
+        String p1Before = providerSnapshot(p1);
+        String p2Before = providerSnapshot(p2);
+        String application = p2.applicationId() != null ? p2.applicationId() : UUID.randomUUID().toString();
+        String edit = "{\"note\":\"x\",\"version\":0,\"changes\":{\"name\":\"Hacked\"}}";
+        List<String[]> routes = List.of(
+                new String[] {"GET", "/api/v1/admin/applications/" + application, null},
+                new String[] {"PATCH", "/api/v1/admin/accounts/" + userB.accountId(), "{\"note\":\"x\",\"changes\":{\"firstName\":\"Hacked\"}}"},
+                new String[] {"PATCH", "/api/v1/admin/providers/" + p2.id(), edit},
+                new String[] {"PATCH", "/api/v1/admin/providers/" + p2.id() + "/locations/" + p2.locationId(),
+                        "{\"note\":\"x\",\"version\":0,\"changes\":{\"label\":\"Hacked\"}}"},
+                new String[] {"PATCH", "/api/v1/admin/courses/" + p2.courseId(), edit},
+                new String[] {"POST", "/api/v1/admin/providers/" + p2.id() + "/membership/plan", "{\"plan\":\"PRO\",\"note\":\"x\"}"},
+                new String[] {"DELETE", "/api/v1/admin/accounts/" + userB.accountId(), "{}"},
+                new String[] {"DELETE", "/api/v1/admin/providers/" + p2.id(), "{}"},
+                new String[] {"DELETE", "/api/v1/admin/courses/" + p2.courseId(), "{}"});
+        List<String> problems = new ArrayList<>();
+        for (String[] r : routes) {
+            int anonymous = send(null, r[0], r[1], r[2]).getResponse().getStatus();
+            if (anonymous != 401) {
+                problems.add("anonymous -> " + r[0] + " " + r[1] + ": expected 401 but got " + anonymous);
+            }
+            for (Login who : List.of(userA, userB, p1.owner(), p2.owner(), staff1)) {
+                int status = send(who.token(), r[0], r[1], r[2]).getResponse().getStatus();
+                if (status != 403) {
+                    problems.add(who.email() + " -> " + r[0] + " " + r[1] + ": expected 403 but got " + status);
+                }
+            }
+        }
+        int crossed = send(admin.token(), "PATCH", "/api/v1/admin/providers/" + p1.id() + "/locations/" + p2.locationId(),
+                "{\"note\":\"x\",\"version\":0,\"changes\":{\"label\":\"Hacked\"}}").getResponse().getStatus();
+        if (crossed != 404) {
+            problems.add("admin -> PATCH P1's id with P2's location: expected 404 but got " + crossed);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(accountSnapshot(userB)).isEqualTo(accountBefore);
+        assertThat(providerSnapshot(p1)).isEqualTo(p1Before);
+        assertThat(providerSnapshot(p2)).isEqualTo(p2Before);
     }
 }

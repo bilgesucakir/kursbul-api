@@ -90,6 +90,20 @@ public final class ActivityActions {
     public static final String ADMIN_COURSE_HOLD_RELEASED = "ADMIN_COURSE_HOLD_RELEASED";
     public static final String ADMIN_MESSAGE_REMOVED = "ADMIN_MESSAGE_REMOVED";
     public static final String ADMIN_IMAGE_REMOVED = "ADMIN_IMAGE_REMOVED";
+    /**
+     * An admin edited an account, a provider, a location or a course (admin panel A7). The details hold the names of the changed fields
+     * and the admin's note, never a value. Scoped to the provider for provider, location and course edits, so the team sees it.
+     */
+    public static final String ADMIN_EDITED = "ADMIN_EDITED";
+    public static final String ADMIN_ACCOUNT_DELETED = "ADMIN_ACCOUNT_DELETED";
+    public static final String ADMIN_PROVIDER_DELETED = "ADMIN_PROVIDER_DELETED";
+    public static final String ADMIN_COURSE_DELETED = "ADMIN_COURSE_DELETED";
+    /** An admin switched the plan of a running membership by hand (admin panel A3). The details hold the two plan codes and the note. */
+    public static final String ADMIN_PLAN_CHANGED = "ADMIN_PLAN_CHANGED";
+    /** A page of the admin account list (A1) or the application list was served. The details hold the page and the non-text filters. */
+    public static final String ADMIN_ACCOUNTS_LISTED = "ADMIN_ACCOUNTS_LISTED";
+    public static final String ADMIN_APPLICATIONS_LISTED = "ADMIN_APPLICATIONS_LISTED";
+    public static final String ADMIN_APPLICATION_VIEWED = "ADMIN_APPLICATION_VIEWED";
 
     // Pictures (doc 25). The details hold ids, the kind and counts only.
     public static final String IMAGE_ADDED = "IMAGE_ADDED";
