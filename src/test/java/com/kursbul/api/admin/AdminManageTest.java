@@ -195,6 +195,40 @@ class AdminManageTest extends AdminTestBase {
         assertThat(jdbc.queryForObject("select label from location where id = ?::uuid", String.class, location)).isEqualTo("Ana salon B");
     }
 
+    @Test
+    void aProviderEditKeepsTheWorkingHoursUnlessItSetsThemAndTheOwnersRulesApply() throws Exception {
+        Org o = org();
+        String url = A + "/providers/" + o.providerId();
+        List<Object> days = new java.util.ArrayList<>();
+        for (String d : List.of("MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY", "SATURDAY", "SUNDAY")) {
+            Map<String, Object> day = new LinkedHashMap<>();
+            day.put("day", d);
+            day.put("open", true);
+            day.put("opensAt", "12:00");
+            day.put("closesAt", "18:00");
+            days.add(day);
+        }
+        Map<String, Object> hours = changes("days", days, "publicHolidaysClosed", true);
+        String set = ok("PATCH", admin, url, edit("Saatler eklendi", version("provider", o.providerId()), changes("workingHours", hours)), 200);
+        assertThat(read(set, "$.workingHours.days[0].opensAt")).isEqualTo("12:00");
+        assertThat(read(set, "$.workingHours.publicHolidaysClosed")).isEqualTo("true");
+
+        // An edit of another field keeps the hours.
+        String other = ok("PATCH", admin, url, edit("Not", version("provider", o.providerId()), changes("description", "Yeni")), 200);
+        assertThat(read(other, "$.workingHours.days[6].closesAt")).isEqualTo("18:00");
+        assertThat(read(other, "$.workingHours.publicHolidaysClosed")).isEqualTo("true");
+
+        // The owner's rules apply: 6 days is refused.
+        Map<String, Object> six = changes("days", days.subList(0, 6), "publicHolidaysClosed", true);
+        assertThat(errorCode("PATCH", admin, url, edit("x", version("provider", o.providerId()), changes("workingHours", six)), 400))
+                .isEqualTo("WORKING_HOURS_INVALID");
+
+        // null clears them.
+        String cleared = ok("PATCH", admin, url, edit("Temizlendi", version("provider", o.providerId()), changes("workingHours", null)), 200);
+        assertThat(jdbc.queryForObject("select count(*) from provider_working_day where provider_id = ?::uuid", Integer.class, o.providerId())).isZero();
+        assertThat(cleared).contains("\"workingHours\":null");
+    }
+
     // ---------------------------------------------------------------- deletions
 
     @Test

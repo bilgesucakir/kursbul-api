@@ -18,6 +18,8 @@ import java.util.Set;
  * Create and full update of a provider (doc 15). Only the fields below are accepted; the owner, the plan, the logo and
  * the ids come from the server. {@code version} is required on update and ignored on create.
  * Monthly summary email: {@code monthlySummaryEmail} is optional; left out (null) it keeps the current value (true on create).
+ * Working hours: {@code workingHours} is the structured hours (all 7 days and the public holiday flag, checked in {@code WorkingHoursRules});
+ * on update, null or left out keeps the stored hours (like monthlySummaryEmail); only the admin edit clears them. {@code workingHoursText} is the optional free note ("Ek not").
  * Phone and website rules, the disability rules and "key people only for CLUB / SCHOOL" are checked in the service.
  */
 public record ProviderRequest(
@@ -41,5 +43,6 @@ public record ProviderRequest(
         @Size(max = 2000) String staffExperienceText,
         @Size(max = 2000) String disabilityNotes,
         @Size(max = 20) List<@Valid KeyPersonRequest> keyPeople,
-        Boolean monthlySummaryEmail) {
+        Boolean monthlySummaryEmail,
+        WorkingHoursRequest workingHours) {
 }

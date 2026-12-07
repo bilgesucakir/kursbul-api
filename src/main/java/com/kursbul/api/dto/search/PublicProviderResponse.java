@@ -1,6 +1,7 @@
 package com.kursbul.api.dto.search;
 
 import com.kursbul.api.dto.image.ImageResponse;
+import com.kursbul.api.dto.provider.WorkingHoursResponse;
 import com.kursbul.api.entity.common.enums.DisabilityType;
 import com.kursbul.api.entity.location.enums.AccessibilityFeature;
 import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
@@ -21,6 +22,7 @@ public record PublicProviderResponse(
         ProviderContactResponse contact,
         String website,
         Map<String, String> socialLinks,
+        WorkingHoursResponse workingHours,
         String workingHoursText,
         Short ageMin,
         Short ageMax,

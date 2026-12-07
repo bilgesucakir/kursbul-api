@@ -17,6 +17,10 @@ import com.kursbul.api.entity.provider.ProviderEntity;
 import com.kursbul.api.entity.provider.ProviderKeyPersonEntity;
 import com.kursbul.api.entity.provider.ProviderMemberEntity;
 import com.kursbul.api.entity.provider.ProviderMemberId;
+import com.kursbul.api.entity.provider.ProviderWorkingDayEntity;
+import com.kursbul.api.entity.provider.ProviderWorkingDayId;
+import com.kursbul.api.repository.provider.ProviderWorkingDayRepository;
+import com.kursbul.api.util.provider.WorkingHoursRules;
 import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
 import com.kursbul.api.entity.provider.enums.ProviderMemberRole;
 import com.kursbul.api.entity.provider.enums.ProviderType;
@@ -66,6 +70,7 @@ public class ProviderServiceImpl implements ProviderService {
     private final ProviderKeyPersonRepository keyPeople;
     private final ProviderDisabilityTypeRepository disabilityTypes;
     private final ProviderServiceAreaRepository serviceAreas;
+    private final ProviderWorkingDayRepository workingDays;
     private final LocationRepository locations;
     private final PlanRepository plans;
     private final AccountRepository accounts;
@@ -78,8 +83,10 @@ public class ProviderServiceImpl implements ProviderService {
     public ProviderServiceImpl(ProviderRepository providers, ProviderMemberRepository members, ProviderKeyPersonRepository keyPeople,
                                ProviderDisabilityTypeRepository disabilityTypes, ProviderServiceAreaRepository serviceAreas,
                                LocationRepository locations, PlanRepository plans, AccountRepository accounts, ProviderAccess access,
-                               ActivityLogService activity, EntityManager em, Clock clock, ImageViews imageViews) {
+                               ActivityLogService activity, EntityManager em, Clock clock, ImageViews imageViews,
+                               ProviderWorkingDayRepository workingDays) {
         this.imageViews = imageViews;
+        this.workingDays = workingDays;
         this.providers = providers;
         this.members = members;
         this.keyPeople = keyPeople;
@@ -125,6 +132,7 @@ public class ProviderServiceImpl implements ProviderService {
         }
         replaceDisabilityTypes(p, n.disabilityTypes());
         replaceKeyPeople(p, n.keyPeople());
+        replaceWorkingDays(p, n.hours());
 
         activity.record(accountId, ActorRole.OWNER, p.getId(), null, ActivityActions.PROVIDER_CREATED,
                 ActivityActions.TARGET_PROVIDER, p.getId(), Map.of("providerType", p.getProviderType().name()));
@@ -149,6 +157,18 @@ public class ProviderServiceImpl implements ProviderService {
     @Override
     @Transactional
     public ProviderResponse update(UUID providerId, ProviderRequest req) {
+        return doUpdate(providerId, req, false);
+    }
+
+    /** Admin edit path: {@code workingHours} null in the request clears the hours (the owner's PUT keeps them, like monthlySummaryEmail). */
+    @Override
+    @Transactional
+    public ProviderResponse updateReplacingWorkingHours(UUID providerId, ProviderRequest req) {
+        return doUpdate(providerId, req, true);
+    }
+
+    private ProviderResponse doUpdate(UUID providerId, ProviderRequest req, boolean nullClearsHours) {
+        boolean keepHours = !nullClearsHours && req.workingHours() == null;
         ProviderEntity p = access.load(providerId);
         if (req.version() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VERSION_REQUIRED", "Send the version you are editing.");
@@ -183,7 +203,13 @@ public class ProviderServiceImpl implements ProviderService {
             changed(changed, "monthlySummaryEmail", p.isMonthlySummaryEmail(), req.monthlySummaryEmail());
             p.setMonthlySummaryEmail(req.monthlySummaryEmail());
         }
+        Boolean oldHolidaysClosed = p.getPublicHolidaysClosed();
+        Boolean newHolidaysClosed = n.hours() == null ? null : n.hours().publicHolidaysClosed();
+        boolean holidayFlagChanged = !keepHours && !Objects.equals(oldHolidaysClosed, newHolidaysClosed);
         apply(p, n);
+        if (keepHours) {
+            p.setPublicHolidaysClosed(oldHolidaysClosed); // left out on the owner's PUT: the stored hours stay
+        }
         // Always touch the row, so every successful update bumps the version, also when only the child lists changed.
         p.setUpdatedAt(clock.instant());
 
@@ -192,6 +218,9 @@ public class ProviderServiceImpl implements ProviderService {
         }
         if (replaceKeyPeople(p, n.keyPeople())) {
             changed.add("keyPeople");
+        }
+        if ((!keepHours && replaceWorkingDays(p, n.hours())) || holidayFlagChanged) {
+            changed.add("workingHours");
         }
         providers.saveAndFlush(p);
 
@@ -243,7 +272,8 @@ public class ProviderServiceImpl implements ProviderService {
         ProviderMemberRole myRole = access.roleOf(id, Caller.accountId()).orElse(null);
         Map<ImageKind, ImageResponse> pictures = imageViews.providerImages(id);
         return new ProviderResponse(id, p.getVersion(), !Boolean.FALSE.equals(p.getActive()), p.isMonthlySummaryEmail(), p.getProviderType(), p.getName(), p.getDescription(), p.getPhone(),
-                p.getEmail(), p.getWebsite(), social, p.getWorkingHoursText(),
+                p.getEmail(), p.getWebsite(), social,
+                WorkingHoursRules.toResponse(p.getPublicHolidaysClosed(), workingDays.findByProviderId(id)), p.getWorkingHoursText(),
                 p.getAgeMin() == null ? null : p.getAgeMin().intValue(), p.getAgeMax() == null ? null : p.getAgeMax().intValue(),
                 p.getActivitiesText(), p.getActiveAthleteCount(), p.getWorksWithDisabilities(), p.getDisabilityApproach(), types,
                 p.getDisabilityOtherText(), p.getStaffExperienceText(), p.getDisabilityNotes(), people,
@@ -259,7 +289,7 @@ public class ProviderServiceImpl implements ProviderService {
                               String activitiesText, Integer activeAthleteCount, Boolean worksWithDisabilities,
                               ProviderDisabilityApproach disabilityApproach, Set<DisabilityType> disabilityTypes,
                               String disabilityOtherText, String staffExperienceText, String disabilityNotes,
-                              List<KeyPersonRequest> keyPeople) {
+                              List<KeyPersonRequest> keyPeople, WorkingHoursRules.Valid hours) {
     }
 
     private Normalized normalize(ProviderRequest req) {
@@ -312,7 +342,8 @@ public class ProviderServiceImpl implements ProviderService {
                 req.ageMin() == null ? null : req.ageMin().shortValue(), req.ageMax() == null ? null : req.ageMax().shortValue(),
                 Text.trimToNull(req.activitiesText()), req.activeAthleteCount(),
                 req.worksWithDisabilities(), works ? req.disabilityApproach() : null, types, otherText,
-                Text.trimToNull(req.staffExperienceText()), Text.trimToNull(req.disabilityNotes()), people);
+                Text.trimToNull(req.staffExperienceText()), Text.trimToNull(req.disabilityNotes()), people,
+                WorkingHoursRules.validate(req.workingHours()));
     }
 
     private static void apply(ProviderEntity p, Normalized n) {
@@ -333,6 +364,46 @@ public class ProviderServiceImpl implements ProviderService {
         p.setDisabilityOtherText(n.disabilityOtherText());
         p.setStaffExperienceText(n.staffExperienceText());
         p.setDisabilityNotes(n.disabilityNotes());
+        p.setPublicHolidaysClosed(n.hours() == null ? null : n.hours().publicHolidaysClosed());
+    }
+
+    /**
+     * Writes the 7 working days (updating rows in place, because a delete + insert of the same key in one flush would hit the
+     * primary key); null deletes them all. Says whether any day differs. The holiday flag is part of {@link #apply}.
+     */
+    private boolean replaceWorkingDays(ProviderEntity p, WorkingHoursRules.Valid wanted) {
+        Map<Short, ProviderWorkingDayEntity> have = new LinkedHashMap<>();
+        for (ProviderWorkingDayEntity e : workingDays.findByProviderId(p.getId())) {
+            have.put(e.getId().getDayOfWeek(), e);
+        }
+        boolean changed = false;
+        if (wanted == null) {
+            for (ProviderWorkingDayEntity e : have.values()) {
+                workingDays.delete(e);
+                changed = true;
+            }
+            return changed;
+        }
+        for (WorkingHoursRules.Row row : wanted.rows()) {
+            ProviderWorkingDayEntity e = have.get(row.dayOfWeek());
+            if (e == null) {
+                e = new ProviderWorkingDayEntity();
+                e.setId(new ProviderWorkingDayId(p.getId(), row.dayOfWeek()));
+                e.setProvider(p);
+                e.setOpen(row.open());
+                e.setOpensAt(row.opensAt());
+                e.setClosesAt(row.closesAt());
+                em.persist(e);
+                changed = true;
+            } else if (e.isOpen() != row.open() || !Objects.equals(e.getOpensAt(), row.opensAt())
+                    || !Objects.equals(e.getClosesAt(), row.closesAt())) {
+                e.setOpen(row.open());
+                e.setOpensAt(row.opensAt());
+                e.setClosesAt(row.closesAt());
+                changed = true;
+            }
+        }
+        return changed;
     }
 
     /** Adds and removes single rows (a delete + insert of the same key in one flush would hit the primary key). */

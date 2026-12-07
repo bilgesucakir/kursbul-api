@@ -60,7 +60,8 @@ Create and update take the same body (`ProviderRequest`); `version` is required 
 | `phone`, `email` | **at least one** (400 `CONTACT_REQUIRED`). Phone: a Turkish number in any usual notation (`0532 123 45 67`, `+90 (532) 123-45-67`, `05321234567`, `0212 ...`), stored as **E.164 `+90XXXXXXXXXX`**, otherwise 400 `INVALID_PHONE` (foreign numbers too). Email: valid address, stored lower-case |
 | `website` | absolute `http://` or `https://` URL with a host, at most 300, no `user:pass@`, ASCII only (an IDN is sent in punycode). Else 400 `INVALID_URL` |
 | `socialLinks` | map, at most 10 entries, keys **`instagram, facebook, x, youtube, tiktok, linkedin, other`** (`other` for anything else, for example a blog), each value an http(s) URL as above. Unknown key: 400 `UNKNOWN_SOCIAL_LINK_KEY`. Stored as jsonb |
-| `description` 5000, `workingHoursText` 300, `activitiesText` 2000 | optional plain text. **Never rendered as HTML** |
+| `description` 5000, `workingHoursText` 300, `activitiesText` 2000 | optional plain text. **Never rendered as HTML**. **`workingHoursText` is the free note ("Ek not", for example "Arife günleri 13:00'e kadar") from 2026-12-07**; the opening hours themselves are `workingHours` below. The name stays so the live web app keeps working |
+| `workingHours` | optional structured working hours (V32, owner decision 2026-12-07), see "Working hours" below. **On create** null or left out = not set. **On update (PUT) null or left out keeps the stored hours**, like `monthlySummaryEmail` (the one other exception to the full replace); there is no clearing through this endpoint |
 | `ageMin`, `ageMax` | 0 to 120; `ageMin <= ageMax` (400 `INVALID_AGE_RANGE`) |
 | `activeAthleteCount` | 0 to 1 000 000 |
 | `worksWithDisabilities` | optional |
@@ -72,7 +73,7 @@ Create and update take the same body (`ProviderRequest`); `version` is required 
 | `keyPeople` | at most 20 `{name (required), title, phone, email}`, **only for `CLUB` and `SCHOOL`** (400 `KEY_PEOPLE_NOT_ALLOWED` otherwise). The list is replaced as a whole |
 | `monthlySummaryEmail` | optional boolean, **default true** (V18): the provider's owners get the PDF summary report by email on the 1st of each month ([doc 24](24-api-exports.md) section 7). **Left out on update it keeps its value** (the one exception to the full replace). Read in every `ProviderResponse`; only an OWNER or an admin can **change** it (STAFF: 403 `OWNER_ONLY` when the sent value differs from the current one; a STAFF update that leaves it out or sends the same value is fine, since STAFF may edit the rest of the provider since 2026-12-06; this is the stricter reading of that decision, because the mail goes to the owners). The mail goes to the owner accounts, never to the public `email` of the provider |
 
-The update is a **full replace**: a field left out is cleared (the disability fields and the key people included), except `monthlySummaryEmail`, which keeps its value when left out. Not part of it: plan (always `DEFAULT` for now), logo (images are not built yet, `logoImageId` is always null), locations and service areas (own endpoints).
+The update is a **full replace**: a field left out is cleared (the disability fields and the key people included), except `monthlySummaryEmail` and `workingHours`, which keep their value when left out. Not part of it: plan (always `DEFAULT` for now), logo (images are not built yet, `logoImageId` is always null), locations and service areas (own endpoints).
 
 The response also has `myRole` (the caller's own role, null for an admin who is not a member), `planCode`, `createdAt`, `updatedAt` and **`completeness`**:
 
@@ -87,6 +88,41 @@ The response also has `myRole` (the caller's own role, null for an admin who is 
 
 Creating is never blocked by this: a provider is created first, then its locations are added. Step 3 (courses) refuses to publish a course while `complete` is false, through `ProviderService.completeness(providerId)`. Contact is enforced at creation, accessibility answers per location.
 
+
+### Working hours (V32, owner decision 2026-12-07)
+
+Free text for opening hours was replaced by **one entry for each of the 7 days** and **one flag for public holidays**. One time range per day (no lunch-break split). `workingHoursText` stays as the optional free note ("Ek not").
+
+Request (`ProviderRequest.workingHours`, create and update) and the same shape in `ProviderResponse` and in the public provider page ([doc 18](18-api-search.md), `PublicProviderResponse`), and so in the admin edit answer:
+
+```json
+"workingHours": {
+  "days": [
+    { "day": "MONDAY",    "open": true,  "opensAt": "08:00", "closesAt": "17:00" },
+    { "day": "TUESDAY",   "open": true,  "opensAt": "08:00", "closesAt": "17:00" },
+    { "day": "WEDNESDAY", "open": true,  "opensAt": "08:00", "closesAt": "17:00" },
+    { "day": "THURSDAY",  "open": true,  "opensAt": "08:00", "closesAt": "17:00" },
+    { "day": "FRIDAY",    "open": true,  "opensAt": "08:00", "closesAt": "17:00" },
+    { "day": "SATURDAY",  "open": false, "opensAt": null, "closesAt": null },
+    { "day": "SUNDAY",    "open": false, "opensAt": null, "closesAt": null }
+  ],
+  "publicHolidaysClosed": true
+},
+"workingHoursText": "Arife günleri 13:00'e kadar"
+```
+
+| Rule | Detail |
+|---|---|
+| Null | `workingHours` is `null` in the answer when the provider has no structured hours (every provider before V32, and after clearing). `workingHoursText` is then the only information |
+| Given | **All 7 days, each once** (any order in the request, always Monday to Sunday in the answer) and `publicHolidaysClosed` (true = closed, false = open) are required |
+| Open day | `open: true` needs `opensAt` and `closesAt`, `HH:mm` (24 hours, `00:00` to `23:59`, minutes allowed, a time like `8:00`, `24:00` or `08:00:00` is refused), and `closesAt` **later than** `opensAt` (no ranges over midnight) |
+| Closed day | `open: false` takes **no** times (both null or left out) |
+| Update | a full replace like the rest of `ProviderRequest`, with one exception, the same as `monthlySummaryEmail`: **`workingHours` left out or null keeps the stored hours unchanged** (the live web form does a full PUT without the field, so it never wipes them). **There is no clearing through this endpoint**; the web picker always sends all 7 days. A given object replaces the seven days and the flag as a whole. On create, left out or null means not set |
+| Errors | **400 `WORKING_HOURS_INVALID`** for every rule above. The message is fixed text with the field path (for example `workingHours.days[2].closesAt must be later than opensAt.`), never a sent value; the error body has no separate details field in this project. An unknown day name (`"FUNDAY"`) is 400 `INVALID_REQUEST` (the JSON cannot be read), a note over 300 characters is 400 `VALIDATION_FAILED` |
+| Who | the same as the rest of the provider: OWNER, STAFF and admins edit it (STAFF may since 2026-12-06) |
+| Activity log | `PROVIDER_UPDATED` lists `workingHours` in `fields` when any day or the holiday flag changed (no per-day diff, no values) |
+| Search | none. There is no search filter by hours, the data is only part of the public provider answer |
+| Admin edit | `PATCH /api/v1/admin/providers/{providerId}` ([doc 23](23-api-admin.md) section 6) keeps the hours unless `changes` contains `workingHours`: an object sets them (the owner's rules above apply), **null clears them** (internal path `ProviderService.updateReplacingWorkingHours`; the owner's PUT keeps them) |
 ### One provider per account
 `provider_member` has `UNIQUE (account_id)` (Q-DM1). Creating a second provider, or accepting an invitation while managing one: 409 `ALREADY_PROVIDER_MEMBER`. After leaving or after the provider is deleted the account can start again.
 

@@ -499,7 +499,19 @@ curl -sS -i -X POST "$BASE/api/v1/providers" \
     "instagram": "https://www.instagram.com/example",
     "other": "https://www.example.com/blog"
   },
-  "workingHoursText": "Hafta içi 09:00-21:00, Cumartesi 10:00-17:00",
+  "workingHours": {
+    "days": [
+      { "day": "MONDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "TUESDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "WEDNESDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "THURSDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "FRIDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "SATURDAY", "open": true, "opensAt": "10:00", "closesAt": "17:00" },
+      { "day": "SUNDAY", "open": false }
+    ],
+    "publicHolidaysClosed": true
+  },
+  "workingHoursText": "Arife günleri 13:00'e kadar",
   "ageMin": 6,
   "ageMax": 18,
   "activitiesText": "Voleybol, yüzme, jimnastik",
@@ -553,7 +565,19 @@ curl -sS -i -X PUT "$BASE/api/v1/providers/$PROVIDER_ID" \
     "instagram": "https://www.instagram.com/example",
     "other": "https://www.example.com/blog"
   },
-  "workingHoursText": "Hafta içi 09:00-21:00, Cumartesi 10:00-17:00",
+  "workingHours": {
+    "days": [
+      { "day": "MONDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "TUESDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "WEDNESDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "THURSDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "FRIDAY", "open": true, "opensAt": "09:00", "closesAt": "21:00" },
+      { "day": "SATURDAY", "open": true, "opensAt": "10:00", "closesAt": "17:00" },
+      { "day": "SUNDAY", "open": false }
+    ],
+    "publicHolidaysClosed": true
+  },
+  "workingHoursText": "Arife günleri 13:00'e kadar",
   "ageMin": 6,
   "ageMax": 18,
   "activitiesText": "Voleybol, yüzme, jimnastik",

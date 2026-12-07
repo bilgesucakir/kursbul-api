@@ -18,7 +18,11 @@ public interface ProviderService {
     /** The provider an account manages. 404 NO_PROVIDER when it manages none. The controller checks self-or-admin. */
     ProviderResponse getForAccount(UUID accountId);
 
+    /** The PUT of owners and staff: a full replace, except that {@code workingHours} null or left out keeps the stored hours (like monthlySummaryEmail). */
     ProviderResponse update(UUID providerId, ProviderRequest req);
+
+    /** Same as {@code update}, but {@code workingHours} null clears the hours. Only for the admin edit (doc 23), which sends the full merged request. */
+    ProviderResponse updateReplacingWorkingHours(UUID providerId, ProviderRequest req);
 
     /**
      * Can this provider publish courses? CLUB, SCHOOL and MUNICIPALITY need a primary location; an INDIVIDUAL needs a
