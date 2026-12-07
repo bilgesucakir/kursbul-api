@@ -1,0 +1,21 @@
+meta {
+  name: Get attendance
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/attendance/{{attendanceId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One yoklama with its entries and the version. Errors: 404 ATTENDANCE_NOT_FOUND.
+}

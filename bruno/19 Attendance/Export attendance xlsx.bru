@@ -1,0 +1,30 @@
+meta {
+  name: Export attendance xlsx
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/attendance/export
+  body: none
+  auth: inherit
+}
+
+params:query {
+  from: 2026-03-01
+  to: 2026-03-31
+  acknowledgeKvkk: true
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("is an attachment", function () {
+    expect(res.headers.get("content-disposition")).to.contain("attachment");
+  });
+}
+
+docs {
+  The yoklama of the course for a date range as .xlsx (Tarih, Saat, Öğrenci, Durum, Not). from is required, to defaults to from (one day), at most 366 days. acknowledgeKvkk=true is REQUIRED. Needs EXPORT_EXCEL. Errors: 400 EXPORT_RANGE_INVALID, EXPORT_TOO_LARGE, KVKK_ACKNOWLEDGEMENT_REQUIRED; 404 COURSE_NOT_FOUND; 429 (30 exports an hour). Save the response body to open it.
+}

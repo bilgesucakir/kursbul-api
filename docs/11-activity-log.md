@@ -67,3 +67,4 @@
 - Index by target (course / application id) and time, for timelines.
 - Stats (doc 10) can be computed from these events plus the anonymous search / view events.
 - **Course joins (M6, [doc 31](31-api-course-joins.md)):** target `COURSE_JOIN` with `COURSE_JOIN_SUBMITTED`, `COURSE_JOIN_WITHDRAWN`, `COURSE_JOIN_ACCEPTED`, `COURSE_JOIN_REJECTED`, `COURSE_JOIN_EXPIRED`; target `COURSE` with `COURSE_JOIN_CODE_CREATED`, `COURSE_JOIN_CODE_UPDATED`, `COURSE_JOIN_CODE_RENEWED`. Details hold ids and flags only, never the code, a name, a phone or the reject reason.
+- **Attendance (M3, [doc 32](32-api-attendance.md)):** target `ATTENDANCE_SESSION` with `ATTENDANCE_CREATED`, `ATTENDANCE_UPDATED`, `ATTENDANCE_DELETED`; target `COURSE` with `EXPORT_ATTENDANCE`. Details hold ids, counts and dates only, never a student name or a note.

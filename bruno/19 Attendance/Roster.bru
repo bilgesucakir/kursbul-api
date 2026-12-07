@@ -1,0 +1,21 @@
+meta {
+  name: Roster
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/attendance/roster?at=2026-03-10T12:30:15Z
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The students to tick for a date and time: those with an enrolment open on the Turkish day of `at` (ISO instant, default now), sorted by name, with passive = PASSIVE now. OWNER or STAFF. Errors: 403 FORBIDDEN, 404 COURSE_NOT_FOUND.
+}

@@ -1,6 +1,6 @@
 # 29: Club management (plan; M1 built)
 
-> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); M6 (course join codes, API part) built 2026-12-07, see [doc 31](31-api-course-joins.md); the other steps are plans (2026-12-07). All open questions answered the same day except Q-R (section 10). PRO plan features (section 9).** A new requirement from outside the
+> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); M3 (Yoklama, API part) built 2026-12-07, see [doc 32](32-api-attendance.md); M6 (course join codes, API part) built 2026-12-07, see [doc 31](31-api-course-joins.md); the other steps are plans (2026-12-07). All open questions answered the same day except Q-R (section 10). PRO plan features (section 9).** A new requirement from outside the
 > owner: kurums should be able to run their day-to-day student work in Kursbul, not only find students. Four features:
 > **Öğrenci listesi** (all students, also those who did not apply through Kursbul), **Aidat takibi** (who paid this
 > month), **Yoklama** (attendance) and **Malzeme takibi** (equipment given out and taken back). Plus: telling the veli
@@ -170,6 +170,8 @@ Gelen 2 · Gelmeyen 1                                        [Kaydet]
 - The Yoklama tab lists past yoklamas by date with "Gelen x · Gelmeyen y".
 
 ### 5.3 Excel export
+
+> Built 2026-12-07 ([doc 32](32-api-attendance.md)): columns Tarih, Saat, Öğrenci, Durum, Not.
 
 **Excel'e aktar** → choose a **date range** (or one date) → an `.xlsx` file (doc 24 style, formula-injection safe):
 
@@ -363,6 +365,7 @@ Krampon 38 numara          12           4           8      [Ver] [Geri al]
 | Q-P | ✅ **Decided 2026-12-07:** no Excel upload for students. Students join with the course code; **the kurum is responsible for getting every veli into the app** (Kursbul cannot do it for them). Hand entry stays for single cases. | – |
 | Q-Q | ✅ **Decided 2026-12-07:** yes; the yoklama has a date **and time** (kept to the second), unique per course | – |
 | Q-R | **Open (owner, 2026-12-07, not for now):** should the course price be **recorded per student**? Example: one student joined at 5.500 TL / ay, another joined while an İndirim was on. Does a discount apply to **everyone** in the course, or only to those who joined during it? | Store the agreed monthly price on each enrolment when the student joins (a snapshot). A new İndirim then applies to new students only, unless the kurum presses "Tüm öğrencilere uygula". The aidat amount (section 4.1) is pre-filled from the student's own price. Decide before M4 (aidat) |
+| Q-S | ✅ **Decided 2026-12-07:** a course has **one** way of paying, its billing period (aylık, yıllık, dönemlik, ders başı, tek seferlik). No "monthly or all upfront" choice per student. A veli who pays several months at once is recorded as paid for each of those periods (suggestion for M4: "Birden fazla dönemi ödendi say" picks the periods and records them in one step, with a note such as "peşin ödendi") | – |
 
 
 ## 11. Suggested order (after the answers)
@@ -374,7 +377,7 @@ then UI 5–7); these fit **after UI 7 (applications)** because app students com
 |---|---|---|
 | M1 | ✅ **Built 2026-12-07** ([doc 30](30-api-students.md), V29): student + enrolment model; app students from acceptance; the student list; hand entry | UI 7 |
 | M2 | Malzeme listesi Excel / CSV import with preview, templates (no Excel for students, Q-P) | M5 |
-| M3 | Yoklama (create by date, tick who came, notes for absents, corrections, Excel export by date range) | M1 |
+| M3 | ✅ **API part built 2026-12-07** ([doc 32](32-api-attendance.md), V31; the screens are not): Yoklama (create by date and time, tick who came, notes for absents, corrections, delete, Excel export by date range, entitlement `ATTENDANCE`). Not built: the veli side, a provider-wide export | M1 |
 | M4 | Aidat takibi (records, bulk marking, reports, export) | M1 |
 | M5 | Malzeme takibi (types typed by the kurum, quantities, give / take back to students, stock changes, hand entry) | M1 |
 | M6 | ✅ **API part built 2026-12-07** ([doc 31](31-api-course-joins.md), V30; the "Çocuklarım" screens and the apps / web are not). Course join codes, pending joins (accepted by a kurum member, matched to a student), "Çocuklarım" area, course space by enrolment | M1; the user side needs the iOS / Android apps (or the web) |

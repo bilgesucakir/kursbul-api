@@ -230,6 +230,17 @@ public class DataExportServiceImpl implements DataExportService {
                     rs.getObject("id", UUID.class), rs.getObject("course_id", UUID.class), rs.getString("course_name"),
                     rs.getObject("start_date", java.time.LocalDate.class), rs.getObject("end_date", java.time.LocalDate.class), rs.getString("source")));
         }, accountId);
+        Map<UUID, List<DataExportResponse.StudentAttendance>> attendanceOf = new LinkedHashMap<>();
+        jdbc.query("""
+                select a.student_id, a.session_id, c.id as course_id, c.name as course_name, t.held_at, a.present
+                from attendance_entry a join attendance_session t on t.id = a.session_id join course c on c.id = t.course_id
+                join student s on s.id = a.student_id
+                where s.linked_account_id = ? order by t.held_at, a.session_id
+                """, rs -> {
+            attendanceOf.computeIfAbsent(rs.getObject("student_id", UUID.class), k -> new ArrayList<>()).add(new DataExportResponse.StudentAttendance(
+                    rs.getObject("session_id", UUID.class), rs.getObject("course_id", UUID.class), rs.getString("course_name"),
+                    instant(rs, "held_at"), rs.getBoolean("present")));
+        }, accountId);
         return jdbc.query("""
                 select s.*, p.name as provider_name from student s join provider p on p.id = s.provider_id
                 where s.linked_account_id = ? order by s.created_at, s.id
@@ -238,7 +249,8 @@ public class DataExportServiceImpl implements DataExportService {
                 shortOrNull(rs, "school_grade"), rs.getString("guardian_first_name"), rs.getString("guardian_last_name"), rs.getString("guardian_phone"),
                 rs.getString("guardian_email"), rs.getString("guardian_relationship"), rs.getString("student_phone"), rs.getString("student_email"),
                 rs.getString("status"), rs.getString("source"), rs.getBoolean("applied_via_app"), instant(rs, "created_at"),
-                byStudent.getOrDefault(rs.getObject("id", UUID.class), List.of())), accountId);
+                byStudent.getOrDefault(rs.getObject("id", UUID.class), List.of()), attendanceOf.getOrDefault(rs.getObject("id", UUID.class), List.of())),
+                accountId);
     }
 
     /** The account's own joins with a course code (doc 31), oldest first. A course that is gone takes its joins with it. */

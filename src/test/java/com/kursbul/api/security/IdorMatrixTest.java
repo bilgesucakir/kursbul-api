@@ -43,6 +43,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * accounts/{accountId}/consents       POST (new terms and privacy versions, docs/26)
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
  * students (M1, doc 30)  providers/{p}/students GET,POST . ?courseId= GET . /{student} GET,PUT,DELETE . /{student}/status POST . /{student}/enrolments POST . /{student}/enrolments/{enrolment}/end POST . /{student}/enrolments/{enrolment} PUT
+ * attendance (M3, doc 32)  providers/{p}/courses/{course}/attendance/roster GET . /attendance GET,POST . /attendance/{session} GET,PUT,DELETE . /attendance/export GET
  * course joins (M6, doc 31)  providers/{p}/courses/{course}/join-code GET,PUT . /join-code/renew POST . providers/{p}/course-joins GET . ?courseId= GET . /count GET . /{join} GET . /{join}/accept,reject POST .
  *                        accounts/{a}/course-joins POST,GET . /lookup POST . /{join} GET . /{join}/withdraw POST
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
@@ -1430,6 +1431,118 @@ class IdorMatrixTest extends ProviderTestBase {
         // Not vacuous: STAFF of P1 reads the student list and one student of P1.
         assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/students", null).getResponse().getStatus()).isEqualTo(200);
         assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/students/" + studentP1, null).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    // ---------------------------------------------------------------- attendance (M3, doc 32)
+
+    private String sessionP1;
+    private String sessionP1OtherCourse;
+    private String courseP1Other;
+    private String sessionP2;
+
+    private void ensureAttendance() throws Exception {
+        if (sessionP1 != null) {
+            return;
+        }
+        ensureStudents(); // each provider has a student enrolled (today) in its course
+        String now = java.time.Instant.now().toString();
+        String entries = "\"entries\":[{\"studentId\":\"%s\",\"present\":false,\"note\":\"AttendanceSecretNote\"}]";
+        sessionP1 = read(created(p1.owner(), "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/attendance",
+                "{\"heldAt\":\"" + now + "\"," + entries.formatted(studentP1) + "}"), "$.id");
+        sessionP2 = read(created(p2.owner(), "/api/v1/providers/" + p2.id() + "/courses/" + p2.courseId() + "/attendance",
+                "{\"heldAt\":\"" + now + "\"," + entries.formatted(studentP2) + "}"), "$.id");
+        courseP1Other = read(created(p1.owner(), "/api/v1/providers/" + p1.id() + "/courses", courseBody("COURSE-OTHER-" + UUID.randomUUID().toString().substring(0, 8), null)), "$.id");
+        sessionP1OtherCourse = read(created(p1.owner(), "/api/v1/providers/" + p1.id() + "/courses/" + courseP1Other + "/attendance",
+                "{\"heldAt\":\"" + now + "\"}"), "$.id");
+    }
+
+    private List<Route> attendanceRoutes() {
+        String a = "/api/v1/providers/{p}/courses/{course}/attendance";
+        return List.of(
+                new Route("GET attendance roster", "GET", a + "/roster", null),
+                new Route("GET attendance list", "GET", a, null),
+                new Route("POST attendance", "POST", a, "{\"heldAt\":\"2026-03-10T12:30:15Z\"}"),
+                new Route("GET attendance", "GET", a + "/{session}", null, true),
+                new Route("PUT attendance", "PUT", a + "/{session}", "{\"version\":0,\"heldAt\":\"2026-03-10T12:30:15Z\"}", true),
+                new Route("DELETE attendance", "DELETE", a + "/{session}", null, true),
+                new Route("GET attendance export", "GET", a + "/export?from=2026-03-10&acknowledgeKvkk=true", null));
+    }
+
+    private static String attFill(String path, String provider, String course, String session) {
+        return path.replace("{p}", provider).replace("{course}", course).replace("{session}", session);
+    }
+
+    private String attendanceSnapshot(Prov p) {
+        return agg("select string_agg(to_jsonb(s)::text, '|' order by s.id) from attendance_session s join course c on c.id = s.course_id where c.provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(e)::text, '|' order by e.session_id, e.student_id) from attendance_entry e join attendance_session s on s.id = e.session_id "
+                + "join course c on c.id = s.course_id where c.provider_id = ?::uuid", p.id());
+    }
+
+    @Test
+    void attendanceRoutesOnAForeignProviderIdAreRefusedForEveryoneButTheOwnTeam() throws Exception {
+        ensureAttendance();
+        String before1 = attendanceSnapshot(p1);
+        String before2 = attendanceSnapshot(p2);
+        Set<String> secrets2 = Set.of(STUDENT_SECRET + "Two", "Twofirst", "AttendanceSecretNote");
+        Set<String> secrets1 = Set.of(STUDENT_SECRET + "One", "Onefirst", "AttendanceSecretNote");
+        List<String> problems = new ArrayList<>();
+        for (Route r : attendanceRoutes()) {
+            String u2 = attFill(r.path(), p2.id(), p2.courseId(), sessionP2);
+            expect(problems, "owner1", r, u2, p1.owner().token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "staff1", r, u2, staff1.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "userA", r, u2, userA.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "admin", r, u2, admin.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "owner2", r, attFill(r.path(), p1.id(), p1.courseId(), sessionP1), p2.owner().token(), 403, "FORBIDDEN", secrets1);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(attendanceSnapshot(p1)).isEqualTo(before1);
+        assertThat(attendanceSnapshot(p2)).isEqualTo(before2);
+    }
+
+    @Test
+    void myProviderIdWithAForeignCourseOrSessionIdIs404AndTheOtherSideIsUntouched() throws Exception {
+        ensureAttendance();
+        String before1 = attendanceSnapshot(p1);
+        String before2 = attendanceSnapshot(p2);
+        Set<String> secrets2 = Set.of(STUDENT_SECRET + "Two", "Twofirst", "AttendanceSecretNote");
+        List<String> problems = new ArrayList<>();
+        int sessionRoutes = 0;
+        for (Route r : attendanceRoutes()) {
+            // P1's path with P2's course (and P2's session): the course is not P1's.
+            String foreignCourse = attFill(r.path(), p1.id(), p2.courseId(), sessionP2);
+            expect(problems, "owner1 (foreign course)", r, foreignCourse, p1.owner().token(), 404, "COURSE_NOT_FOUND", secrets2);
+            expect(problems, "staff1 (foreign course)", r, foreignCourse, staff1.token(), 404, "COURSE_NOT_FOUND", secrets2);
+            if (r.path().contains("{session}")) {
+                sessionRoutes++;
+                // My course with the other provider's session, and with my own other course's session.
+                for (String session : List.of(sessionP2, sessionP1OtherCourse)) {
+                    String url = attFill(r.path(), p1.id(), p1.courseId(), session);
+                    expect(problems, "owner1 (foreign session)", r, url, p1.owner().token(), 404, "ATTENDANCE_NOT_FOUND", secrets2);
+                    expect(problems, "staff1 (foreign session)", r, url, staff1.token(), 404, "ATTENDANCE_NOT_FOUND", secrets2);
+                }
+                // A session id that does not exist.
+                expect(problems, "owner1 (unknown session)", r, attFill(r.path(), p1.id(), p1.courseId(), UUID.randomUUID().toString()),
+                        p1.owner().token(), 404, "ATTENDANCE_NOT_FOUND", secrets2);
+            }
+        }
+        assertThat(sessionRoutes).isEqualTo(3);
+        assertThat(problems).isEmpty();
+        assertThat(attendanceSnapshot(p1)).isEqualTo(before1);
+        assertThat(attendanceSnapshot(p2)).isEqualTo(before2);
+    }
+
+    @Test
+    void staffReadsAndAnonymousIs401OnEveryAttendanceRoute() throws Exception {
+        ensureAttendance();
+        List<String> problems = new ArrayList<>();
+        for (Route r : attendanceRoutes()) {
+            expect(problems, "anonymous", r, attFill(r.path(), p2.id(), p2.courseId(), sessionP2), null, 401, "UNAUTHENTICATED", Set.of("AttendanceSecretNote"));
+        }
+        assertThat(problems).isEmpty();
+        // Not vacuous: STAFF of P1 reads the list and one yoklama of P1.
+        String base = "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/attendance";
+        assertThat(send(staff1.token(), "GET", base, null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", base + "/" + sessionP1, null).getResponse().getStatus()).isEqualTo(200);
     }
 
     // ---------------------------------------------------------------- course joins (M6, doc 31)

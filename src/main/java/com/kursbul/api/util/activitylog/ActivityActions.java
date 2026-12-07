@@ -45,6 +45,11 @@ public final class ActivityActions {
     public static final String STUDENT_ENROLMENT_ENDED = "STUDENT_ENROLMENT_ENDED";
     public static final String STUDENT_ENROLMENT_UPDATED = "STUDENT_ENROLMENT_UPDATED";
 
+    // Attendance, Yoklama (docs 29 and 32). Target ATTENDANCE_SESSION. Ids, counts and field names only: never a name or a note.
+    public static final String ATTENDANCE_CREATED = "ATTENDANCE_CREATED";
+    public static final String ATTENDANCE_UPDATED = "ATTENDANCE_UPDATED";
+    public static final String ATTENDANCE_DELETED = "ATTENDANCE_DELETED";
+
     // Course join codes and pending joins (docs 29 and 31). Ids, enum values and field names only: never a code, a name, a phone or a reason text.
     public static final String COURSE_JOIN_CODE_CREATED = "COURSE_JOIN_CODE_CREATED";
     public static final String COURSE_JOIN_CODE_UPDATED = "COURSE_JOIN_CODE_UPDATED";
@@ -72,6 +77,8 @@ public final class ActivityActions {
     public static final String EXPORT_APPLICANTS = "EXPORT_APPLICANTS";
     public static final String EXPORT_STATS = "EXPORT_STATS";
     public static final String EXPORT_SUMMARY = "EXPORT_SUMMARY";
+    /** The yoklama Excel of one course and a date range (doc 32). Target COURSE; details: from, to, sessions, rowCount. */
+    public static final String EXPORT_ATTENDANCE = "EXPORT_ATTENDANCE";
     /** The monthly summary email job (doc 24). Actor role SYSTEM; the details hold the month and the number of owners mailed. */
     public static final String MONTHLY_SUMMARY_SENT = "MONTHLY_SUMMARY_SENT";
 
@@ -151,6 +158,7 @@ public final class ActivityActions {
     public static final String TARGET_APPLICATION = "APPLICATION";
     public static final String TARGET_STUDENT = "STUDENT";
     public static final String TARGET_COURSE_JOIN = "COURSE_JOIN";
+    public static final String TARGET_ATTENDANCE = "ATTENDANCE_SESSION";
     public static final String TARGET_ANNOUNCEMENT = "ANNOUNCEMENT";
     public static final String TARGET_EVENT = "COURSE_EVENT";
     public static final String TARGET_CONVERSATION = "CONVERSATION";

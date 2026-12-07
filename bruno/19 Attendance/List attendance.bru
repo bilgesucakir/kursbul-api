@@ -1,0 +1,28 @@
+meta {
+  name: List attendance
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/attendance
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 0
+  size: 20
+  ~from: 2026-03-01
+  ~to: 2026-03-31
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Newest first with presentCount and absentCount. from and to are Turkish calendar days, both included. Errors: 400 INVALID_PERIOD.
+}
