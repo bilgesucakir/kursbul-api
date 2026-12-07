@@ -54,6 +54,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * membership (step 10)   providers/{p}/membership GET (any manager) . providers/{p}/membership/apple POST (owner only). POST store/apple/notifications is public (signature only)
  * admin panel step       admin/applications/{app} GET . admin/accounts/{a} PATCH,DELETE . admin/providers/{p} PATCH,DELETE . admin/providers/{p}/locations/{loc} PATCH .
  *                        admin/courses/{course} PATCH,DELETE . admin/providers/{p}/membership/plan POST (admins only; every admin route is also in AdminAccessMatrixTest)
+ * sponsor promotions (doc 28)  admin/promotions/{promotion} GET,PUT,DELETE . admin/promotions/{promotion}/end POST (admins only, in the admin panel test below; GET /promotions and GET,POST /admin/promotions take no id)
  * provider-invitations/accept (a token, no id) and POST /providers (no id) are only checked for "401 without a token".
  * The reference data has no owner and is public since 2026-12-05 (doc 14): checked for "200 / 404 without a token".
  * GET /legal/versions has no owner either and is public (docs/26): checked for "200 without a token".
@@ -1535,6 +1536,10 @@ class IdorMatrixTest extends ProviderTestBase {
         String p2Before = providerSnapshot(p2);
         String application = p2.applicationId() != null ? p2.applicationId() : UUID.randomUUID().toString();
         String edit = "{\"note\":\"x\",\"version\":0,\"changes\":{\"name\":\"Hacked\"}}";
+        // Sponsor promotions (doc 28) belong to nobody: the admin routes are admin only, whoever the caller is.
+        String promotion = UUID.randomUUID().toString();
+        jdbc.update("insert into promotion (id, sponsor_name, title_tr, title_en, status, starts_at, ends_at) values (?::uuid, 'Idor Sponsor', 'Idor TR', 'Idor EN', 'ACTIVE', now() - interval '1 day', now() + interval '1 day')", promotion);
+        String promotionPut = "{\"sponsorName\":\"Hacked\",\"titleTr\":\"Hacked\",\"titleEn\":\"Hacked\",\"startsAt\":\"2030-01-01T10:00:00Z\",\"endsAt\":\"2030-01-02T10:00:00Z\",\"version\":0}";
         List<String[]> routes = List.of(
                 new String[] {"GET", "/api/v1/admin/applications/" + application, null},
                 new String[] {"PATCH", "/api/v1/admin/accounts/" + userB.accountId(), "{\"note\":\"x\",\"changes\":{\"firstName\":\"Hacked\"}}"},
@@ -1545,7 +1550,11 @@ class IdorMatrixTest extends ProviderTestBase {
                 new String[] {"POST", "/api/v1/admin/providers/" + p2.id() + "/membership/plan", "{\"plan\":\"PRO\",\"note\":\"x\"}"},
                 new String[] {"DELETE", "/api/v1/admin/accounts/" + userB.accountId(), "{}"},
                 new String[] {"DELETE", "/api/v1/admin/providers/" + p2.id(), "{}"},
-                new String[] {"DELETE", "/api/v1/admin/courses/" + p2.courseId(), "{}"});
+                new String[] {"DELETE", "/api/v1/admin/courses/" + p2.courseId(), "{}"},
+                new String[] {"GET", "/api/v1/admin/promotions/" + promotion, null},
+                new String[] {"PUT", "/api/v1/admin/promotions/" + promotion, promotionPut},
+                new String[] {"POST", "/api/v1/admin/promotions/" + promotion + "/end", null},
+                new String[] {"DELETE", "/api/v1/admin/promotions/" + promotion, null});
         List<String> problems = new ArrayList<>();
         for (String[] r : routes) {
             int anonymous = send(null, r[0], r[1], r[2]).getResponse().getStatus();
@@ -1568,5 +1577,7 @@ class IdorMatrixTest extends ProviderTestBase {
         assertThat(accountSnapshot(userB)).isEqualTo(accountBefore);
         assertThat(providerSnapshot(p1)).isEqualTo(p1Before);
         assertThat(providerSnapshot(p2)).isEqualTo(p2Before);
+        assertThat(jdbc.queryForObject("select sponsor_name || status || version from promotion where id = ?::uuid", String.class, promotion)).isEqualTo("Idor SponsorACTIVE0");
+        jdbc.update("delete from promotion where id = ?::uuid", promotion);
     }
 }

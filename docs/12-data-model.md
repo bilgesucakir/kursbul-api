@@ -419,6 +419,13 @@ One row says "this account saved this course" ("Kaydettiklerim", doc 03). It is 
 
 ---
 
+### `promotion` (added in V27, doc 28 "Promotions")
+| id uuid, sponsor_name varchar(100), title_tr, title_en varchar(100), body_tr, body_en varchar(1000) null, code varchar(40) null, url varchar(300) null (CHECK https only), logo_image_id uuid null (FK image, set null; no route sets it yet), starts_at, ends_at timestamptz (CHECK ends_at > starts_at), status DRAFT / ACTIVE / ENDED (default DRAFT), sort_order int 0..9999, created_by (FK account, set null), created_at, updated_at, version; index (status, sort_order, starts_at, id) |
+
+A sponsor deal for Kursbul users, made only by the admin, not tied to a provider or a course. Users see it while `status = ACTIVE` and `starts_at <= now < ends_at`. No personal data and no record of who copied a code. Not a course discount (İndirim, doc 16).
+
+---
+
 ## 9. Reviews and reports
 
 ### `review`
