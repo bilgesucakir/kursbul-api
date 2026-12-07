@@ -45,6 +45,16 @@ public final class ActivityActions {
     public static final String STUDENT_ENROLMENT_ENDED = "STUDENT_ENROLMENT_ENDED";
     public static final String STUDENT_ENROLMENT_UPDATED = "STUDENT_ENROLMENT_UPDATED";
 
+    // Course join codes and pending joins (docs 29 and 31). Ids, enum values and field names only: never a code, a name, a phone or a reason text.
+    public static final String COURSE_JOIN_CODE_CREATED = "COURSE_JOIN_CODE_CREATED";
+    public static final String COURSE_JOIN_CODE_UPDATED = "COURSE_JOIN_CODE_UPDATED";
+    public static final String COURSE_JOIN_CODE_RENEWED = "COURSE_JOIN_CODE_RENEWED";
+    public static final String COURSE_JOIN_SUBMITTED = "COURSE_JOIN_SUBMITTED";
+    public static final String COURSE_JOIN_WITHDRAWN = "COURSE_JOIN_WITHDRAWN";
+    public static final String COURSE_JOIN_ACCEPTED = "COURSE_JOIN_ACCEPTED";
+    public static final String COURSE_JOIN_REJECTED = "COURSE_JOIN_REJECTED";
+    public static final String COURSE_JOIN_EXPIRED = "COURSE_JOIN_EXPIRED";
+
     public static final String ANNOUNCEMENT_CREATED = "ANNOUNCEMENT_CREATED";
     public static final String ANNOUNCEMENT_UPDATED = "ANNOUNCEMENT_UPDATED";
     public static final String ANNOUNCEMENT_DELETED = "ANNOUNCEMENT_DELETED";
@@ -140,6 +150,7 @@ public final class ActivityActions {
     public static final String TARGET_MEMBER = "PROVIDER_MEMBER";
     public static final String TARGET_APPLICATION = "APPLICATION";
     public static final String TARGET_STUDENT = "STUDENT";
+    public static final String TARGET_COURSE_JOIN = "COURSE_JOIN";
     public static final String TARGET_ANNOUNCEMENT = "ANNOUNCEMENT";
     public static final String TARGET_EVENT = "COURSE_EVENT";
     public static final String TARGET_CONVERSATION = "CONVERSATION";

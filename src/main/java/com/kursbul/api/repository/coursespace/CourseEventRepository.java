@@ -32,8 +32,9 @@ public interface CourseEventRepository extends JpaRepository<CourseEventEntity, 
 
     /** Kurslarım "Upcoming events": the events of every course where the account has an application in the given status (once per event, whatever the number of children). */
     @EntityGraph(attributePaths = {"course"})
-    @Query("select e from CourseEventEntity e where e.course.id in "
+    @Query("select e from CourseEventEntity e where (e.course.id in "
             + "(select a.course.id from ApplicationEntity a where a.account.id = :accountId and a.status = :status) "
+            + "or e.course.id in (select en.course.id from CourseEnrolmentEntity en where en.student.linkedAccount.id = :accountId and en.endDate is null)) "
             + "and coalesce(e.endsAt, e.startsAt) >= :from")
     Page<CourseEventEntity> findOfMemberCourses(@Param("accountId") UUID accountId, @Param("status") ApplicationStatus status,
                                                 @Param("from") Instant from, Pageable pageable);

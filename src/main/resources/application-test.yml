@@ -40,6 +40,8 @@ kursbul:
     image-uploads-per-account-per-hour: 100000
     store-notifications-per-ip: 100000
     membership-purchases-per-account-per-hour: 100000
+    join-code-per-ip: 100000
+    join-code-per-account: 100000
   # Tests never reach R2, whatever a developer's .env holds: the five settings are empty, and tests use an in-memory image storage.
   images:
     endpoint: ""

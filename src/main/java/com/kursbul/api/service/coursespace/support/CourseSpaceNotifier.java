@@ -8,8 +8,10 @@ import com.kursbul.api.entity.notification.NotificationEntity;
 import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.application.ApplicationRepository;
 import com.kursbul.api.repository.notification.NotificationRepository;
+import com.kursbul.api.repository.student.CourseEnrolmentRepository;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -27,8 +29,11 @@ public class CourseSpaceNotifier {
     private final ApplicationRepository applications;
     private final NotificationRepository notifications;
     private final AccountRepository accounts;
+    private final CourseEnrolmentRepository enrolments;
 
-    public CourseSpaceNotifier(ApplicationRepository applications, NotificationRepository notifications, AccountRepository accounts) {
+    public CourseSpaceNotifier(ApplicationRepository applications, NotificationRepository notifications, AccountRepository accounts,
+                               CourseEnrolmentRepository enrolments) {
+        this.enrolments = enrolments;
         this.applications = applications;
         this.notifications = notifications;
         this.accounts = accounts;
@@ -45,7 +50,10 @@ public class CourseSpaceNotifier {
     }
 
     private int notifyMembers(CourseEntity course, NotificationType type, String idKey, UUID id) {
-        List<UUID> accountIds = applications.findMemberAccountIds(course.getId(), ApplicationStatus.ACCEPTED);
+        // Members: accepted applicants, and accounts linked to a student with an open enrolment (accepted joins, doc 31); each account once.
+        java.util.Set<UUID> members = new LinkedHashSet<>(applications.findMemberAccountIds(course.getId(), ApplicationStatus.ACCEPTED));
+        members.addAll(enrolments.findOpenLinkedAccountIds(course.getId()));
+        List<UUID> accountIds = new ArrayList<>(members);
         List<NotificationEntity> rows = new ArrayList<>(accountIds.size());
         for (UUID accountId : accountIds) {
             NotificationEntity n = new NotificationEntity();

@@ -1,0 +1,21 @@
+meta {
+  name: Provider pending count
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/course-joins/count
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The number of pending joins, for the menu badge. Joins older than 30 days are not counted.
+}

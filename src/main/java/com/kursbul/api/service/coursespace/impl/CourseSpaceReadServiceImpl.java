@@ -37,6 +37,11 @@ public class CourseSpaceReadServiceImpl implements CourseSpaceReadService {
         }
     }
 
+    /** The members of a course (doc 20, doc 31): accepted applicants and accounts linked to a student with an open enrolment, each once. */
+    private static final String MEMBERS = "select account_id from application where course_id = :course and status = 'ACCEPTED' "
+            + "union select s.linked_account_id from course_enrolment e join student s on s.id = e.student_id "
+            + "where e.course_id = :course and e.end_date is null and s.linked_account_id is not null";
+
     private final NamedParameterJdbcTemplate jdbc;
     private final Clock clock;
 
@@ -76,13 +81,13 @@ public class CourseSpaceReadServiceImpl implements CourseSpaceReadService {
     private Counts counts(Kind kind, UUID courseId, Collection<UUID> itemIds) {
         MapSqlParameterSource p = new MapSqlParameterSource("course", courseId);
         Integer audience = jdbc.queryForObject(
-                "select count(distinct account_id) from application where course_id = :course and status = 'ACCEPTED'", p, Integer.class);
+                "select count(*) from (" + MEMBERS + ") m", p, Integer.class);
         Map<UUID, Integer> read = new HashMap<>();
         if (!itemIds.isEmpty()) {
             p.addValue("ids", List.copyOf(itemIds));
             jdbc.query("select r." + kind.column + " as item, count(*) as n from " + kind.table + " r "
-                    + "where r." + kind.column + " in (:ids) and exists (select 1 from application a where a.course_id = :course "
-                    + "and a.account_id = r.account_id and a.status = 'ACCEPTED') group by r." + kind.column, p, rs -> {
+                    + "where r." + kind.column + " in (:ids) and exists (select 1 from (" + MEMBERS + ") m "
+                    + "where m.account_id = r.account_id) group by r." + kind.column, p, rs -> {
                 read.put(rs.getObject("item", UUID.class), rs.getInt("n"));
             });
         }

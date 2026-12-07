@@ -11,6 +11,7 @@ import com.kursbul.api.mapper.coursespace.CourseSpaceMapper;
 import com.kursbul.api.repository.application.ApplicationRepository;
 import com.kursbul.api.repository.coursespace.AnnouncementRepository;
 import com.kursbul.api.repository.coursespace.CourseEventRepository;
+import com.kursbul.api.repository.student.CourseEnrolmentRepository;
 import com.kursbul.api.service.coursespace.CourseSpaceReadService;
 import com.kursbul.api.service.coursespace.MemberSpaceService;
 import com.kursbul.api.util.coursespace.CourseSpaceSorts;
@@ -24,7 +25,8 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * The member side of the course space (doc 20), read only. The account of the path is a member of a course while it
- * has an ACCEPTED application to it. Anyone else (a stranger, a former member, an applicant not yet accepted) gets the
+ * has an ACCEPTED application to it, or is linked to a student with an open enrolment in it (doc 31).
+ * Anyone else (a stranger, a former member, an applicant not yet accepted) gets the
  * same 404 COURSE_NOT_FOUND as for a course that does not exist. The check runs on every request, so access ends the
  * moment the application leaves ACCEPTED.
  */
@@ -36,9 +38,12 @@ public class MemberSpaceServiceImpl implements MemberSpaceService {
     private final CourseEventRepository events;
     private final CourseSpaceReadService reads;
     private final Clock clock;
+    private final CourseEnrolmentRepository enrolments;
 
     public MemberSpaceServiceImpl(ApplicationRepository applications, AnnouncementRepository announcements, CourseEventRepository events,
-                                  CourseSpaceReadService reads, Clock clock) {
+                                  CourseSpaceReadService reads, Clock clock,
+                                  CourseEnrolmentRepository enrolments) {
+        this.enrolments = enrolments;
         this.reads = reads;
         this.applications = applications;
         this.announcements = announcements;
@@ -120,7 +125,9 @@ public class MemberSpaceServiceImpl implements MemberSpaceService {
     }
 
     private void requireMember(UUID accountId, UUID courseId) {
-        if (!applications.existsByAccount_IdAndCourse_IdAndStatus(accountId, courseId, ApplicationStatus.ACCEPTED)) {
+        // A member: an accepted application, or a student linked to the account with an open enrolment (a join the kurum accepted, doc 31).
+        if (!applications.existsByAccount_IdAndCourse_IdAndStatus(accountId, courseId, ApplicationStatus.ACCEPTED)
+                && !enrolments.existsOpenOfLinkedAccount(courseId, accountId)) {
             throw new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Course not found.");
         }
     }

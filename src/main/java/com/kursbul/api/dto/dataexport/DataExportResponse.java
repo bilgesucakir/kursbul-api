@@ -36,7 +36,8 @@ public record DataExportResponse(
         List<Device> devices,
         List<CourseSpaceRead> courseSpaceReads,
         List<SavedCourse> savedCourses,
-        List<LinkedStudent> linkedStudents) {
+        List<LinkedStudent> linkedStudents,
+        List<CourseJoin> courseJoins) {
 
     public static final int FORMAT_VERSION = 1;
 
@@ -128,6 +129,17 @@ public record DataExportResponse(
 
     /** One course of a {@link LinkedStudent}; {@code endDate} null = still enrolled. */
     public record StudentEnrolment(UUID id, UUID courseId, String courseName, LocalDate startDate, LocalDate endDate, String source) {
+    }
+
+    /**
+     * A join with a course code (doc 31): the status, the course, the dates and the student details the account entered. {@code courseName} is the
+     * name the course has now. The guardian block and the consent versions are the account's own data; the kurum's decision shows as the status and
+     * the reject reason.
+     */
+    public record CourseJoin(UUID id, String status, UUID courseId, String courseName, String providerName, String studentFirstName,
+                             String studentLastName, LocalDate studentBirthDate, String studentGender, Short studentGrade, Guardian guardian,
+                             String privacyNoticeVersion, String guardianVersion, Instant guardianConsentAt, String rejectReason,
+                             Instant createdAt, Instant decidedAt) {
     }
 
     /** A push registration: platform and dates, never the token. */
