@@ -107,6 +107,12 @@ public final class ActivityActions {
     public static final String ADMIN_APPLICATIONS_LISTED = "ADMIN_APPLICATIONS_LISTED";
     public static final String ADMIN_APPLICATION_VIEWED = "ADMIN_APPLICATION_VIEWED";
 
+    // Sponsor promotions (doc 28). The details hold the status, the changed field names and the version, never a value.
+    public static final String ADMIN_PROMOTION_CREATED = "ADMIN_PROMOTION_CREATED";
+    public static final String ADMIN_PROMOTION_CHANGED = "ADMIN_PROMOTION_CHANGED";
+    public static final String ADMIN_PROMOTION_ENDED = "ADMIN_PROMOTION_ENDED";
+    public static final String ADMIN_PROMOTION_DELETED = "ADMIN_PROMOTION_DELETED";
+
     // Pictures (doc 25). The details hold ids, the kind and counts only.
     public static final String IMAGE_ADDED = "IMAGE_ADDED";
     public static final String IMAGE_REMOVED = "IMAGE_REMOVED";
@@ -127,4 +133,5 @@ public final class ActivityActions {
     public static final String TARGET_SESSION = "SESSION";
     public static final String TARGET_IMAGE = "IMAGE";
     public static final String TARGET_MEMBERSHIP = "PROVIDER_MEMBERSHIP";
+    public static final String TARGET_PROMOTION = "PROMOTION";
 }

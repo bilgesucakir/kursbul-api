@@ -122,6 +122,21 @@ Subject accounts: account actions and views set the target account as `subject_a
 
 **Turkish letters (decision, 2026-12-06).** Storing is plain UTF-8 and was never a problem. Matching is: Postgres `lower()` / `ilike` follow the database locale, so "ZIPZIP" lower-cases to "zipzip", not "zıpzıp", and "Işık" is not found by "ISIK". The name search and the "Diğer" grouping therefore use **`fold_tr`** (V11, the function the public search already uses; its Java twin is `Text.fold`): İ, I, ı → i, and ş, ğ, ü, ö, ç, â, î, û → s, g, u, o, c, a, i, u, then lower case. So "Işıkçı", "IŞIKÇI", "isikci" and "işikçi" find the same person, and "Zıpzıp Şişe", "ZIPZIP ŞİŞE" and "zipzip sise" are one "Diğer" name. The price: names that differ only in those letters fall together ("Çan" and "Can"), the same as in the public search.
 
+## 8. Promotions (Kampanyalar, doc 28)
+
+Admin CRUD of sponsor promotions under `/api/v1/admin/promotions` (`AdminPromotionController`, admins only, same class-level check and rate limit as the other admin routes). Full request and answer shapes, validation and error codes are in [doc 28](28-promotions.md) section 3.
+
+| Route | Answer |
+|---|---|
+| `GET /admin/promotions?status=&page=&size=` | 200 page of the admin view |
+| `GET /admin/promotions/{promotionId}` | 200 the admin view; 404 `PROMOTION_NOT_FOUND` |
+| `POST /admin/promotions` | 201 the admin view (DRAFT unless `status: ACTIVE`). **Logged** `ADMIN_PROMOTION_CREATED` |
+| `PUT /admin/promotions/{promotionId}` `{…, version}` | 200; full replace with the version (400 `VERSION_REQUIRED`, 409 `STALE_VERSION`, 409 `PROMOTION_ENDED`). **Logged** `ADMIN_PROMOTION_CHANGED` (names of the changed fields) |
+| `POST /admin/promotions/{promotionId}/end` | 200; ACTIVE to ENDED, else 409 `PROMOTION_NOT_ACTIVE`. **Logged** `ADMIN_PROMOTION_ENDED` |
+| `DELETE /admin/promotions/{promotionId}` | 204; drafts only, else 409 `PROMOTION_NOT_DRAFT`. **Logged** `ADMIN_PROMOTION_DELETED` |
+
+The log entries (target type `PROMOTION`, no provider scope) hold the status, changed field names and the version, never sponsor text, titles or codes; views are not logged. Promotions are never part of a course edit (section 6). Users read the active ones through `GET /api/v1/promotions` (doc 28).
+
 ## 5. Rate limit
 
 Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-account-per-minute`, default **120 a minute** (429 `TOO_MANY_REQUESTS` with `Retry-After`; in memory like the other limits). Implemented as an interceptor on `/api/v1/admin/**` that counts only requests of an account of type ADMIN, so refused calls of other accounts do not use up an admin's budget. The test profile raises it to 100000 (`AdminRateLimitTest` uses 4).
@@ -130,11 +145,11 @@ Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-ac
 
 | Status | Codes |
 |---|---|
-| 400 | `VALIDATION_FAILED` (note too long, missing or blank where required, blank email, size / page, plan not STARTER / PRO), `INVALID_REQUEST` (unknown field or enum value, bad uuid, missing `email`, `changes` not an object), `UNKNOWN_FIELD` (a field in `changes` that cannot be edited), `INVALID_PERIOD`, and the owner's own rule codes on an edit |
+| 400 | `VALIDATION_FAILED` (note too long, missing or blank where required, blank email, size / page, plan not STARTER / PRO), `INVALID_REQUEST` (unknown field or enum value, bad uuid, missing `email`, `changes` not an object), `UNKNOWN_FIELD` (a field in `changes` that cannot be edited), `INVALID_PERIOD`, the promotion codes `INVALID_URL`, `INVALID_PROMOTION_PERIOD`, `PROMOTION_STATUS_INVALID`, `VERSION_REQUIRED` (doc 28), and the owner's own rule codes on an edit |
 | 401 | no or invalid token |
 | 403 | `FORBIDDEN` (not an admin), `EMAIL_NOT_VERIFIED` |
-| 404 | `REPORT_NOT_FOUND`, `PROVIDER_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `COURSE_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `APPLICATION_NOT_FOUND`, the location's own 404 |
-| 409 | `REPORT_NOT_OPEN`, `PROVIDER_ALREADY_ACTIVE`, `PROVIDER_ALREADY_INACTIVE`, `ACCOUNT_ALREADY_SUSPENDED`, `ACCOUNT_NOT_SUSPENDED`, `ADMIN_ACCOUNT_PROTECTED`, `INVALID_COURSE_STATE`, `COURSE_NOT_ON_HOLD`, `MESSAGE_ALREADY_REMOVED`, `NO_CHANGES`, `STALE_VERSION`, `SOLE_PROVIDER_OWNER`, `COURSE_HAS_APPLICATIONS`, `NO_RUNNING_MEMBERSHIP`, `PLAN_ALREADY_SET` |
+| 404 | `REPORT_NOT_FOUND`, `PROVIDER_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `COURSE_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `APPLICATION_NOT_FOUND`, `PROMOTION_NOT_FOUND`, the location's own 404 |
+| 409 | `REPORT_NOT_OPEN`, `PROVIDER_ALREADY_ACTIVE`, `PROVIDER_ALREADY_INACTIVE`, `ACCOUNT_ALREADY_SUSPENDED`, `ACCOUNT_NOT_SUSPENDED`, `ADMIN_ACCOUNT_PROTECTED`, `INVALID_COURSE_STATE`, `COURSE_NOT_ON_HOLD`, `MESSAGE_ALREADY_REMOVED`, `NO_CHANGES`, `STALE_VERSION`, `SOLE_PROVIDER_OWNER`, `COURSE_HAS_APPLICATIONS`, `NO_RUNNING_MEMBERSHIP`, `PLAN_ALREADY_SET`, `PROMOTION_ENDED`, `PROMOTION_NOT_ACTIVE`, `PROMOTION_NOT_DRAFT` |
 | 429 | `TOO_MANY_REQUESTS` |
 
 ## Decisions where the docs were silent
