@@ -70,4 +70,4 @@ Tables `student`, `course_enrolment`; entitlement key `STUDENT_MANAGEMENT` (cons
 - Gender is optional on a student (needed only for a SPORTS course with a gender rule); school grade is optional (needed for EDUCATION).
 - The status route takes no `version` (the status flip is idempotent).
 - Two accepts of the same child racing in different courses could create two students (no unique index on the folded key, because kurum edits would collide with it); rare, noted.
-- Not done: Excel import (dropped, Q-P), per-student price (Q-R, open), course join codes (M6), duplicate warnings for same-name students.
+- Not done: Excel import (dropped, Q-P), per-student personal price (Q-R decided 2026-12-07, built with M4 aidat, doc 29 section 4.1), course join codes (M6), duplicate warnings for same-name students.
