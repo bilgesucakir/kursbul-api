@@ -128,7 +128,10 @@ class AdminReadTest extends AdminTestBase {
     void anAdminLoginIsLoggedAndAUserLoginIsNot() throws Exception {
         Login a = admin();
         int before = count("select count(*) from activity_log where action = 'ADMIN_LOGIN' and actor_account_id = ?::uuid", a.accountId());
-        assertThat(login(a.email(), PASSWORD).getResponse().getStatus()).isEqualTo(200);
+        // The admin has two-factor on: the password gives a challenge, and the login is logged when the code is verified.
+        String challenge = read(login(a.email(), PASSWORD).getResponse().getContentAsString(), "$.challengeToken");
+        assertThat(count("select count(*) from activity_log where action = 'ADMIN_LOGIN' and actor_account_id = ?::uuid", a.accountId())).isEqualTo(before);
+        assertThat(ok("POST", null, "/api/v1/auth/2fa/verify", "{\"challengeToken\":\"" + challenge + "\",\"code\":\"" + freshCode(a) + "\"}", 200)).contains("accessToken");
         assertThat(login(a.email(), "wrong-Password-1").getResponse().getStatus()).isEqualTo(401);
         assertThat(count("select count(*) from activity_log where action = 'ADMIN_LOGIN' and actor_account_id = ?::uuid", a.accountId())).isEqualTo(before + 1);
         assertThat(login(user.email(), PASSWORD).getResponse().getStatus()).isEqualTo(200);

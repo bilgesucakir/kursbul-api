@@ -4,6 +4,8 @@ import com.kursbul.api.dto.auth.AuthResponse;
 import com.kursbul.api.dto.auth.LoginRequest;
 import com.kursbul.api.dto.auth.RefreshRequest;
 import com.kursbul.api.dto.auth.RegisterRequest;
+import com.kursbul.api.dto.auth.SignInResult;
+import com.kursbul.api.dto.auth.TwoFactorVerifyRequest;
 import java.util.UUID;
 
 /**
@@ -21,7 +23,10 @@ public interface AuthService {
     void register(RegisterRequest request, String ip);
 
     /** Same error and similar timing for an unknown email and a wrong password. */
-    AuthResponse login(LoginRequest request, String ip);
+    SignInResult login(LoginRequest request, String ip);
+
+    /** Second step of an admin sign-in (docs 13, 23): the challenge token and a code give the normal token response. */
+    AuthResponse verifyTwoFactor(TwoFactorVerifyRequest request, String ip);
 
     AuthResponse refresh(RefreshRequest request, String ip);
 

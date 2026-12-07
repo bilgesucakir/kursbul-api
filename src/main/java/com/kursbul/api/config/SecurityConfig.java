@@ -1,9 +1,11 @@
 package com.kursbul.api.config;
 
 import com.kursbul.api.security.AccountJwtAuthenticationConverter;
+import com.kursbul.api.security.AdminTwoFactorFilter;
 import com.kursbul.api.security.EmailVerifiedFilter;
 import com.kursbul.api.security.RestAccessDeniedHandler;
 import com.kursbul.api.security.RestAuthenticationEntryPoint;
+import com.kursbul.api.service.auth.AdminTwoFactorService;
 import java.util.List;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -42,6 +44,7 @@ public class SecurityConfig {
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/register"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/login"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/refresh"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/2fa/verify"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/password-reset/request"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/password-reset/confirm"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/google"),
@@ -80,7 +83,8 @@ public class SecurityConfig {
     @Bean
     SecurityFilterChain filterChain(HttpSecurity http, JwtDecoder jwtDecoder, AccountJwtAuthenticationConverter converter,
                                     RestAuthenticationEntryPoint entryPoint, RestAccessDeniedHandler deniedHandler,
-                                    SecurityProperties securityProperties) throws Exception {
+                                    SecurityProperties securityProperties, AdminProperties adminProperties,
+                                    AdminTwoFactorService twoFactor) throws Exception {
         RequestMatcher publicMatcher = publicEndpoints();
         DefaultBearerTokenResolver defaultResolver = new DefaultBearerTokenResolver();
         // A client may send a stale access token to a public endpoint (typically /auth/refresh). Ignore it there,
@@ -108,7 +112,10 @@ public class SecurityConfig {
                         .jwt(j -> j.decoder(jwtDecoder).jwtAuthenticationConverter(converter)))
                 .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
                 // Not a Spring bean on purpose: a Filter bean would also be registered in the servlet container.
-                .addFilterAfter(new EmailVerifiedFilter(allowedWhenUnverified()), BearerTokenAuthenticationFilter.class);
+                .addFilterAfter(new EmailVerifiedFilter(allowedWhenUnverified()), BearerTokenAuthenticationFilter.class)
+                // Admin routes need an admin with two-factor on (docs 13, 23); 403 ADMIN_2FA_REQUIRED sends the web to the enrolment.
+                .addFilterAfter(new AdminTwoFactorFilter(PATHS.matcher("/api/v1/admin/**"), adminProperties.require2fa(), twoFactor::isEnabled),
+                        EmailVerifiedFilter.class);
         return http.build();
     }
 

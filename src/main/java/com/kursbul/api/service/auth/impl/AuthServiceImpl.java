@@ -5,6 +5,8 @@ import com.kursbul.api.dto.auth.AuthResponse;
 import com.kursbul.api.dto.auth.LoginRequest;
 import com.kursbul.api.dto.auth.RefreshRequest;
 import com.kursbul.api.dto.auth.RegisterRequest;
+import com.kursbul.api.dto.auth.SignInResult;
+import com.kursbul.api.dto.auth.TwoFactorVerifyRequest;
 import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.account.AuthIdentityEntity;
 import com.kursbul.api.entity.account.enums.AccountStatus;
@@ -21,6 +23,7 @@ import com.kursbul.api.service.auth.AuthService;
 import com.kursbul.api.service.auth.OneTimeCodeService;
 import com.kursbul.api.service.auth.PasswordService;
 import com.kursbul.api.service.auth.SessionService;
+import com.kursbul.api.service.auth.TwoFactorSignInService;
 import com.kursbul.api.service.legal.LegalService;
 import com.kursbul.api.service.legal.LegalText;
 import com.kursbul.api.util.auth.AgePolicy;
@@ -54,10 +57,13 @@ public class AuthServiceImpl implements AuthService {
     private final RateLimitProperties limits;
     private final Clock clock;
     private final LegalService legal;
+    private final TwoFactorSignInService twoFactorSignIn;
 
     public AuthServiceImpl(AccountRepository accounts, AuthIdentityRepository identities, AccountRegistrar registrar,
                            PasswordService passwords, SessionService sessions, OneTimeCodeService codes, EmailSender emailSender,
-                           RateLimiter rateLimiter, RateLimitProperties limits, Clock clock, LegalService legal) {
+                           RateLimiter rateLimiter, RateLimitProperties limits, Clock clock, LegalService legal,
+                           TwoFactorSignInService twoFactorSignIn) {
+        this.twoFactorSignIn = twoFactorSignIn;
         this.accounts = accounts;
         this.identities = identities;
         this.registrar = registrar;
@@ -100,7 +106,7 @@ public class AuthServiceImpl implements AuthService {
 
     /** Same error and similar timing for an unknown email and a wrong password. */
     @Override
-    public AuthResponse login(LoginRequest request, String ip) {
+    public SignInResult login(LoginRequest request, String ip) {
         rateLimiter.check("login-ip", ip, limits.loginPerIp(), limits.loginWindow());
         rateLimiter.check("login-account", request.email(), limits.loginPerAccount(), limits.loginWindow());
 
@@ -114,7 +120,13 @@ public class AuthServiceImpl implements AuthService {
         if (account.get().getStatus() != AccountStatus.ACTIVE) {
             throw new ApiException(HttpStatus.FORBIDDEN, "ACCOUNT_DISABLED", "This account is disabled.");
         }
-        return sessions.startSession(account.get().getId(), request.deviceLabel());
+        // An admin with two-factor on gets a challenge instead of tokens (docs 13, 23); everyone else a session.
+        return twoFactorSignIn.finish(account.get().getId(), request.deviceLabel());
+    }
+
+    @Override
+    public AuthResponse verifyTwoFactor(TwoFactorVerifyRequest request, String ip) {
+        return twoFactorSignIn.verify(request, ip);
     }
 
     @Override

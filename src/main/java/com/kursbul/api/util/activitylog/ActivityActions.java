@@ -112,6 +112,11 @@ public final class ActivityActions {
     public static final String ADMIN_PROMOTION_CHANGED = "ADMIN_PROMOTION_CHANGED";
     public static final String ADMIN_PROMOTION_ENDED = "ADMIN_PROMOTION_ENDED";
     public static final String ADMIN_PROMOTION_DELETED = "ADMIN_PROMOTION_DELETED";
+    // Two-factor sign-in of an admin (docs 13 and 23). Actor and subject = the admin, ids only, never a secret or a code.
+    public static final String ADMIN_2FA_ENROLMENT_STARTED = "ADMIN_2FA_ENROLMENT_STARTED";
+    public static final String ADMIN_2FA_ENABLED = "ADMIN_2FA_ENABLED";
+    /** A recovery code was used instead of a code from the app. The details hold how many are left. */
+    public static final String ADMIN_2FA_RECOVERY_CODE_USED = "ADMIN_2FA_RECOVERY_CODE_USED";
 
     // Pictures (doc 25). The details hold ids, the kind and counts only.
     public static final String IMAGE_ADDED = "IMAGE_ADDED";

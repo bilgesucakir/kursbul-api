@@ -483,6 +483,10 @@ Push and email are **sent** from these (an outbox-style job), with retries. Old 
 - One `EntitlementService.check(providerId, feature)` used by every gated endpoint.
 - V1 seeded one `DEFAULT` plan with everything enabled. V25 seeds `STARTER`, `PRO` and `FREE_PERIOD` (numbers: [27-api-membership.md](27-api-membership.md); open points are placeholders until Q54 is closed).
 
+### `admin_two_factor`, `admin_recovery_code` (V28)
+
+`admin_two_factor`: account_id (PK, FK cascade), secret_enc (FieldEncryptor, `v1:...`), confirmed_at (null = enrolment started, 2FA not on yet), last_used_step bigint (the newest accepted 30-second step), created_at. `admin_recovery_code`: id, account_id (FK cascade), code_hash (HMAC-SHA256 with the pepper, purpose `admin-recovery`), used_at, created_at; unique (account_id, code_hash). Turning 2FA off for an admin is SQL only (doc 23 section 9). Both go with the account.
+
 ### `provider_membership` (V25)
 
 A membership bought in a store. id, provider_id (FK, cascade), plan_id, source (`APP_STORE`, `GOOGLE_PLAY`), status (`ACTIVE`, `GRACE`, `EXPIRED`, `REVOKED`), purchased_by_account_id (the payer, Q58; FK set null; never shown), store_original_transaction_id, store_product_id, starts_at, expires_at, grace_expires_at, auto_renew, last_signed_at, created_at, updated_at. Unique (source, store_original_transaction_id). The **free period is not a row**: it is `provider.created_at + kursbul.membership.free-period`.

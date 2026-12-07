@@ -37,7 +37,8 @@ JSON only (`application/json`), unknown fields are rejected (400). No `/me` URLs
 | Endpoint | Who | Answer |
 |---|---|---|
 | `POST /api/v1/auth/register` | public | **202** always (see decision below) |
-| `POST /api/v1/auth/login` `{email, password, deviceLabel?}` | public | 200 `{accessToken, refreshToken, accessTokenExpiresIn, accountId, emailVerified}` |
+| `POST /api/v1/auth/login` `{email, password, deviceLabel?}` | public | 200 `{result: "SESSION", accessToken, refreshToken, accessTokenExpiresIn, accountId, emailVerified}`, or for an admin with two-factor on `{result: "TWO_FACTOR_REQUIRED", challengeToken, challengeExpiresIn}` (below) |
+| `POST /api/v1/auth/2fa/verify` `{challengeToken, code, deviceLabel?}` | public | 200 the token pair (as login), 401 `INVALID_TWO_FACTOR_CODE` |
 | `POST /api/v1/auth/refresh` `{refreshToken, deviceLabel?}` | public | 200, same shape |
 | `POST /api/v1/auth/password-reset/request` `{email}` | public | **202** the same for known and unknown emails |
 | `POST /api/v1/auth/password-reset/confirm` `{email, code, newPassword}` | public | 204, revokes all sessions; also marks the email verified |
@@ -211,6 +212,10 @@ Rules: the provider email does not have to match the account email. Subject owne
 | `APPLE_TEAM_ID`, `APPLE_KEY_ID`, `APPLE_PRIVATE_KEY` or `APPLE_PRIVATE_KEY_PATH` | for token exchange and revocation; all or none |
 
 All optional. Tests ignore these settings (they are blanked in `PostgisTestBase`).
+
+## Two-factor sign-in for admins
+
+Added 2026-12-07 (owner decision A4, migration V28). The full design is in [doc 23 section 9](23-api-admin.md); short version: TOTP (RFC 6238, SHA-1, 6 digits, 30 s, `javax.crypto` only), secret made on the server and stored encrypted with `FieldEncryptor` (shown once as otpauth address and Base32), ten one-time recovery codes stored only as `HMAC(TOKEN_PEPPER)` hashes. An account of type ADMIN with 2FA on gets, from **every** sign-in method (password, Google, Apple), a short-lived challenge (`use = two_factor` JWT, 5 minutes) instead of tokens; `POST /auth/2fa/verify` turns challenge plus code into the normal token response. A code works once (`last_used_step`). Every failure is the same 401 `INVALID_TWO_FACTOR_CODE`. Enrolment: `GET / POST /accounts/{accountId}/two-factor[/enrolment|/confirm]` (the admin's own account only). `/api/v1/admin/**` answers 403 `ADMIN_2FA_REQUIRED` for an admin without 2FA (setting `kursbul.admin.require-2fa`, env `ADMIN_REQUIRE_2FA`, default true). Turning 2FA off is SQL by the database owner only. Rate limit: the login numbers, buckets `2fa-ip` and `2fa-account`. The access-token path rejects the challenge token (`use` must be `access`). New error codes: 401 `INVALID_TWO_FACTOR_CODE`, 400 `INVALID_TWO_FACTOR_CODE` (confirm), 403 `ADMIN_2FA_REQUIRED`, 409 `TWO_FACTOR_ALREADY_ENABLED`, `TWO_FACTOR_NOT_STARTED`. `SocialSignInResponse.result` has a third value `TWO_FACTOR_REQUIRED` (with `challengeToken`, `challengeExpiresIn`).
 
 ## Settings: email change, sessions, language (2026-12-05)
 
