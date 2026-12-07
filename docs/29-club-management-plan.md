@@ -1,6 +1,6 @@
 # 29: Club management (plan; M1 built)
 
-> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); M3 (Yoklama, API part) built 2026-12-07, see [doc 32](32-api-attendance.md); M6 (course join codes, API part) built 2026-12-07, see [doc 31](31-api-course-joins.md); the other steps are plans (2026-12-07). All open questions answered the same day except Q-R (section 10). PRO plan features (section 9).** A new requirement from outside the
+> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); M3 (Yoklama, API part) built 2026-12-07, see [doc 32](32-api-attendance.md); M6 (course join codes, API part) built 2026-12-07, see [doc 31](31-api-course-joins.md); the other steps are plans (2026-12-07). All open questions answered the same day, Q-R included (section 10). PRO plan features (section 9).** A new requirement from outside the
 > owner: kurums should be able to run their day-to-day student work in Kursbul, not only find students. Four features:
 > **Öğrenci listesi** (all students, also those who did not apply through Kursbul), **Aidat takibi** (who paid this
 > month), **Yoklama** (attendance) and **Malzeme takibi** (equipment given out and taken back). Plus: telling the veli
@@ -109,9 +109,16 @@ pro-rata.
   September, first aidat October). Default: the period of the enrolment start date. Used only to list "not recorded yet".
 - **`dues_payment`** (one per student, course and period): student, course, **period**, **amount**, **`differentAmountEntered`**
   flag, paid on (date, default today), note (optional), recorded by, recorded at.
-  - The amount field is **pre-filled with the course's aidat amount** (the course price, after İndirim if any). The kurum
-    can choose **"Farklı tutar gir"** and type another value (decimal, e.g. 1250.50). When a different value is saved,
-    `differentAmountEntered = true`.
+  - The amount field is **pre-filled with the student's aidat amount** (Q-R, decided 2026-12-07): the enrolment's
+    **personal price** if the kurum set one, otherwise the course's **regular price** (no İndirim). The kurum can choose
+    **"Farklı tutar gir"** and type another value (decimal, e.g. 1250.50). When a value other than the pre-filled one is
+    saved, `differentAmountEntered = true`.
+- **Personal price** (Q-R): an optional decimal on the enrolment, `personalAmount` (null = follow the course price).
+  For a sibling discount, a scholarship, or an İndirim the student keeps. Set and removed by the kurum (owner and staff)
+  on the student's page. When a student is added by hand or a join is accepted while the course has an active İndirim,
+  the form offers **"İndirimli fiyat bu öğrenciye kalsın"** (unticked by default), which stores the discounted price as
+  the personal price. A course price change changes the pre-fill for everyone without a personal price; an İndirim never
+  changes the pre-fill for students already in the course. Changes to the personal price go to the activity log.
 - **Not recorded** = an enrolled student, from their start period on, with no payment for the period. That is the
   "ödenmedi" list; it is computed, never stored.
 - **Who:** kurum yöneticisi **and** kurum çalışanı can record and correct (Q-H).
@@ -364,7 +371,7 @@ Krampon 38 numara          12           4           8      [Ver] [Geri al]
 | Q-O | ✅ **Decided 2026-12-07:** one code per course | – |
 | Q-P | ✅ **Decided 2026-12-07:** no Excel upload for students. Students join with the course code; **the kurum is responsible for getting every veli into the app** (Kursbul cannot do it for them). Hand entry stays for single cases. | – |
 | Q-Q | ✅ **Decided 2026-12-07:** yes; the yoklama has a date **and time** (kept to the second), unique per course | – |
-| Q-R | **Open (owner, 2026-12-07, not for now):** should the course price be **recorded per student**? Example: one student joined at 5.500 TL / ay, another joined while an İndirim was on. Does a discount apply to **everyone** in the course, or only to those who joined during it? | Store the agreed monthly price on each enrolment when the student joins (a snapshot). A new İndirim then applies to new students only, unless the kurum presses "Tüm öğrencilere uygula". The aidat amount (section 4.1) is pre-filled from the student's own price. Decide before M4 (aidat) |
+| Q-R | ✅ **Decided 2026-12-07:** the aidat pre-fill is the student's **personal price** if set, otherwise the course's **regular price** (option C of three; rejected: A "always the course's current price, İndirim included" and B "a price fixed per student at joining"). The kurum may set a personal price per enrolment (sibling discount, scholarship, or "İndirimli fiyat bu öğrenciye kalsın" when a student joins during an İndirim). An İndirim is a sign-up offer: it does not lower aidat for students already in the course. A course price change applies to everyone without a personal price (section 4.1) | – |
 | Q-S | ✅ **Decided 2026-12-07:** a course has **one** way of paying, its billing period (aylık, yıllık, dönemlik, ders başı, tek seferlik). No "monthly or all upfront" choice per student. A veli who pays several months at once is recorded as paid for each of those periods (suggestion for M4: "Birden fazla dönemi ödendi say" picks the periods and records them in one step, with a note such as "peşin ödendi") | – |
 
 
