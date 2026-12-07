@@ -45,6 +45,7 @@ Plans are named by their features (doc 09 Q59), never "for organisations": **`ST
 | `EXPORT_EXCEL` | on | on | on | decided |
 | `COURSE_SPACE_EVENTS` | off | on | on | decided 2026-12-06 (Pro only; announcements stay open to every plan) |
 | `FEATURED_PLACEMENT` | off | on | on | **placeholder**, still open; nothing uses it yet |
+| `STUDENT_MANAGEMENT` | off | on | on | decided 2026-12-07 (doc 29 section 9, Q-I), built in M1 (V29, [doc 30](30-api-students.md)): student list and enrolments. **Writes** need it (403 `PLAN_FEATURE_NOT_INCLUDED`), **reads stay open** after a downgrade; no student limit. The application hooks (student created on accept) run on every plan |
 | `CHAT` | on | on | on | existing key |
 
 The basic stats (overview, applications, who-applies) are not gated. **Note:** the stats Excel workbook (`exports/stats.xlsx`) contains the funnel numbers, so STARTER (no `STATS_FUNNEL`) gets 403 `PLAN_FEATURE_NOT_INCLUDED` there although `EXPORT_EXCEL` is on; its Excel export is the applicant list. To be confirmed by the owner. Q54 stays open for `FEATURED_PLACEMENT`.

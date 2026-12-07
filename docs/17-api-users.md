@@ -92,13 +92,15 @@ Shape (`formatVersion` 1; new fields may be added, a changed meaning raises the 
   "providerMemberships": [ { "providerId", "providerName", "role", "joinedAt" } ],
   "devices": [ { "platform", "createdAt", "lastSeenAt" } ],
   "courseSpaceReads": [ { "itemType": "ANNOUNCEMENT|EVENT", "itemId", "readAt" } ],
-  "savedCourses": [ { "courseId", "courseName", "savedAt", "visible" } ] }
+  "savedCourses": [ { "courseId", "courseName", "savedAt", "visible" } ],
+  "linkedStudents": [ { "id", "providerId", "providerName", "firstName", "lastName", "birthDate", "gender", "schoolGrade", "guardianFirstName", "guardianLastName", "guardianPhone", "guardianEmail", "guardianRelationship", "studentPhone", "studentEmail", "status", "source", "appliedViaApp", "createdAt", "enrolments": [ { "id", "courseId", "courseName", "startDate", "endDate", "source" } ] } ] }
 ```
 
 - There is **no separate applicant record** in the data model: the applicant is inside each application. The health data is **decrypted** (it is the person's own data).
 - **Provider side of chat is shown by name only**: a provider message has `side: PROVIDER` and `senderName` = the provider's name, never the manager's name or email. Provider memberships hold the role and the provider name only.
 - **Never in the file:** password hashes, refresh or access tokens, one-time codes, device push tokens, IP addresses (none are stored), other people's accounts, the activity log (users see nothing of it, doc 11) and admin notes on reports.
 - `savedCourses` is the account's own list, newest saved first, with the course name as it is now and a `visible` flag (false when the course is not public now); hidden ones are included because it is the account's own data. The activity entry `ACCOUNT_DATA_EXPORTED` also counts them (`savedCourses`).
+- `linkedStudents` (added with doc 30, same `formatVersion` 1: a new key only) holds the student records a kurum keeps that are linked to this account, with their enrolments. The kurum's private note and who created the record are not included. The activity entry counts them (`linkedStudents`).
 - It is built inside one read transaction, in memory. For the data volume of one account that is fine; a file too large for that would need streaming (not planned).
 
 ## Branch interests

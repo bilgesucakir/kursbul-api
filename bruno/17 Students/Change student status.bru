@@ -1,0 +1,25 @@
+meta {
+  name: Change student status
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}/status
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"status":"PASSIVE"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  ACTIVE or PASSIVE. PASSIVE ends the open enrolments; 409 STUDENT_HAS_APPLICATION_ENROLMENTS when one came from an application.
+}

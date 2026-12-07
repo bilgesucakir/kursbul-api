@@ -33,6 +33,7 @@ import com.kursbul.api.repository.course.CourseSubBranchRepository;
 import com.kursbul.api.repository.location.LocationRepository;
 import com.kursbul.api.repository.reference.BranchRepository;
 import com.kursbul.api.repository.reference.SubBranchRepository;
+import com.kursbul.api.repository.student.CourseEnrolmentRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.course.CourseService;
@@ -95,6 +96,7 @@ public class CourseServiceImpl implements CourseService {
     private final SubBranchRepository subBranches;
     private final LocationRepository locations;
     private final ApplicationRepository applications;
+    private final CourseEnrolmentRepository enrolments;
     private final ImageViews imageViews;
     private final ProviderAccess access;
     private final ProviderService providers;
@@ -109,7 +111,8 @@ public class CourseServiceImpl implements CourseService {
                              SubBranchRepository subBranches, LocationRepository locations, ApplicationRepository applications,
                              ProviderAccess access, ProviderService providers, ActivityLogService activity, EntityManager em,
                              Clock clock, ImageViews imageViews, MembershipService membership,
-                             EntitlementService entitlements) {
+                             EntitlementService entitlements, CourseEnrolmentRepository enrolments) {
+        this.enrolments = enrolments;
         this.membership = membership;
         this.entitlements = entitlements;
         this.imageViews = imageViews;
@@ -249,6 +252,10 @@ public class CourseServiceImpl implements CourseService {
         if (applications.countByCourse_Id(courseId) > 0) {
             throw new ApiException(HttpStatus.CONFLICT, "COURSE_HAS_APPLICATIONS",
                     "This course has applications and cannot be deleted. Archive it instead.");
+        }
+        if (enrolments.existsByCourse_Id(courseId)) {
+            throw new ApiException(HttpStatus.CONFLICT, "COURSE_HAS_STUDENTS",
+                    "This course has students (current or past) and cannot be deleted. Archive it instead.");
         }
         courses.delete(c);
         courses.flush();

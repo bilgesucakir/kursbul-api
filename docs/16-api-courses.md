@@ -134,7 +134,7 @@ Written in the same transaction, by `ActivityLogService`: `COURSE_CREATED` (`{"t
 | 400 | `VALIDATION_FAILED`, `INVALID_REQUEST`, `VERSION_REQUIRED`, `INVALID_BRANCH`, `UNKNOWN_BRANCH`, `TYPE_BRANCH_MISMATCH`, `SUB_BRANCH_MISMATCH`, `LOCATION_REQUIRED`, `UNKNOWN_LOCATION`, `LOCATION_MODE_MISMATCH`, `LOCATION_MODE_NOT_ALLOWED`, `TRYOUT_SPORTS_ONLY`, `GENDER_SPORTS_ONLY`, `PARA_SPORTS_ONLY`, `HEALTH_REPORT_SPORTS_ONLY`, `GRADES_EDUCATION_ONLY`, `GRADES_REQUIRED`, `GRADES_INCONSISTENT`, `INVALID_GRADE_RANGE`, `AGE_REQUIRED`, `AGE_NOT_FOR_EDUCATION`, `INVALID_AGE_RANGE`, `DISABILITY_TYPES_REQUIRED`, `DISABILITY_OTHER_TEXT_REQUIRED`, `DISABILITY_INFO_INCONSISTENT`, `PERIOD_DATES_REQUIRED`, `PERIOD_DATES_NOT_ALLOWED`, `INVALID_DATE_RANGE`, `INVALID_SCHEDULE`, `SCHEDULE_OVERLAP`, `PRICE_REQUIRED`, `PRICE_INCONSISTENT`, `BILLING_PERIOD_REQUIRED`, `UNSUPPORTED_CURRENCY`, `EQUIPMENT_INCONSISTENT`, `EQUIPMENT_METHOD_REQUIRED`, `EQUIPMENT_DESCRIPTION_REQUIRED`, `OTHER_FEES_REQUIRED`, `OTHER_FEES_INCONSISTENT`, `INVALID_DISCOUNT`, `DISCOUNT_INCONSISTENT`, `DISCOUNT_ON_FREE_COURSE` |
 | 403 | `FORBIDDEN`, `EMAIL_NOT_VERIFIED` |
 | 404 | `COURSE_NOT_FOUND`, `PROVIDER_NOT_FOUND` (admin only) |
-| 409 | `STALE_VERSION`, `PROVIDER_INCOMPLETE`, `COURSE_ON_ADMIN_HOLD`, `INVALID_COURSE_STATE`, `COURSE_ARCHIVED`, `COURSE_HAS_APPLICATIONS`, `LOCATION_IN_USE` |
+| 409 | `STALE_VERSION`, `PROVIDER_INCOMPLETE`, `COURSE_ON_ADMIN_HOLD`, `INVALID_COURSE_STATE`, `COURSE_ARCHIVED`, `COURSE_HAS_APPLICATIONS`, `COURSE_HAS_STUDENTS` (V29, doc 30), `LOCATION_IN_USE` |
 
 ## Security notes
 - **IDOR:** see Permissions. Tests cover STAFF, another provider's owner, a plain user, an admin, random provider and course ids, and a course id of another provider under my own provider id.
@@ -144,7 +144,7 @@ Written in the same transaction, by `ActivityLogService`: `COURSE_CREATED` (`{"t
 
 ## Deferred
 - **Public / user reading** (a published course page, search, "near me", filters): step 5.
-- **Applications** (step 6, built: [doc 19](19-api-applications.md)): `acceptingApplications`, `tryoutRequired` and `healthWarnings` are read there, height and weight are asked there. `COURSE_HAS_APPLICATIONS` stays the only way a course is blocked from deletion.
+- **Applications** (step 6, built: [doc 19](19-api-applications.md)): `acceptingApplications`, `tryoutRequired` and `healthWarnings` are read there, height and weight are asked there. `COURSE_HAS_APPLICATIONS` and, since M1, `COURSE_HAS_STUDENTS` ([doc 30](30-api-students.md): any enrolment, open or ended) block deletion.
 - **Plan limit** `MAX_COURSES` (and the other feature keys): with the first limited plan.
 - **Course images**: built in the images step (V23): up to 8 ordered photos per course, `POST/DELETE /providers/{p}/courses/{c}/photos[/{imageId}]` and `PUT .../photos/order`, owner and STAFF. `CourseResponse.photos`. See [doc 25](25-api-images.md). Duplicating a course does not copy its photos.
 - Provider pages show "branches offered" derived from the courses (doc 12 section 3): not exposed yet.

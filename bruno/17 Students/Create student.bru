@@ -1,0 +1,25 @@
+meta {
+  name: Create student
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"firstName":"Deniz","lastName":"Test","birthDate":"2014-03-01","gender":"FEMALE","guardianFirstName":"Veli","guardianLastName":"Test","guardianPhone":"0532 123 45 67","guardianRelationship":"MOTHER","courseIds":["{{courseId}}"]}
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Adds a MANUAL student (appliedViaApp false). Under 18 needs the guardian (name and phone or email). Needs STUDENT_MANAGEMENT. Errors: 400 GUARDIAN_REQUIRED, STUDENT_CONTACT_ADULT_ONLY, INVALID_BIRTH_DATE, AGE_OUT_OF_RANGE, GENDER_MISMATCH, GRADE_OUT_OF_RANGE; 403 PLAN_FEATURE_NOT_INCLUDED; 409 COURSE_FULL. Set studentId from the answer.
+}

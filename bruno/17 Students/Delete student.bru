@@ -1,0 +1,21 @@
+meta {
+  name: Delete student
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Only students the kurum added by hand. 409 STUDENT_FROM_APPLICATION for an application student.
+}
