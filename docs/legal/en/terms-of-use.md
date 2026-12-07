@@ -46,6 +46,8 @@ When using the Platform, the User agrees:
 
 You can report a listing, message, photo or user that breaks the rules or the law with the **"Report"** option in the app or by writing to support@kursbul.app. Kursbul reviews reports and may remove content, hide a listing, or suspend or close an account. The identity of the person who reports is not shared with the person reported.
 
+Conversations on the Platform can be viewed, besides the two sides, by Kursbul's authorised administrator for support, reviewing complaints and safety; the details are in the [Privacy Notice](privacy-notice.md).
+
 ## 8. Availability and limitation of liability
 
 - We make reasonable efforts to provide the Platform without interruptions or errors, but maintenance, updates or causes outside our control (hosting and internet problems, force majeure) can cause interruptions.

@@ -17,17 +17,21 @@ Every text has the version `2026-12-06-taslak` until it is published; the publis
 1. **Data controller (decided 2026-12-06):** the owner, Bilgesu Çakır, as a real person (no company), named with the brand: `Bilgesu Çakır ("Kursbul")`. No tax number in the texts: for a person it is the T.C. kimlik number, which is never published.
    - **Address: il / ilçe only for now (owner decision 2026-12-06, test phase).** ⚠️ **Before launch a full postal address is needed** (KVKK written applications must reach it; e-commerce rules ask for a reachable address). Options to ask about later: a virtual office (sanal ofis), the mali müşavir's office address, or the home address. Tax: the owner plans the GVK mükerrer 20/B exemption for app developers (doc 09 Q55), which covers app store earnings; it needs a separate bank account for them (the account given to Apple / Google) and 15% withholding. Confirm with the mali müşavir.
 2. ~~Contact addresses~~ **Decided 2026-12-06:** `support@kursbul.app` for KVKK requests and support. ✅ Set up 2026-12-06: Cloudflare Email Routing forwards it to the owner's inbox; replies go out as "Kursbul Destek" through Brevo SMTP (own SMTP key). One SPF record covers both Cloudflare and Brevo.
-3. **City for disputes** (Kullanım Koşulları, section 11).
+3. ~~City for disputes~~ **Done:** İstanbul (Kullanım Koşulları, section 11).
 4. **VERBİS:** check whether registration is needed (exemptions depend on employees / balance sheet, but processing special-category data is a reason to check with the lawyer).
 
 ## How the texts are shown (not part of the published texts)
 
-- The texts themselves hold only what the user reads. Placeholders left: (address is Maltepe / İstanbul only; a full address before launch), the city for disputes and the publication date.
+- The texts themselves hold only what the user reads. Placeholders left: the publication date (the address is Maltepe / İstanbul only; a full address before launch).
 - **Health data consent** and the **guardian declaration** are **separate, unticked** checkboxes on the application form, right below the health section / guardian block, never bundled with the privacy notice. The consent checkbox is only shown when health data is entered; the guardian checkbox only for under-18 participants.
 - The English texts are translations; each says the Turkish text prevails.
 - **Web app rules (cookie policy):** the web app sets no cookies of its own and uses only `kursbul.rt` (sessionStorage, exists), `kursbul.returnTo` (sessionStorage) and `kursbul.lang` (localStorage); a new entry goes into the cookie policy first. Fonts are self-hosted (no Google Fonts), the map uses OpenFreeMap, no analytics or advertising tools; adding one needs a consent banner first and a new version of the cookie policy.
 - **Terms of use:** fee, refund and app store sections are added when paid membership arrives.
 - **Before launch (owner):** sign the KVKK standard contract with each service provider abroad (Render, Neon, Cloudflare, Brevo, Google, Apple, OpenFreeMap) and notify the Authority within 5 business days, as the privacy notice says; create the support@kursbul.app mailbox.
+
+## Changed 2026-12-07
+
+- **Admin reads conversations (web admin-panel.md A5):** the privacy notice (section 3 table and section 4 "Mesajlaşmalar") and the terms of use (section 7) now say that, besides the two sides, Kursbul's authorised administrator may open conversations per course or per provider, also without a report, for support, complaints, rule breaches and safety; every viewing is logged; the administrator never sees health data (A6). English texts match. **The admin route may be built only after this version is published on the site.**
 
 ## Decided 2026-12-06 (owner)
 

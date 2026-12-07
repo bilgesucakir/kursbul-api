@@ -36,6 +36,7 @@ Kursbul **does not collect** participants' medical reports, and does not accept 
 | Passing height, weight and support needs only to the Course Provider applied to | **Explicit consent** (Art. 6/2); separate text: [Explicit Consent](health-data-consent.md) |
 | Course space, announcements, events, messaging and notifications | Performance of a contract (Art. 5/2-c) |
 | Security, preventing abuse and fraud, handling complaints | Legitimate interest (Art. 5/2-f) and legal obligation (Art. 5/2-ç) |
+| Kursbul's administrator viewing conversations to answer support requests, review complaints and rule breaches, and keep users safe (section 4) | Legitimate interest (Art. 5/2-f) and establishing, exercising or protecting a right (Art. 5/2-e) |
 | Keeping activity records, statutory retention and requests from public authorities | Legal obligation (Art. 5/2-ç); establishing, exercising or protecting a right (Art. 5/2-e) |
 | Giving Course Providers aggregate statistics that identify no one (groups of at least 5) | Legitimate interest (Art. 5/2-f) |
 
@@ -46,6 +47,8 @@ Kursbul does not send you **commercial electronic messages** (campaigns, adverti
 - **The Course Provider you apply to:** application and contact details and, if you gave explicit consent, health data. Only the Course Provider of the course you applied to sees them. Course Providers cannot export health data from the Platform.
 - **Our service providers (data processors):** hosting and database (Render, Neon; servers **in Frankfurt, Germany**), storage of photo and logo files (Cloudflare R2), email delivery (Brevo), sign-in services (Google, Apple), address and transit stop suggestions (OpenStreetMap; only the venue address and location typed by the Course Provider are sent, never user data), map images (OpenFreeMap; your browser loads the map images directly from this service, which sees only your IP address). In the mobile apps, also Apple's and Google's (Firebase) notification services for sending notifications, and the app stores (App Store, Google Play).
 - **Authorised public institutions:** where the law requires it.
+
+**Conversations:** apart from the two sides, only **Kursbul's authorised administrator** can see the messages between you and a Course Provider. The administrator may open them per course or per Course Provider, also without a report, to answer a support request, review a complaint or a rule breach, and keep users safe. Every viewing is written to the activity records, with who opened which conversation and when. The administrator **never sees health data**.
 
 **Transfer abroad:** Your data is stored on servers outside Türkiye (in Germany and in the other countries where the service providers are). This transfer is made under KVKK Art. 9 by signing the **standard contract** announced by the Personal Data Protection Board with each service provider and notifying the Personal Data Protection Authority of it.
 
