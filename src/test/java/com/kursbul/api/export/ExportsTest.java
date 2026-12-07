@@ -117,6 +117,17 @@ class ExportsTest extends SearchTestBase {
 
     // ---------------------------------------------------------------- seed helpers
 
+    /**
+     * Two hours after the submission, but never past the end of that Istanbul day (nor in the future): the export
+     * shows both dates, and a run between 22:00 and 24:00 would otherwise put the accept date on the next day.
+     */
+    private Instant acceptedAfter(Instant submitted) {
+        Instant endOfDay = submitted.atZone(StatsDays.ZONE).toLocalDate().plusDays(1).atStartOfDay(StatsDays.ZONE).toInstant().minusSeconds(1);
+        Instant accepted = submitted.plusSeconds(7200);
+        if (accepted.isAfter(endOfDay)) accepted = endOfDay;
+        return accepted.isAfter(now) ? now : accepted;
+    }
+
     private static OffsetDateTime odt(Instant i) {
         return OffsetDateTime.ofInstant(i, ZoneOffset.UTC);
     }
@@ -132,7 +143,7 @@ class ExportsTest extends SearchTestBase {
                         + "guardian_last_name, guardian_phone, guardian_relationship, accepted_at, submitted_at) "
                         + "values (?, ?::uuid, 'c', 'p', ?::uuid, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 id, course, applicantAccount, status, first, last, birth, gender, grade, phone, relationship, gFirst, gLast, gPhone,
-                gFirst == null ? null : "MOTHER", accepted ? odt(submitted.plusSeconds(7200)) : null, odt(submitted));
+                gFirst == null ? null : "MOTHER", accepted ? odt(acceptedAfter(submitted)) : null, odt(submitted));
         if (support != null || height != null) {
             jdbc.update("insert into application_health (application_id, height_cm, weight_kg, has_support_needs, support_needs_text) values (?, ?, ?::numeric, ?, ?)",
                     id, height, weight, support != null, support == null ? null : encryptor.encrypt(support));
