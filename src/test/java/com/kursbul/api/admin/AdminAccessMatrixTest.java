@@ -52,6 +52,12 @@ class AdminAccessMatrixTest extends AdminTestBase {
             new Route("GET", "/api/v1/admin/applications/{x}", null, true),
             new Route("GET", "/api/v1/admin/branches", null, false),
             new Route("GET", "/api/v1/admin/custom-branches", null, false),
+            // Lists and the course view (doc 23 section 8).
+            new Route("GET", "/api/v1/admin/providers", null, false),
+            new Route("GET", "/api/v1/admin/courses", null, false),
+            new Route("GET", "/api/v1/admin/courses/{c}", null, true),
+            new Route("GET", "/api/v1/admin/images", null, false),
+            new Route("GET", "/api/v1/admin/memberships", null, false),
             new Route("PATCH", "/api/v1/admin/accounts/{a}", "{\"note\":\"Matrix\",\"changes\":{\"firstName\":\"Matrixed\"}}", true),
             new Route("PATCH", "/api/v1/admin/providers/{p}", "{\"note\":\"Matrix\",\"version\":0,\"changes\":{\"name\":\"Matrixed\"}}", true),
             new Route("PATCH", "/api/v1/admin/providers/{p}/locations/{l}", "{\"note\":\"Matrix\",\"version\":0,\"changes\":{\"label\":\"Matrixed\"}}", true),

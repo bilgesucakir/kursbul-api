@@ -25,6 +25,8 @@ public class JwtConfig {
     /** Claim of an access token: the id of the session (refresh token family) it was issued for. Missing on tokens issued before V19. */
     public static final String CLAIM_SESSION = "sid";
     public static final String USE_SOCIAL_SIGNUP = "social_signup";
+    /** The challenge token of an admin sign-in that waits for the second factor (docs 13, 23). Never accepted as an access token. */
+    public static final String USE_TWO_FACTOR = "two_factor";
 
     @Bean
     public JwtEncoder jwtEncoder(SecretKey jwtSigningKey) {

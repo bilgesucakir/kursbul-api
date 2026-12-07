@@ -44,11 +44,40 @@ public abstract class ProviderTestBase extends AuthTestBase {
         return registerAs(uniqueEmail(), "USER");
     }
 
+    /** The Base32 secrets of the admins enrolled by {@link #admin()}, by account id (a test may need them to sign in again). */
+    protected static final java.util.Map<String, String> TWO_FACTOR_SECRETS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /** A verified admin with two-factor switched on (the admin routes need it, doc 23). The token is the one from before the role flip. */
     protected Login admin() throws Exception {
         Login l = registerAs(uniqueEmail(), "USER");
         // The role is read from the database on every request, so flipping the type is enough.
         jdbc.update("update account set account_type = 'ADMIN' where id = ?::uuid", l.accountId());
+        enrolTwoFactor(l);
         return l;
+    }
+
+    /** Enrols an admin through the API (start, then confirm with the first code); returns the recovery codes shown once. */
+    protected java.util.List<String> enrolTwoFactor(Login admin) throws Exception {
+        String base = "/api/v1/accounts/" + admin.accountId() + "/two-factor";
+        MvcResult start = postAs(admin, base + "/enrolment", "{}");
+        org.junit.jupiter.api.Assertions.assertEquals(201, start.getResponse().getStatus(), start.getResponse().getContentAsString());
+        String secret = read(start.getResponse().getContentAsString(), "$.secret");
+        TWO_FACTOR_SECRETS.put(admin.accountId(), secret);
+        MvcResult confirm = postAs(admin, base + "/confirm", json("code", currentCode(secret)));
+        org.junit.jupiter.api.Assertions.assertEquals(200, confirm.getResponse().getStatus(), confirm.getResponse().getContentAsString());
+        return com.jayway.jsonpath.JsonPath.read(confirm.getResponse().getContentAsString(), "$.recoveryCodes");
+    }
+
+    /** The code the authenticator app shows now for this Base32 secret. */
+    protected static String currentCode(String base32Secret) {
+        return com.kursbul.api.util.auth.Totp.code(com.kursbul.api.util.auth.Totp.fromBase32(base32Secret),
+                com.kursbul.api.util.auth.Totp.stepOf(java.time.Instant.now()));
+    }
+
+    /** A code that is accepted now: forgets the newest used step first, as if time had passed (a test cannot wait 30 seconds). */
+    protected String freshCode(Login admin) {
+        jdbc.update("update admin_two_factor set last_used_step = 0 where account_id = ?::uuid", admin.accountId());
+        return currentCode(TWO_FACTOR_SECRETS.get(admin.accountId()));
     }
 
     /** Minimal valid provider body. */

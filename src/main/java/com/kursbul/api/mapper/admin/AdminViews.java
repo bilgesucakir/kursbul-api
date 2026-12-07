@@ -15,6 +15,7 @@ import com.kursbul.api.service.search.support.PublicVisibilityChecker;
 import com.kursbul.api.service.membership.MembershipService;
 import com.kursbul.api.service.membership.MembershipSnapshot;
 import java.util.List;
+import org.springframework.jdbc.core.JdbcTemplate;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
@@ -29,9 +30,11 @@ public class AdminViews {
     private final AccountService accountService;
     private final PublicVisibilityChecker visibility;
     private final MembershipService memberships;
+    private final JdbcTemplate jdbc;
 
     public AdminViews(AccountRepository accounts, ProviderRepository providers, ProviderMemberRepository members, AccountService accountService,
-                      PublicVisibilityChecker visibility, MembershipService memberships) {
+                      PublicVisibilityChecker visibility, MembershipService memberships, JdbcTemplate jdbc) {
+        this.jdbc = jdbc;
         this.memberships = memberships;
         this.accounts = accounts;
         this.providers = providers;
@@ -61,7 +64,14 @@ public class AdminViews {
         List<AdminAccountResponse.Membership> memberships = members.findByAccountId(accountId)
                 .map(m -> new AdminAccountResponse.Membership(m.getId().getProviderId(), m.getProvider().getName(), m.getRole(), m.getCreatedAt()))
                 .stream().toList();
-        return new AdminAccountResponse(account, memberships);
+        return new AdminAccountResponse(account, memberships, counts(accountId));
+    }
+
+    /** Plain counts, no contents: applications, saved courses, conversations (as the user) and reports made. */
+    private AdminAccountResponse.Counts counts(UUID accountId) {
+        return jdbc.queryForObject("select (select count(*) from application where account_id = ?), (select count(*) from saved_course where account_id = ?), "
+                + "(select count(*) from conversation where user_account_id = ?), (select count(*) from report where reporter_account_id = ?)",
+                (rs, i) -> new AdminAccountResponse.Counts(rs.getLong(1), rs.getLong(2), rs.getLong(3), rs.getLong(4)), accountId, accountId, accountId, accountId);
     }
 
     private AdminProviderResponse.Membership membership(UUID providerId) {

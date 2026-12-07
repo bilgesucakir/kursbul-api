@@ -97,6 +97,7 @@ Adapted from the user's [everything-mds](https://github.com/bilgesucakir/everyth
   - **Step 9c package:** `export` (applicant list and stats as Excel through Apache POI 6.0.0, summary report as PDF through OpenPDF 3.0.7; both pinned, checked on OSV 2026-12-04; doc 24).
   - **Step 9a packages:** `tracking` (anonymous counters, `search_log`, nightly aggregation, doc 22), `stats` (provider stats, doc 22) and `activitylog` also holds the history read endpoint (doc 22).
   - Areas: account, provider, location, reference, course, application, coursespace, review, chat, notification, plan, stats, activitylog.
+  - **Admin 2FA and lists (2026-12-07, `feature/admin-2fa-lists`, V28, docs 13 and 23 sections 8, 9):** admins sign in with TOTP two-factor (`TwoFactorController`, `AdminTwoFactorService`, `TwoFactorSignInService`, `AdminTwoFactorFilter`, `util/auth/Totp`; setting `kursbul.admin.require-2fa`, env `ADMIN_REQUIRE_2FA`); `/api/v1/admin/**` answers 403 `ADMIN_2FA_REQUIRED` without it; no API route turns it off (SQL). Admin reads `AdminCatalogController` (providers, courses, course view, images, memberships). Tests: the shared `admin()` helper enrols its admin.
 - **Entity classes end in `Entity`** (`AccountEntity`, `CourseEntity`, `ApplicationEntity`). Enums and id classes keep plain names (`ApplicationStatus`, `ProviderMemberId`). Every entity has an explicit `@Table(name = …)`, so table names never depend on class names.
 - Entities are never returned from or bound to the API: request / response DTOs only (security rule above).
 

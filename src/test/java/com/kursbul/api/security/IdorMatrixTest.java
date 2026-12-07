@@ -235,7 +235,11 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("POST application/leave", "POST", a + "/applications/{app}/leave", null),
                 new Route("DELETE application/health-consent", "DELETE", a + "/applications/{app}/health-consent", null),
                 new Route("POST consents", "POST", a + "/consents", "{\"termsVersion\":\"2026-12-01\",\"privacyVersion\":\"2026-12-01\"}"),
-                new Route("GET my courses", "GET", a + "/courses", null));
+                new Route("GET my courses", "GET", a + "/courses", null),
+                // Admin two-factor (docs 13, 23): the admin's own account only, an admin on another account is refused too.
+                new Route("GET two-factor", "GET", a + "/two-factor", null),
+                new Route("POST two-factor/enrolment", "POST", a + "/two-factor/enrolment", null),
+                new Route("POST two-factor/confirm", "POST", a + "/two-factor/confirm", "{\"code\":\"123456\"}"));
     }
 
     /** Routes an admin may call on someone else's account (read only). */
@@ -567,7 +571,8 @@ class IdorMatrixTest extends ProviderTestBase {
             }
         }
         for (Route r : accountRoutes()) {
-            if (r.method().equals("GET") && !r.name().equals("GET account/provider")) {
+            // The two-factor status is for admins only: a normal user is 403 on his own account too.
+            if (r.method().equals("GET") && !r.name().equals("GET account/provider") && !r.name().startsWith("GET two-factor")) {
                 MvcResult res = send(userB.token(), "GET", r.path().replace("{a}", userB.accountId()).replace("{app}", p2.applicationId()), null);
                 if (res.getResponse().getStatus() != 200) {
                     problems.add("userB -> " + r.name() + ": expected 200 but got " + res.getResponse().getStatus());

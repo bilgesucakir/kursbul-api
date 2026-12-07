@@ -15,6 +15,7 @@ import com.kursbul.api.security.ratelimit.RateLimiter;
 import com.kursbul.api.service.auth.AccountRegistrar;
 import com.kursbul.api.service.auth.AppleTokenService;
 import com.kursbul.api.service.auth.SessionService;
+import com.kursbul.api.service.auth.TwoFactorSignInService;
 import com.kursbul.api.service.auth.SignupTokenService;
 import com.kursbul.api.service.auth.SocialAccountStore;
 import com.kursbul.api.service.auth.SocialAccountStore.Lookup;
@@ -46,6 +47,7 @@ public class SocialAuthServiceImpl implements SocialAuthService {
     private final SignupTokenService signupTokens;
     private final AppleTokenService apple;
     private final SessionService sessions;
+    private final TwoFactorSignInService twoFactorSignIn;
     private final AccountRegistrar registrar;
     private final AccountRepository accounts;
     private final AuthIdentityRepository identities;
@@ -57,7 +59,9 @@ public class SocialAuthServiceImpl implements SocialAuthService {
     public SocialAuthServiceImpl(SocialVerifiers verifiers, SocialAccountStore store, SignupTokenService signupTokens,
                                  AppleTokenService apple, SessionService sessions, AccountRegistrar registrar,
                                  AccountRepository accounts, AuthIdentityRepository identities, RateLimiter rateLimiter,
-                                 RateLimitProperties limits, Clock clock, LegalService legal) {
+                                 RateLimitProperties limits, Clock clock, LegalService legal,
+                                 TwoFactorSignInService twoFactorSignIn) {
+        this.twoFactorSignIn = twoFactorSignIn;
         this.verifiers = verifiers;
         this.store = store;
         this.signupTokens = signupTokens;
@@ -99,7 +103,7 @@ public class SocialAuthServiceImpl implements SocialAuthService {
                         firstName != null ? firstName : id.firstName(), lastName != null ? lastName : id.lastName());
             }
         }
-        return SocialSignInResponse.session(sessions.startSession(lookup.accountId(), deviceLabel));
+        return SocialSignInResponse.of(twoFactorSignIn.finish(lookup.accountId(), deviceLabel));
     }
 
     /** Creates the account from a signup token. Same rules as email sign-up: 18+, consents, no role. */

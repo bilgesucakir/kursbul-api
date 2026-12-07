@@ -2,12 +2,14 @@ package com.kursbul.api.controller.auth;
 
 import com.kursbul.api.dto.auth.AuthResponse;
 import com.kursbul.api.dto.auth.LoginRequest;
+import com.kursbul.api.dto.auth.LoginResponse;
 import com.kursbul.api.dto.auth.LogoutRequest;
 import com.kursbul.api.dto.auth.MessageResponse;
 import com.kursbul.api.dto.auth.PasswordResetConfirmRequest;
 import com.kursbul.api.dto.auth.PasswordResetRequest;
 import com.kursbul.api.dto.auth.RefreshRequest;
 import com.kursbul.api.dto.auth.RegisterRequest;
+import com.kursbul.api.dto.auth.TwoFactorVerifyRequest;
 import com.kursbul.api.security.AccountPrincipal;
 import com.kursbul.api.service.auth.AuthService;
 import com.kursbul.api.service.auth.PasswordResetService;
@@ -48,10 +50,16 @@ public class AuthController {
         return new MessageResponse("Check your email for a verification code, then log in.");
     }
 
-    @Operation(summary = "Log in with email and password")
+    @Operation(summary = "Log in with email and password (an admin with two-factor on gets result TWO_FACTOR_REQUIRED and a challengeToken instead of tokens)")
     @PostMapping("/login")
-    public AuthResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
-        return authService.login(request, ClientIp.of(http));
+    public LoginResponse login(@Valid @RequestBody LoginRequest request, HttpServletRequest http) {
+        return LoginResponse.of(authService.login(request, ClientIp.of(http)));
+    }
+
+    @Operation(summary = "Second step of an admin sign-in: the challenge token and the 6-digit code (or a recovery code) give the token pair. 401 INVALID_TWO_FACTOR_CODE for every failure")
+    @PostMapping("/2fa/verify")
+    public AuthResponse verifyTwoFactor(@Valid @RequestBody TwoFactorVerifyRequest request, HttpServletRequest http) {
+        return authService.verifyTwoFactor(request, ClientIp.of(http));
     }
 
     @Operation(summary = "Exchange a refresh token for new tokens")
