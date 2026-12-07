@@ -56,7 +56,7 @@ Kursbul is a **middleman**. Providers own their information and are responsible 
 |---|---|
 | Guest | Not logged in. **Can't search or view pages** (decided 2026-11-28). Only sign-up / login. |
 | User | Has an account (**18+ only**). Applies for themself or for people they act for, such as their children. |
-| Provider manager | Manages a provider: its pages, courses, applications and course spaces. Has admin rights there. Built in API step 2 (owner / staff), see [doc 15](15-api-providers.md). |
+| Provider manager | Manages a provider: its pages, courses, applications and course spaces. Has admin rights there. Built in API step 2 (owner / staff), see [doc 15](15-api-providers.md). Account type `PROVIDER_MANAGER`, shown in the apps as "Kurum hesabı" (EN "Provider account"); inside a provider the role `OWNER` is "Kurum yöneticisi" (EN "Provider manager") and `STAFF` is "Kurum çalışanı" (EN "Provider staff"), decided 2026-12-07. |
 | Platform admin | The app owner: support, handling reports (chat, wrong info), deletion requests where needed, and seeing the full activity log. **No approval step for new providers or courses:** they publish immediately, because providers pay (decided 2026-11-28). |
 
 **Decided (2026-11-28):**
