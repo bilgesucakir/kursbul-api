@@ -1,0 +1,55 @@
+package com.kursbul.api.controller.attendance;
+
+import com.kursbul.api.dto.export.ExportFile;
+import com.kursbul.api.service.attendance.AttendanceExportService;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.tags.Tag;
+import java.time.LocalDate;
+import java.util.UUID;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+/**
+ * The yoklama Excel of one course (doc 32, doc 24 style): OWNER and STAFF of the provider, a synchronous download with an attachment disposition
+ * and an ASCII file name, never cached. No {@code produces} on purpose (it would turn a JSON error into a 406).
+ */
+@Tag(name = "Exports (provider)", description = "Excel and PDF downloads for a provider")
+@RestController
+@RequestMapping("/api/v1/providers/{providerId}/courses/{courseId}/attendance")
+public class AttendanceExportController {
+
+    private static final String MEMBER = "@access.isProviderMember(#providerId)";
+
+    private final AttendanceExportService export;
+
+    public AttendanceExportController(AttendanceExportService export) {
+        this.export = export;
+    }
+
+    @Operation(summary = "The yoklama of the course for a date range as .xlsx (Tarih, Saat, Öğrenci, Durum, Not; one row per student per yoklama, sorted by date-time then name). "
+            + "from is required, to defaults to from (one day), at most 366 days; acknowledgeKvkk=true is required (400 KVKK_ACKNOWLEDGEMENT_REQUIRED); needs EXPORT_EXCEL; 30 exports an hour per account")
+    @GetMapping("/export")
+    @PreAuthorize(MEMBER)
+    public ResponseEntity<byte[]> export(@PathVariable UUID providerId, @PathVariable UUID courseId,
+                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                         @RequestParam(defaultValue = "false") boolean acknowledgeKvkk) {
+        ExportFile file = export.export(providerId, courseId, from, to, acknowledgeKvkk);
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(file.contentType()))
+                .contentLength(file.bytes().length)
+                .header(HttpHeaders.CONTENT_DISPOSITION, ContentDisposition.attachment().filename(file.fileName()).build().toString())
+                .cacheControl(CacheControl.noStore())
+                .body(file.bytes());
+    }
+}

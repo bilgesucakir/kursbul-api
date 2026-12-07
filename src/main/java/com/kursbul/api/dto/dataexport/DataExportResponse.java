@@ -124,7 +124,14 @@ public record DataExportResponse(
     public record LinkedStudent(UUID id, UUID providerId, String providerName, String firstName, String lastName, LocalDate birthDate, String gender,
                                 Short schoolGrade, String guardianFirstName, String guardianLastName, String guardianPhone, String guardianEmail,
                                 String guardianRelationship, String studentPhone, String studentEmail, String status, String source,
-                                boolean appliedViaApp, Instant createdAt, List<StudentEnrolment> enrolments) {
+                                boolean appliedViaApp, Instant createdAt, List<StudentEnrolment> enrolments, List<StudentAttendance> attendance) {
+    }
+
+    /**
+     * One yoklama row of a {@link LinkedStudent} (doc 32): when (UTC instant), which course and whether the student came. The kurum's note on the
+     * row is left out, like the private student note (the kurum is the data controller; ask the kurum).
+     */
+    public record StudentAttendance(UUID sessionId, UUID courseId, String courseName, Instant heldAt, boolean present) {
     }
 
     /** One course of a {@link LinkedStudent}; {@code endDate} null = still enrolled. */

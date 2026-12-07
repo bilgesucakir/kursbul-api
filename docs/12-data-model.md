@@ -478,7 +478,7 @@ Push and email are **sent** from these (an outbox-style job), with retries. Old 
 | Table | Columns |
 |---|---|
 | `plan` | id, code (`DEFAULT`, `STARTER`, `PRO`, `FREE_PERIOD`; V25), name, active |
-| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`, `STUDENT_MANAGEMENT`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`, V29 added `STUDENT_MANAGEMENT`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
+| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`, `STUDENT_MANAGEMENT`, `ATTENDANCE`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`, V29 added `STUDENT_MANAGEMENT`, V31 added `ATTENDANCE`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
 
 - One `EntitlementService.check(providerId, feature)` used by every gated endpoint.
 - V1 seeded one `DEFAULT` plan with everything enabled. V25 seeds `STARTER`, `PRO` and `FREE_PERIOD` (numbers: [27-api-membership.md](27-api-membership.md); open points are placeholders until Q54 is closed).
@@ -496,6 +496,12 @@ The join code of a course (one per course). id, course_id (FK, cascade, **unique
 
 ### `course_join` (V30, doc 31)
 A pending join: an account asks to join a course with the code, for one student. id, course_id (FK, cascade), account_id (FK, cascade), status (`PENDING` / `ACCEPTED` / `REJECTED` / `WITHDRAWN` / `EXPIRED`), student_first_name, student_last_name, student_birth_date, student_gender (`MALE` / `FEMALE`, nullable), student_grade (1-13, nullable), guardian_first_name, guardian_last_name, guardian_phone, guardian_relationship (all nullable, only for a student under 18), privacy_notice_version (not null), guardian_version, guardian_consent_at, student_id (FK student, SET NULL; set on accept), reject_reason (max 500), decided_by (FK account, SET NULL), decided_at, created_at, updated_at, version. No health data, no notes. Partial unique index `uq_course_join_pending` on `(course_id, account_id, fold_tr(first), fold_tr(last), birth_date) where status = 'PENDING'`; indexes for the kurum list `(course_id, status, created_at desc, id desc)`, the user list `(account_id, created_at desc, id desc)` and the expiry job (`created_at where status = 'PENDING'`). Deleted with the account or the course.
+
+### `attendance_session` (V31, doc 32)
+One yoklama: a course at a date and time. id, course_id (FK, cascade), held_at (timestamptz, kept to the second, set by the kurum), created_by and updated_by (FK account, SET NULL), created_at, updated_at, version (optimistic lock). **Unique (course_id, held_at)** (two lessons on one day = two yoklamas; the index also serves the list of a course, newest first, and the export range). Partial indexes on created_by / updated_by.
+
+### `attendance_entry` (V31, doc 32)
+One student of a yoklama. session_id (FK, cascade), student_id (FK, cascade), present (boolean, unticked = false), note (varchar 500, nullable, the kurum's own text, mainly for absent students; no health data). PK (session_id, student_id). Index on student_id. A yoklama holds the whole roster of its day (students not ticked are saved with `present = false`). Deleted with the yoklama, the student, the course or the provider.
 
 ### `admin_two_factor`, `admin_recovery_code` (V28)
 

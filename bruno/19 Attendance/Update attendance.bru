@@ -1,0 +1,25 @@
+meta {
+  name: Update attendance
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/attendance/{{attendanceId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"version":0,"heldAt":"2026-03-10T12:30:15Z","entries":[{"studentId":"{{studentId}}","present":true}]}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Corrects a yoklama with the version that was read (full replace of time and entries; roster students that are left out are absent). Needs ATTENDANCE. Errors: 409 STALE_VERSION, ATTENDANCE_ALREADY_EXISTS; 400 STUDENT_NOT_ENROLLED.
+}

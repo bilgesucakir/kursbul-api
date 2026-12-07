@@ -14,6 +14,7 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 | Endpoint | File name | Logged as |
 |---|---|---|
 | `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&acknowledgeKvkk=true` | `kursbul-<course-slug>-basvurular-<today>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
+| `GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true` | `kursbul-<course-slug>-yoklama-<from>[-<to>].xlsx` | `EXPORT_ATTENDANCE`, target COURSE (see section 10, [doc 32](32-api-attendance.md)) |
 | `GET /api/v1/providers/{providerId}/exports/stats.xlsx?from=&to=` | `kursbul-istatistikler-<from>-<to>.xlsx` | `EXPORT_STATS`, target PROVIDER |
 | `GET /api/v1/providers/{providerId}/exports/summary.pdf?from=&to=` | `kursbul-ozet-rapor-<from>-<to>.pdf` | `EXPORT_SUMMARY`, target PROVIDER |
 
@@ -116,3 +117,7 @@ The summary PDF of the **previous calendar month** is emailed to each provider's
 
 - The Excel exports need `EXPORT_EXCEL` (STARTER has it, owner decision 2026-12-06) and the summary report (PDF) needs `REPORT_PDF` (STARTER has not). A missing feature is 403 `PLAN_FEATURE_NOT_INCLUDED`, only while `kursbul.membership.enforce` is on.
 - The monthly summary email (section 7) skips a provider whose plan has no `REPORT_PDF`.
+
+## 10. Attendance export (club management M3, [doc 32](32-api-attendance.md))
+
+`GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true`: the yoklama of one course for a date range (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`) as `.xlsx`, sheet `Yoklama` with `Tarih`, `Saat`, `Öğrenci`, `Durum` (`Geldi` / `Gelmedi`), `Not`, one row per student per yoklama, sorted by date-time then name, and a `Bilgi` sheet. Same rules as the applicant list: OWNER or STAFF, `acknowledgeKvkk=true` required (the file has the names of children and the kurum's notes), string cells and the apostrophe guard against formulas, ASCII file name, `no-store`, the shared 30 exports an hour, plan `EXPORT_EXCEL` (not `ATTENDANCE`: it is a read), an `EXPORT_ATTENDANCE` entry with dates and counts. Turkish only, like the other exports; at most 50 000 rows (400 `EXPORT_TOO_LARGE`).

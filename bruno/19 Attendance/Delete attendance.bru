@@ -1,0 +1,21 @@
+meta {
+  name: Delete attendance
+  type: http
+  seq: 6
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/attendance/{{attendanceId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Deletes the yoklama and its entries. Needs ATTENDANCE. Errors: 404 ATTENDANCE_NOT_FOUND; 403 PLAN_FEATURE_NOT_INCLUDED.
+}

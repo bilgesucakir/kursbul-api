@@ -1,0 +1,29 @@
+meta {
+  name: Create attendance
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/attendance
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"heldAt":"2026-03-10T12:30:15Z","entries":[{"studentId":"{{studentId}}","present":false,"note":"hasta, annesi aradı"}]}
+}
+
+script:post-response {
+  if (res.status === 201) { bru.setVar("attendanceId", res.body.id); }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Creates a yoklama for the course at heldAt (kept to the second, at most one day ahead). Roster students left out of `entries` are saved absent. Needs ATTENDANCE. Errors: 400 STUDENT_NOT_ENROLLED, ATTENDANCE_TIME_INVALID, ATTENDANCE_DUPLICATE_STUDENT; 403 PLAN_FEATURE_NOT_INCLUDED; 409 ATTENDANCE_ALREADY_EXISTS. Sets the runtime variable attendanceId.
+}
