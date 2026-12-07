@@ -6,6 +6,7 @@ import com.kursbul.api.entity.course.enums.BillingPeriod;
 import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
 import com.kursbul.api.entity.course.enums.CourseGender;
 import com.kursbul.api.entity.course.enums.CourseLevel;
+import com.kursbul.api.entity.course.enums.DiscountType;
 import com.kursbul.api.entity.course.enums.LessonFormat;
 import com.kursbul.api.entity.course.enums.LocationMode;
 import com.kursbul.api.entity.course.enums.PeriodType;
@@ -23,6 +24,8 @@ import java.util.UUID;
  *
  * @param distanceKm   straight-line distance to the searched point, rounded to 0.1 km; null without lat / lng or without a venue
  * @param monthlyPrice price converted to a monthly figure (doc 18), null when free or when no conversion is possible
+ * @param hasActiveDiscount true while the kurum's discount (İndirim, doc 16) is set and has not ended; the four discount fields after it are null otherwise.
+ *                          {@code priceAmount} stays the real price, {@code discountedPriceAmount} is the new price in the same billing period and {@code monthlyPrice} is already the discounted monthly figure
  * @param exactVenue  label, address and map point, only when the provider chose to show the exact address (else null)
  * @param gender       only for SPORTS courses, null for the other types
  * @param thumbnailUrl the small (320 px) file of the first course photo, or null without a photo (doc 25)
@@ -57,6 +60,11 @@ public record CourseCardResponse(
         String currency,
         BillingPeriod billingPeriod,
         BigDecimal monthlyPrice,
+        boolean hasActiveDiscount,
+        DiscountType discountType,
+        BigDecimal discountValue,
+        BigDecimal discountedPriceAmount,
+        LocalDate discountEndsAt,
         PeriodType periodType,
         LocalDate startDate,
         LocalDate endDate,

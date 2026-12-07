@@ -2,6 +2,7 @@ package com.kursbul.api.mapper.application;
 
 import com.kursbul.api.dto.application.ApplicationResponse;
 import com.kursbul.api.dto.application.ApplicationSummaryResponse;
+import com.kursbul.api.dto.application.ProviderApplicationSummaryResponse;
 import com.kursbul.api.entity.application.ApplicationEntity;
 import com.kursbul.api.entity.application.ApplicationHealthEntity;
 import com.kursbul.api.entity.application.enums.ApplicationStatus;
@@ -45,6 +46,14 @@ public class ApplicationMapper {
                 a.getCourse() == null ? null : a.getCourse().getId(), a.getCourse() == null ? null : a.getCourse().getType(),
                 a.getCourseNameSnapshot(), a.getProviderNameSnapshot(), a.getApplicantFirstName(), a.getApplicantLastName(),
                 ageOn(a.getApplicantBirthDate(), today()), a.getApplicantGrade(), a.getRelationship(), a.getSubmittedAt(), a.getUpdatedAt());
+    }
+
+    /** A row of the provider's list: the summary plus the shared seen state (doc 19). */
+    public ProviderApplicationSummaryResponse providerSummary(ApplicationEntity a) {
+        ApplicationSummaryResponse s = summary(a);
+        return new ProviderApplicationSummaryResponse(s.id(), s.version(), s.status(), s.courseId(), s.courseType(), s.courseName(),
+                s.providerName(), s.applicantFirstName(), s.applicantLastName(), s.applicantAge(), s.applicantGrade(), s.relationship(),
+                s.submittedAt(), s.updatedAt(), a.getProviderSeenAt(), a.getProviderSeenAt() == null);
     }
 
     /** @param providerView true for the provider's detail view: tryout details always, and firstResponseAt. */

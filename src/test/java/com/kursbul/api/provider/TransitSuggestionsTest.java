@@ -198,13 +198,12 @@ class TransitSuggestionsTest extends ProviderTestBase {
         String otherLocation = read(createLocation(stranger, otherProvider, true), "$.id");
         addMember(providerId, staff.accountId(), "STAFF");
 
-        MvcResult asStaff = getAs(staff, suggestionsUrl(providerId, locationId));
-        assertThat(asStaff.getResponse().getStatus()).isEqualTo(403);
-        assertThat(read(asStaff.getResponse().getContentAsString(), "$.code")).isEqualTo("OWNER_ONLY");
         assertThat(getAs(stranger, suggestionsUrl(providerId, locationId)).getResponse().getStatus()).isEqualTo(403);
         assertThat(getAs(owner, suggestionsUrl(providerId, otherLocation)).getResponse().getStatus()).isEqualTo(404);
         assertThat(getAs(owner, suggestionsUrl(providerId, java.util.UUID.randomUUID().toString())).getResponse().getStatus()).isEqualTo(404);
         assertThat(overpass.calls).isEmpty();
+        // Staff may ask for suggestions (owner decision 2026-12-06): the guard is membership.
+        assertThat(getAs(staff, suggestionsUrl(providerId, locationId)).getResponse().getStatus()).isEqualTo(200);
     }
 
     @Test

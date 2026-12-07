@@ -8,6 +8,7 @@ import com.kursbul.api.entity.course.enums.BillingPeriod;
 import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
 import com.kursbul.api.entity.course.enums.CourseGender;
 import com.kursbul.api.entity.course.enums.CourseLevel;
+import com.kursbul.api.entity.course.enums.DiscountType;
 import com.kursbul.api.entity.course.enums.LessonFormat;
 import com.kursbul.api.entity.course.enums.LocationMode;
 import com.kursbul.api.entity.course.enums.PeriodType;
@@ -47,18 +48,32 @@ public class CourseCardQueries {
     static final String DAYS_PER_MONTH = "(365.25 / 12)";
 
     /**
+     * A discount (İndirim, doc 16) is active while it is set and its last day, an Istanbul calendar day, has not passed. Needs the alias {@code c}.
+     * The same rule as {@code CourseRules.isDiscountActive}. Display only: Kursbul takes no payment.
+     */
+    public static final String DISCOUNT_ACTIVE = "(c.discount_type is not null and (c.discount_ends_at is null "
+            + "or c.discount_ends_at >= cast((now() at time zone 'Europe/Istanbul') as date)))";
+    /** The price after the discount, 2 decimals, same billing period (percent rounded half up, like {@code CourseRules.discountedPrice}). */
+    public static final String DISCOUNTED_PRICE = "(case when c.discount_type = 'PERCENT' then round(c.price_amount * (100 - c.discount_value) / 100, 2) "
+            + "else c.price_amount - c.discount_value end)";
+    /** The price a user pays while looking at the card: the discounted price while a discount is active, else the real price. */
+    public static final String EFFECTIVE_PRICE = "(case when " + DISCOUNT_ACTIVE + " then " + DISCOUNTED_PRICE + " else c.price_amount end)";
+
+    /**
      * Monthly-equivalent price (doc 18). Needs the aliases {@code c} (course) and {@code sch} (weekly totals).
+     * Uses {@link #EFFECTIVE_PRICE}: while a discount is active the discounted price is converted, so the price filters, the price sort and
+     * the card all see the figure the user would pay.
      * Free = 0. MONTHLY as is, YEARLY / 12, PER_SESSION x sessions per week x 52/12; PER_TERM and ONE_TIME are spread
      * over the months between start and end date (at least 1 month); without dates (all-year courses) there is no
      * conversion and the result is null.
      */
     public static final String MONTHLY_PRICE = "case "
             + "when c.is_free then 0 "
-            + "when c.billing_period = 'MONTHLY' then c.price_amount "
-            + "when c.billing_period = 'YEARLY' then c.price_amount / 12 "
-            + "when c.billing_period = 'PER_SESSION' then c.price_amount * sch.sessions * " + WEEKS_PER_MONTH + " "
+            + "when c.billing_period = 'MONTHLY' then " + EFFECTIVE_PRICE + " "
+            + "when c.billing_period = 'YEARLY' then " + EFFECTIVE_PRICE + " / 12 "
+            + "when c.billing_period = 'PER_SESSION' then " + EFFECTIVE_PRICE + " * sch.sessions * " + WEEKS_PER_MONTH + " "
             + "when c.billing_period in ('PER_TERM', 'ONE_TIME') and c.start_date is not null and c.end_date is not null "
-            + "then c.price_amount / greatest(1, (c.end_date - c.start_date + 1) / " + DAYS_PER_MONTH + ") "
+            + "then " + EFFECTIVE_PRICE + " / greatest(1, (c.end_date - c.start_date + 1) / " + DAYS_PER_MONTH + ") "
             + "end";
 
     /** FROM and joins shared by the card, count and filter queries. */
@@ -85,6 +100,7 @@ public class CourseCardQueries {
             + "c.age_min, c.age_max, c.grade_min, c.grade_max, c.all_grade_levels, c.gender, "
             + "sch.sessions, round(cast(sch.hours as numeric), 2) as hours, "
             + "c.is_free, c.price_amount, c.currency, c.billing_period, round(cast(" + MONTHLY_PRICE + " as numeric), 2) as monthly, "
+            + DISCOUNT_ACTIVE + " as discount_active, c.discount_type, c.discount_value, " + DISCOUNTED_PRICE + " as discounted_price, c.discount_ends_at, "
             + "c.period_type, c.start_date, c.end_date, c.capacity, c.accepting_applications, c.level, "
             + "c.tryout_required, c.free_trial, c.is_para, c.disability_approach, "
             + "(c.health_warnings is not null and btrim(c.health_warnings) <> '') as health_warning, "
@@ -199,6 +215,11 @@ public class CourseCardQueries {
         String currency;
         BillingPeriod billingPeriod;
         BigDecimal monthly;
+        boolean discountActive;
+        DiscountType discountType;
+        BigDecimal discountValue;
+        BigDecimal discountedPrice;
+        LocalDate discountEndsAt;
         PeriodType periodType;
         LocalDate startDate;
         LocalDate endDate;
@@ -252,6 +273,14 @@ public class CourseCardQueries {
             String bp = rs.getString("billing_period");
             r.billingPeriod = bp == null ? null : BillingPeriod.valueOf(bp);
             r.monthly = r.free ? null : rs.getBigDecimal("monthly");
+            // A discount that ended is not shown (doc 18): the card has the real price only.
+            r.discountActive = !r.free && rs.getBoolean("discount_active");
+            if (r.discountActive) {
+                r.discountType = DiscountType.valueOf(rs.getString("discount_type"));
+                r.discountValue = rs.getBigDecimal("discount_value");
+                r.discountedPrice = rs.getBigDecimal("discounted_price").setScale(2, RoundingMode.HALF_UP);
+                r.discountEndsAt = rs.getObject("discount_ends_at", LocalDate.class);
+            }
             r.periodType = PeriodType.valueOf(rs.getString("period_type"));
             r.startDate = rs.getObject("start_date", LocalDate.class);
             r.endDate = rs.getObject("end_date", LocalDate.class);
@@ -283,7 +312,7 @@ public class CourseCardQueries {
             return new CourseCardResponse(id, name, type, lessonFormat, provider, branch, customBranchName, subBranches,
                     locationMode, locationMode == LocationMode.ONLINE, cityName, districtName, neighborhoodName, exactVenue, distanceKm,
                     ageMin, ageMax, gradeMin, gradeMax, allGradeLevels, gender, schedule, sessions, hours, free, priceAmount,
-                    currency, billingPeriod, monthly, periodType, startDate, endDate, capacity, accepting, level,
+                    currency, billingPeriod, monthly, discountActive, discountType, discountValue, discountedPrice, discountEndsAt, periodType, startDate, endDate, capacity, accepting, level,
                     new CourseCardResponse.Badges(tryout, freeTrial, para, approach != CourseDisabilityApproach.STANDARD, approach,
                             wheelchair, healthWarning),
                     publishedAt, thumbnailUrl);

@@ -21,9 +21,9 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 
 | Endpoint | Answer |
 |---|---|
-| `GET /api/v1/providers/{providerId}/applications?courseId=&status=&page=&size=` | 200 page of summaries, newest first |
-| `GET /api/v1/providers/{providerId}/courses/{courseId}/applications?status=&page=&size=` | the same, for one course |
-| `GET /api/v1/providers/{providerId}/applications/{applicationId}` | 200 the full form data, **health data decrypted here** |
+| `GET /api/v1/providers/{providerId}/applications?courseId=&status=&unseen=&sort=&page=&size=` | 200 page of `ProviderApplicationSummaryResponse` rows (see below), `sort` default `NEWEST` |
+| `GET /api/v1/providers/{providerId}/courses/{courseId}/applications?status=&unseen=&sort=&page=&size=` | the same, for one course |
+| `GET /api/v1/providers/{providerId}/applications/{applicationId}` | 200 the full form data, **health data decrypted here**. The first time any manager opens it, `provider_seen_at` is set (see "Seen by the provider") |
 | `POST .../applications/{applicationId}/review` `{version}` | `SUBMITTED` to `IN_REVIEW` |
 | `POST .../applications/{applicationId}/tryout-invitation` `{version, tryoutAt, tryoutPlace, tryoutNotes?}` | to `TRYOUT_PENDING` (only courses with `tryoutRequired`) |
 | `POST .../applications/{applicationId}/accept` `{version}` | to `ACCEPTED` |
@@ -31,6 +31,18 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 | `POST .../applications/{applicationId}/remove` `{version, note?}` | `ACCEPTED` to `REMOVED` |
 
 All provider actions answer 200 with the updated application (detail view). Page size: 1 to 100 (default 20), page from 0.
+
+### Sorting and the shared "seen" state of the provider (V26, owner decisions 2026-12-06)
+
+- **`sort`** (both list routes) is an enum whitelist, never a field name: `NEWEST` (default, `submittedAt` desc), `OLDEST`, `NAME_ASC`, `NAME_DESC` (applicant first name, then last name, **Turkish order** through `fold_tr`: Ahmet, Çiğdem, Işık, Zeynep; ties by the raw text, then the id), `STATUS` (`SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING`, `ACCEPTED`, `REJECTED`, `WITHDRAWN`, `LEFT`, `REMOVED`, `COURSE_DELETED`, i.e. the open ones first; ties newest first). Any other value is **400 `INVALID_REQUEST`**.
+- **One seen state per provider, not per manager.** `application.provider_seen_at` is set **once**, the first time **any** manager of the provider opens the application (`GET .../applications/{id}`); it is not reset by a status action and not changed when a second manager opens it. Nobody is recorded as who opened it. Listing does not mark. Existing applications were backfilled from `first_response_at` (V26).
+- The provider list rows are `ProviderApplicationSummaryResponse`: the `ApplicationSummaryResponse` fields plus `providerSeenAt` (null until seen) and `unseen` (`true` while `providerSeenAt` is null: the "new" badge). `unseen=true` lists only the new ones, `unseen=false` only the seen ones. The applicant's own list does not have these two fields. No count endpoint uses it yet: a "new applications" number for the provider is the `unseen=true` list's `totalElements`.
+
+```json
+{ "items": [ { "id": "…", "version": 0, "status": "SUBMITTED", "courseName": "Resim Atölyesi", "applicantFirstName": "Ahmet",
+               "applicantLastName": "Deneme", "applicantAge": 30, "submittedAt": "2026-12-07T09:00:00Z",
+               "providerSeenAt": null, "unseen": true } ], "page": 0, "size": 20, "totalElements": 1, "totalPages": 1 }
+```
 
 **Who may do what on the provider side (decided, doc 09 Q4b says staff handle applications):** OWNER and STAFF are equal here (`@access.isProviderMember`). Admins are **not** let in (applications hold children's and health data; an admin tool for this, if ever needed, is an admin step of its own).
 

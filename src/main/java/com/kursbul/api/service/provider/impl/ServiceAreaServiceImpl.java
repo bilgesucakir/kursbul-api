@@ -55,7 +55,6 @@ public class ServiceAreaServiceImpl implements ServiceAreaService {
     @Override
     @Transactional
     public List<ServiceAreaResponse> replace(UUID providerId, List<Integer> districtIds) {
-        access.requireOwnerOrAdmin(providerId);
         ProviderEntity provider = access.load(providerId);
         Set<Integer> wanted = new LinkedHashSet<>(districtIds);
         List<DistrictEntity> found = districts.findAllById(wanted);

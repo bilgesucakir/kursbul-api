@@ -7,6 +7,7 @@ import com.kursbul.api.entity.course.enums.BillingPeriod;
 import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
 import com.kursbul.api.entity.course.enums.CourseGender;
 import com.kursbul.api.entity.course.enums.CourseLevel;
+import com.kursbul.api.entity.course.enums.DiscountType;
 import com.kursbul.api.entity.course.enums.LessonFormat;
 import com.kursbul.api.entity.course.enums.LocationMode;
 import com.kursbul.api.entity.course.enums.PeriodType;
@@ -16,6 +17,7 @@ import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.service.course.CourseService;
 import com.kursbul.api.util.Text;
 import java.math.BigDecimal;
+import java.math.RoundingMode;
 import java.time.LocalDate;
 import java.time.LocalTime;
 import java.util.ArrayList;
@@ -49,6 +51,7 @@ public final class CourseRules {
                       String adaptationsText, Boolean companionAllowed, String healthWarnings, boolean healthReportRequired,
                       PeriodType periodType, LocalDate startDate, LocalDate endDate, List<ScheduleSlotRequest> slots,
                       boolean free, BigDecimal priceAmount, String currency, BillingPeriod billingPeriod, String priceNotes,
+                      DiscountType discountType, BigDecimal discountValue, LocalDate discountEndsAt,
                       boolean equipmentNeeded, boolean equipmentProvided, boolean equipmentBuy, boolean equipmentRent,
                       String equipmentDescription, String equipmentCostNote, boolean hasOtherFees, List<String> otherFees,
                       Integer capacity, Short instructorCount, String instructorNames) {
@@ -192,6 +195,22 @@ public final class CourseRules {
             }
         }
 
+        // ---- discount (İndirim, doc 16): display only, so it needs a price to be taken off
+        DiscountType discountType = r.discountType();
+        BigDecimal discountValue = r.discountValue();
+        LocalDate discountEndsAt = r.discountEndsAt();
+        boolean anyDiscount = discountType != null || discountValue != null || discountEndsAt != null;
+        if (anyDiscount && free) {
+            throw bad("DISCOUNT_ON_FREE_COURSE", "A free course cannot have a discount.");
+        }
+        if (anyDiscount) {
+            if (discountType == null || discountValue == null) {
+                throw bad("DISCOUNT_INCONSISTENT", "Give the discount type and the discount value together, or leave all discount fields empty.");
+            }
+            checkDiscountValue(discountType, discountValue, amount);
+            discountValue = discountValue.setScale(2, RoundingMode.HALF_UP);
+        }
+
         // ---- equipment
         boolean needed = Boolean.TRUE.equals(r.equipmentNeeded());
         boolean provided = Boolean.TRUE.equals(r.equipmentProvided());
@@ -236,7 +255,7 @@ public final class CourseRules {
                 Boolean.TRUE.equals(r.freeTrial()), r.disabilityApproach(), types, otherText,
                 Text.trimToNull(r.adaptationsText()), r.companionAllowed(), Text.trimToNull(r.healthWarnings()), healthReport,
                 r.periodType(), start, end, slots, free, free ? null : amount, CURRENCY, free ? null : r.billingPeriod(),
-                Text.trimToNull(r.priceNotes()), needed, needed && provided, needed && buy, needed && rent, equipmentDescription,
+                Text.trimToNull(r.priceNotes()), discountType, discountValue, discountEndsAt, needed, needed && provided, needed && buy, needed && rent, equipmentDescription,
                 equipmentCost, hasFees, fees, r.capacity(), r.instructorCount() == null ? null : r.instructorCount().shortValue(),
                 Text.trimToNull(r.instructorNames()));
     }
@@ -271,6 +290,36 @@ public final class CourseRules {
             }
         }
         return slots;
+    }
+
+    /** Percent: 1 to 99. Amount: above 0 and below the price. Anything else is 400 INVALID_DISCOUNT. */
+    private static void checkDiscountValue(DiscountType type, BigDecimal value, BigDecimal price) {
+        if (value.scale() > 2) {
+            throw bad("INVALID_DISCOUNT", "The discount value can have at most 2 decimals.");
+        }
+        if (type == DiscountType.PERCENT) {
+            if (value.compareTo(BigDecimal.ONE) < 0 || value.compareTo(new BigDecimal("99")) > 0) {
+                throw bad("INVALID_DISCOUNT", "A percent discount must be between 1 and 99.");
+            }
+        } else if (value.signum() <= 0 || value.compareTo(price) >= 0) {
+            throw bad("INVALID_DISCOUNT", "An amount discount must be above 0 and below the price.");
+        }
+    }
+
+    /** The price after the discount, 2 decimals (percent rounded half up). Same billing period as the price. */
+    public static BigDecimal discountedPrice(DiscountType type, BigDecimal value, BigDecimal price) {
+        if (type == null || value == null || price == null) {
+            return null;
+        }
+        BigDecimal result = type == DiscountType.PERCENT
+                ? price.multiply(BigDecimal.valueOf(100).subtract(value)).divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP)
+                : price.subtract(value);
+        return result.setScale(2, RoundingMode.HALF_UP);
+    }
+
+    /** A discount is active while it is set and its last day (an Istanbul calendar day) has not passed. */
+    public static boolean isDiscountActive(DiscountType type, LocalDate endsAt, LocalDate today) {
+        return type != null && (endsAt == null || !endsAt.isBefore(today));
     }
 
     public static ApiException bad(String code, String message) {

@@ -36,11 +36,11 @@ Conversation (user view): `id, providerId, providerName, courseId, courseName, s
 | Endpoint | Answer |
 |---|---|
 | `POST /applications/{applicationId}/conversation` `{body}` | **201** new thread, **200** reused; sends `body` as the provider |
-| `GET /conversations?page=&size=` | 200 page, newest activity first, all threads of the provider |
+| `GET /conversations?sort=&page=&size=` | 200 page of all threads of the provider. `sort`: `NEWEST` (default, newest activity first), `OLDEST`, `NAME_ASC`, `NAME_DESC` (the user's first name, then last name, **Turkish order** through `fold_tr`; ties by the raw text, then the id). Threads without a message come last in `NEWEST` and `OLDEST`. Any other value is **400 `INVALID_REQUEST`** |
 | `GET /conversations/{conversationId}` | 200 |
 | `GET /conversations/{conversationId}/messages?before=&after=&size=` | 200 `{items, hasMore}` |
 | `POST /conversations/{conversationId}/messages` `{body, courseId?}` | 201 the message (a reply as the provider) |
-| `POST /conversations/{conversationId}/read` | 200 |
+| `POST /conversations/{conversationId}/read` | 200 the thread with `unreadCount` 0; the read mark is shared by all managers of the provider |
 | `POST /conversations/{conversationId}/block` / `unblock` | 200 |
 
 Conversation (provider view): `id, userFirstName, userLastName, courseId, courseName, startedBy, lastMessageAt, lastMessage, unreadCount, blockedByMe, canSend, createdAt`.
@@ -78,7 +78,7 @@ Limits (in memory, per instance, like doc 13; all configurable under `kursbul.ra
 
 ## Unread counts and read marks
 
-**Owner decision 2026-12-06, not built:** the provider side gets **one read mark per provider** (a colleague reading a thread clears it for everyone); the user side stays per account. Until then: `conversation_read_state` is keyed `(conversation_id, account_id)`: **read marks are per account**. For the user that is the user. For the provider side **every manager has their own read mark and badge**: one manager reading a thread does not clear another manager's badge (decision, the table is per account; a shared provider-wide mark would need a new table or column). `unreadCount` = messages of the **other** side with no read mark at or after their time; a side's own messages never count. `POST .../read` moves the mark to now (only forward). **Sending a message also marks the thread read for the sender.** Marking a thread read also marks that account's unread `NEW_MESSAGE` notices of the thread as read.
+**Provider side: one shared read mark per provider (built, owner decision 2026-12-06, V26).** Opening a conversation on the provider side (`POST .../read`) or replying moves **one** mark, `conversation.provider_read_at`, forward to now (never back) and so clears the unread count for **every** manager. Nobody is recorded as who read it. The unread `NEW_MESSAGE` notices of the thread are marked read for all managers of the provider at the same moment. The provider `unreadCount` counts the user's messages after `provider_read_at`. Existing threads were backfilled from the newest per-manager mark, and the per-manager rows of `conversation_read_state` were deleted (V26); the table now holds only the **user's** marks. The user side is unchanged: `conversation_read_state` is keyed `(conversation_id, account_id)`, **read marks are per account**. `unreadCount` = messages of the **other** side with no read mark at or after their time; a side's own messages never count. `POST .../read` moves the mark to now (only forward). **Sending a message also marks the thread read for the sender** (for the provider side: the shared mark). Marking a thread read also marks that account's unread `NEW_MESSAGE` notices of the thread as read.
 
 ## Notifications and email
 
@@ -144,7 +144,7 @@ Nothing is stored for it. The first provider reply of a thread is derivable from
 - Editing and deleting a single message, "delete conversation" for one side.
 - Retention of old threads and a deletion job.
 - Admin read access to chats (only through a report, doc 23) and reviews (later).
-- Provider-wide shared read marks and assignment of a thread to one manager.
+- Assignment of a thread to one manager (the provider-wide shared read mark is built, V26).
 
 ## IDOR protection (doc 17 rules, applied)
 

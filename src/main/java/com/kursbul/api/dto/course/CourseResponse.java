@@ -7,6 +7,7 @@ import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
 import com.kursbul.api.entity.course.enums.CourseGender;
 import com.kursbul.api.entity.course.enums.CourseLevel;
 import com.kursbul.api.entity.course.enums.CourseStatus;
+import com.kursbul.api.entity.course.enums.DiscountType;
 import com.kursbul.api.entity.course.enums.LessonFormat;
 import com.kursbul.api.entity.course.enums.LocationMode;
 import com.kursbul.api.entity.course.enums.PeriodType;
@@ -63,6 +64,11 @@ public record CourseResponse(
         String currency,
         BillingPeriod billingPeriod,
         String priceNotes,
+        DiscountType discountType,
+        BigDecimal discountValue,
+        LocalDate discountEndsAt,
+        BigDecimal discountedPriceAmount,
+        boolean hasActiveDiscount,
         boolean equipmentNeeded,
         boolean equipmentProvided,
         boolean equipmentBuy,

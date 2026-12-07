@@ -1,5 +1,6 @@
 package com.kursbul.api.service.chat;
 
+import com.kursbul.api.dto.chat.ConversationListSort;
 import com.kursbul.api.dto.chat.ConversationResponse;
 import com.kursbul.api.dto.chat.MessageListResponse;
 import com.kursbul.api.dto.chat.MessageResponse;
@@ -48,7 +49,7 @@ public interface ChatService {
      */
     Started<ProviderConversationResponse> startFromApplication(UUID providerId, UUID applicationId, StartFromApplicationRequest req);
 
-    PageResponse<ProviderConversationResponse> listForProvider(UUID providerId, int page, int size);
+    PageResponse<ProviderConversationResponse> listForProvider(UUID providerId, ConversationListSort sort, int page, int size);
 
     ProviderConversationResponse getForProvider(UUID providerId, UUID conversationId);
 

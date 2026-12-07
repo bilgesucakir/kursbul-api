@@ -387,7 +387,7 @@ class ChatTest extends ApplicationTestBase {
     // ---------------------------------------------------------------- unread counts and read marks
 
     @Test
-    void unreadCountsFollowTheOtherSidesMessagesAndEachManagerHasTheirOwn() throws Exception {
+    void unreadCountsFollowTheOtherSidesMessagesAndTheProviderSharesOneReadMark() throws Exception {
         Login u = plainUser();
         String id = read(start(u, "one"), "$.id");
         say(u, id, "two");
@@ -395,22 +395,22 @@ class ChatTest extends ApplicationTestBase {
         assertThat(read(ok("GET", org.owner(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("2");
         assertThat(read(ok("GET", org.staff(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("2");
         assertThat(read(ok("GET", u, uBase(u) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("0");
-        // The owner reads; the staff member's badge does not change (read state is per account).
+        // The owner reads: ONE read mark per provider (V26), so the staff member sees it read too, in the thread and in the list.
         assertThat(read(ok("POST", org.owner(), pBase(org) + "/" + id + "/read", null, 200), "$.unreadCount")).isEqualTo("0");
         assertThat(read(ok("GET", org.owner(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("0");
-        assertThat(read(ok("GET", org.staff(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("2");
-        assertThat(values(ok("GET", org.staff(), pBase(org) + "?size=100", null, 200), "$.items[?(@.id=='" + id + "')].unreadCount")).containsExactly(2);
+        assertThat(read(ok("GET", org.staff(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("0");
+        assertThat(values(ok("GET", org.staff(), pBase(org) + "?size=100", null, 200), "$.items[?(@.id=='" + id + "')].unreadCount")).containsExactly(0);
         // The provider replies: the user has 1 unread, then marks it read. Marking twice changes nothing.
         reply(org.owner(), org, id, "hello");
         assertThat(read(ok("GET", u, uBase(u) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("1");
         assertThat(read(ok("POST", u, uBase(u) + "/" + id + "/read", null, 200), "$.unreadCount")).isEqualTo("0");
         assertThat(read(ok("POST", u, uBase(u) + "/" + id + "/read", null, 200), "$.unreadCount")).isEqualTo("0");
-        // Sending is reading: a reply from the staff clears their own unread (the owner's mark is separate).
+        // Sending is reading for the whole provider: a reply from the staff clears the thread for the owner too.
         say(u, id, "three");
         assertThat(read(ok("GET", org.owner(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("1");
         reply(org.staff(), org, id, "from staff");
         assertThat(read(ok("GET", org.staff(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("0");
-        assertThat(read(ok("GET", org.owner(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("1");
+        assertThat(read(ok("GET", org.owner(), pBase(org) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("0");
         // A user's own message while there is something unread also clears it.
         reply(org.owner(), org, id, "again");
         assertThat(read(ok("GET", u, uBase(u) + "/" + id, null, 200), "$.unreadCount")).isEqualTo("2");
@@ -506,12 +506,12 @@ class ChatTest extends ApplicationTestBase {
         // The owner reads the thread: the notice is read too, so the next message makes a new notice and a new email.
         ok("POST", o.owner(), pBase(o) + "/" + id + "/read", null, 200);
         assertThat(notices(o.owner(), true)).isZero();
-        assertThat(notices(o.staff(), true)).as("the staff member has not read").isEqualTo(1);
+        assertThat(notices(o.staff(), true)).as("one shared read state: the staff member's notice is read too").isZero();
         say(u, id, "fourth");
         assertThat(notices(o.owner(), true)).isEqualTo(1);
         assertThat(notices(o.owner(), false)).isEqualTo(2);
         assertThat(mail.noticeCount(o.owner().email(), Kind.NEW_MESSAGE)).isEqualTo(2);
-        assertThat(mail.noticeCount(o.staff().email(), Kind.NEW_MESSAGE)).as("still unread: no second email").isEqualTo(1);
+        assertThat(mail.noticeCount(o.staff().email(), Kind.NEW_MESSAGE)).as("read for the whole provider: a new notice and email").isEqualTo(2);
 
         // The other direction: the user gets one notice and one email per unread run.
         reply(o.owner(), o, id, "r1");

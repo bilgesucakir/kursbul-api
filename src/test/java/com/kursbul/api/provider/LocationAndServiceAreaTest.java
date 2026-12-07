@@ -146,7 +146,7 @@ class LocationAndServiceAreaTest extends ProviderTestBase {
     }
 
     @Test
-    void staffReadsButCannotChange_andOtherProvidersCannotReachALocation() throws Exception {
+    void staffCanEdit_andOtherProvidersCannotReachALocation() throws Exception {
         Login owner = manager();
         String providerId = read(createProvider(owner, "CLUB"), "$.id");
         String locationId = read(createLocation(owner, providerId, true), "$.id");
@@ -161,12 +161,14 @@ class LocationAndServiceAreaTest extends ProviderTestBase {
         mvc.perform(authed(get(base), staff.token())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1));
         mvc.perform(authed(get(base + "/" + locationId), staff.token())).andExpect(status().isOk());
         mvc.perform(authed(get(base + "/" + locationId + "/transit-stops"), staff.token())).andExpect(status().isOk());
-        assertThat(createLoc(staff, providerId, locationBody(istanbul(), 41, 29, false, ALL_ANSWERS, null)).getResponse().getContentAsString())
-                .contains("OWNER_ONLY");
-        mvc.perform(authed(putJson(base + "/" + locationId, locationBody(istanbul(), 41, 29, false, ALL_ANSWERS, 0)), staff.token()))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OWNER_ONLY"));
-        mvc.perform(authed(delete(base + "/" + locationId), staff.token())).andExpect(status().isForbidden());
-        assertThat(postAs(staff, base + "/" + locationId + "/transit-stops", stop).getResponse().getContentAsString()).contains("OWNER_ONLY");
+        // Staff may edit locations and transit stops (owner decision 2026-12-06).
+        MvcResult staffCreated = createLoc(staff, providerId, locationBody(istanbul(), 41, 29, false, ALL_ANSWERS, null));
+        assertThat(staffCreated.getResponse().getStatus()).isEqualTo(201);
+        String staffLocationId = read(staffCreated.getResponse().getContentAsString(), "$.id");
+        mvc.perform(authed(putJson(base + "/" + locationId, locationBody(istanbul(), 41, 29, true, ALL_ANSWERS, 0)), staff.token()))
+                .andExpect(status().isOk());
+        assertThat(postAs(staff, base + "/" + locationId + "/transit-stops", stop).getResponse().getStatus()).isEqualTo(201);
+        mvc.perform(authed(delete(base + "/" + staffLocationId), staff.token())).andExpect(status().is2xxSuccessful());
 
         // Someone else's manager: 403 on this provider; through his own provider id the location does not exist (404).
         mvc.perform(authed(get(base), other.token())).andExpect(status().isForbidden());
@@ -259,12 +261,13 @@ class LocationAndServiceAreaTest extends ProviderTestBase {
         mvc.perform(authed(putJson(url, "{}"), owner.token())).andExpect(status().isBadRequest());
         mvc.perform(authed(putJson(url, "{\"districtIds\":[1],\"providerId\":\"x\"}"), owner.token())).andExpect(status().isBadRequest());
 
-        // Staff reads; only owners write. Outsiders get nothing.
+        // Staff reads and writes (2026-12-06). Outsiders get nothing.
         Login staff = manager();
         addMember(providerId, staff.accountId(), "STAFF");
         mvc.perform(authed(getReq(url), staff.token())).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2));
-        mvc.perform(authed(putJson(url, "{\"districtIds\":[]}"), staff.token()))
-                .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OWNER_ONLY"));
+        mvc.perform(authed(putJson(url, "{\"districtIds\":[" + d2 + "]}"), staff.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1)); // staff may edit service areas too
+        mvc.perform(authed(putJson(url, "{\"districtIds\":[" + d2 + "," + d3 + "]}"), owner.token())).andExpect(status().isOk());
         Login other = manager();
         createProvider(other, "CLUB");
         mvc.perform(authed(getReq(url), other.token())).andExpect(status().isForbidden());

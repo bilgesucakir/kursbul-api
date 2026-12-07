@@ -38,6 +38,13 @@ public interface NotificationRepository extends JpaRepository<NotificationEntity
             + "and read_at is null and payload ->> 'conversationId' = :conversationId")
     int markMessageNoticesRead(@Param("accountId") UUID accountId, @Param("conversationId") String conversationId, @Param("now") Instant now);
 
+    /** The provider side shares one read state (doc 21): marks the NEW_MESSAGE notices of one conversation as read for every manager of the provider. */
+    @Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = "update notification set read_at = :now where type = 'NEW_MESSAGE' and read_at is null "
+            + "and payload ->> 'conversationId' = :conversationId "
+            + "and account_id in (select pm.account_id from provider_member pm where pm.provider_id = :providerId)")
+    int markMessageNoticesReadForProvider(@Param("providerId") UUID providerId, @Param("conversationId") String conversationId, @Param("now") Instant now);
+
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update NotificationEntity n set n.readAt = :now where n.account.id = :accountId and n.readAt is null")
     int markAllRead(@Param("accountId") UUID accountId, @Param("now") Instant now);

@@ -2,6 +2,7 @@ package com.kursbul.api.controller.course;
 
 import com.kursbul.api.dto.common.PageResponse;
 import com.kursbul.api.dto.course.AcceptingApplicationsRequest;
+import com.kursbul.api.dto.course.CourseListSort;
 import com.kursbul.api.dto.course.CourseRequest;
 import com.kursbul.api.dto.course.CourseResponse;
 import com.kursbul.api.dto.course.CourseSummaryResponse;
@@ -45,15 +46,16 @@ public class CourseController {
         this.courses = courses;
     }
 
-    @Operation(summary = "List the courses of a provider (filters status, type; newest change first; page, size up to 100)")
+    @Operation(summary = "List the courses of a provider (filters status, type; sort NEWEST (default, latest change first) / OLDEST / NAME_ASC / NAME_DESC, else 400; page, size up to 100)")
     @GetMapping
     @PreAuthorize(MEMBER)
     public PageResponse<CourseSummaryResponse> list(@PathVariable UUID providerId,
                                                     @RequestParam(required = false) CourseStatus status,
                                                     @RequestParam(required = false) CourseType type,
+                                                    @RequestParam(required = false) CourseListSort sort,
                                                     @RequestParam(defaultValue = "0") @Min(0) int page,
                                                     @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return courses.list(providerId, status, type, page, size);
+        return courses.list(providerId, status, type, sort, page, size);
     }
 
     @Operation(summary = "Create a course as a draft")

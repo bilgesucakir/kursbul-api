@@ -252,22 +252,19 @@ class ImageApiTest extends SearchTestBase {
     // ---------------------------------------------------------------- guards
 
     @Test
-    void staffMayManageCoursePhotosButNotTheLogoCoverOrVenuePhotos() throws Exception {
+    void staffMayManageCoursePhotosAndTheLogoCoverAndVenuePhotos() throws Exception {
         Fx f = fixture();
         String photo = addCoursePhoto(f, f.staff());
         String course = f.base() + "/courses/" + f.courseId() + "/photos";
         assertThat(mvc.perform(authed(putJson(course + "/order", "{\"imageIds\":[\"" + photo + "\"]}"), f.staff().token())).andReturn().getResponse().getStatus()).isEqualTo(200);
         assertThat(mvc.perform(authed(deleteReq(course + "/" + photo), f.staff().token())).andReturn().getResponse().getStatus()).isEqualTo(204);
 
-        for (MvcResult r : List.of(upload(HttpMethod.PUT, f.base() + "/logo", f.staff(), photo()), upload(HttpMethod.PUT, f.base() + "/cover", f.staff(), photo()),
-                upload(HttpMethod.POST, f.base() + "/locations/" + f.locationId() + "/photos", f.staff(), photo()))) {
-            assertThat(r.getResponse().getStatus()).isEqualTo(403);
-            assertThat(read(r.getResponse().getContentAsString(), "$.code")).isEqualTo("OWNER_ONLY");
-        }
-        assertThat(mvc.perform(authed(deleteReq(f.base() + "/logo"), f.staff().token())).andReturn().getResponse().getStatus()).isEqualTo(403);
-        assertThat(mvc.perform(authed(putJson(f.base() + "/locations/" + f.locationId() + "/photos/order", "{\"imageIds\":[]}"), f.staff().token())).andReturn()
-                .getResponse().getStatus()).isEqualTo(403);
-        assertThat(count("select count(*) from image where provider_id = ?::uuid", UUID.fromString(f.providerId()))).isZero();
+        // Editing the provider is open to the staff, so are its pictures (doc 25: the same guard as for the parent).
+        assertThat(upload(HttpMethod.PUT, f.base() + "/logo", f.staff(), photo()).getResponse().getStatus()).isEqualTo(200);
+        assertThat(upload(HttpMethod.PUT, f.base() + "/cover", f.staff(), photo()).getResponse().getStatus()).isEqualTo(200);
+        assertThat(upload(HttpMethod.POST, f.base() + "/locations/" + f.locationId() + "/photos", f.staff(), photo()).getResponse().getStatus())
+                .isEqualTo(201);
+        assertThat(mvc.perform(authed(deleteReq(f.base() + "/logo"), f.staff().token())).andReturn().getResponse().getStatus()).isEqualTo(204);
     }
 
     @Test

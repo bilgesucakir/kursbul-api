@@ -6,10 +6,10 @@ Built on `feature/images` (2026-12-05, V23). Pictures live in **Cloudflare R2**;
 
 | Picture | Count | Who may change it | Sizes (small / medium / large, wide side in px) | Format |
 |---|---|---|---|---|
-| Provider **logo** | 1 | provider owner, admin | 128 / 256 / 512 | PNG when the upload has transparency, else JPEG |
-| Provider **cover** | 1 | provider owner, admin | 320 / 800 / 1600 | JPEG |
+| Provider **logo** | 1 | every manager (owner and STAFF), admin | 128 / 256 / 512 | PNG when the upload has transparency, else JPEG |
+| Provider **cover** | 1 | every manager (owner and STAFF), admin | 320 / 800 / 1600 | JPEG |
 | **Course photos** | up to 8, ordered | owner **and STAFF**, admin | 320 / 800 / 1600 | JPEG |
-| **Venue (location) photos** | up to 8, ordered | provider owner, admin | 320 / 800 / 1600 | JPEG |
+| **Venue (location) photos** | up to 8, ordered | every manager (owner and STAFF), admin | 320 / 800 / 1600 | JPEG |
 
 No profile photos of users, applicants or children. Not built: messages with pictures (doc 21).
 
@@ -25,7 +25,7 @@ No profile photos of users, applicants or children. Not built: messages with pic
 | `POST /providers/{p}/locations/{l}/photos`, `DELETE .../photos/{imageId}`, `PUT .../photos/order` | the same three for a venue |
 | `DELETE /admin/images/{imageId}` | admin only, optional `{"note":"..."}` (doc 23). Works for every kind. 200 `{id, kind, providerId}` |
 
-Uploads are `multipart/form-data` with **one part named `file`**. Guards are the same as for editing the parent: a course photo like a course (every manager), the logo, the cover and venue photos like the provider and the venue (owner only; STAFF get 403 `OWNER_ONLY`). A foreign provider id is 403 `FORBIDDEN`; an unknown or foreign course, venue or picture id under your own provider is 404. An archived course cannot change its photos (409 `COURSE_ARCHIVED`).
+Uploads are `multipart/form-data` with **one part named `file`**. Guards are the same as for editing the parent: a course photo like a course (every manager), the logo, the cover and venue photos like the provider and the venue (every manager since 2026-12-06, when STAFF got the right to edit the provider and its venues; a foreign manager gets 403 `FORBIDDEN`). A foreign provider id is 403 `FORBIDDEN`; an unknown or foreign course, venue or picture id under your own provider is 404. An archived course cannot change its photos (409 `COURSE_ARCHIVED`).
 
 ## Upload rules and processing
 
@@ -104,7 +104,7 @@ Settings (`ImageProperties`, prefix `kursbul.images`): `R2_ENDPOINT`, `R2_ACCESS
 | Status | Code |
 |---|---|
 | 400 | `FILE_REQUIRED`, `INVALID_IMAGE`, `IMAGE_TOO_LARGE`, `INVALID_IMAGE_ORDER` |
-| 403 | `FORBIDDEN`, `OWNER_ONLY` |
+| 403 | `FORBIDDEN` |
 | 404 | `IMAGE_NOT_FOUND`, `COURSE_NOT_FOUND`, `LOCATION_NOT_FOUND`, `PROVIDER_NOT_FOUND` |
 | 409 | `PHOTO_LIMIT`, `COURSE_ARCHIVED` |
 | 413 | `FILE_TOO_LARGE` |
