@@ -14,6 +14,8 @@ import com.kursbul.api.dto.dataexport.DataExportResponse.Device;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Guardian;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Health;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Identity;
+import com.kursbul.api.dto.dataexport.DataExportResponse.LinkedStudent;
+import com.kursbul.api.dto.dataexport.DataExportResponse.StudentEnrolment;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Message;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Notification;
 import com.kursbul.api.dto.dataexport.DataExportResponse.NotificationPreference;
@@ -158,9 +160,11 @@ public class DataExportServiceImpl implements DataExportService {
                 + "from saved_course sc join course c on c.id = sc.course_id join provider p on p.id = c.provider_id "
                 + "where sc.account_id = ? order by sc.saved_at desc, sc.course_id", (rs, n) -> new SavedCourse(rs.getObject("course_id", UUID.class), rs.getString("name"), instant(rs, "saved_at"), rs.getBoolean("visible")), accountId);
 
+        List<LinkedStudent> linkedStudentList = linkedStudents(accountId);
+
         DataExportResponse out = new DataExportResponse(DataExportResponse.FORMAT_VERSION, clock.instant(), account, profile, identityList, interests,
                 applicationList, consentList, preferences, notificationList, threads, reportList, blocks.list(accountId), sessionList, memberships, devices,
-                spaceReads, savedCourseList);
+                spaceReads, savedCourseList, linkedStudentList);
 
         // Counts per section only: never a value (doc 11).
         Map<String, Object> details = new LinkedHashMap<>();
@@ -174,6 +178,7 @@ public class DataExportServiceImpl implements DataExportService {
         details.put("sessions", sessionList.size());
         details.put("courseSpaceReads", spaceReads.size());
         details.put("savedCourses", savedCourseList.size());
+        details.put("linkedStudents", linkedStudentList.size());
         activity.record(accountId, Caller.isAdmin() ? ActorRole.ADMIN : ActorRole.USER, null, accountId,
                 ActivityActions.ACCOUNT_DATA_EXPORTED, ActivityActions.TARGET_ACCOUNT, accountId, details);
         return out;
@@ -208,6 +213,29 @@ public class DataExportServiceImpl implements DataExportService {
                     rs.getString("rejection_reason"), rs.getString("rejection_note"), rs.getString("removal_reason_note"),
                     instant(rs, "submitted_at"), instant(rs, "updated_at"), instant(rs, "accepted_at"), instant(rs, "final_status_at"));
         }, accountId);
+    }
+
+    /** The students a kurum keeps that are linked to this account, each with its enrolments (doc 30). Scoped by the account id only. */
+    private List<LinkedStudent> linkedStudents(UUID accountId) {
+        Map<UUID, List<StudentEnrolment>> byStudent = new LinkedHashMap<>();
+        jdbc.query("""
+                select e.id, e.student_id, e.course_id, c.name as course_name, e.start_date, e.end_date, e.source
+                from course_enrolment e join student s on s.id = e.student_id join course c on c.id = e.course_id
+                where s.linked_account_id = ? order by e.start_date, e.id
+                """, rs -> {
+            byStudent.computeIfAbsent(rs.getObject("student_id", UUID.class), k -> new ArrayList<>()).add(new StudentEnrolment(
+                    rs.getObject("id", UUID.class), rs.getObject("course_id", UUID.class), rs.getString("course_name"),
+                    rs.getObject("start_date", java.time.LocalDate.class), rs.getObject("end_date", java.time.LocalDate.class), rs.getString("source")));
+        }, accountId);
+        return jdbc.query("""
+                select s.*, p.name as provider_name from student s join provider p on p.id = s.provider_id
+                where s.linked_account_id = ? order by s.created_at, s.id
+                """, (rs, n) -> new LinkedStudent(rs.getObject("id", UUID.class), rs.getObject("provider_id", UUID.class), rs.getString("provider_name"),
+                rs.getString("first_name"), rs.getString("last_name"), rs.getObject("birth_date", java.time.LocalDate.class), rs.getString("gender"),
+                shortOrNull(rs, "school_grade"), rs.getString("guardian_first_name"), rs.getString("guardian_last_name"), rs.getString("guardian_phone"),
+                rs.getString("guardian_email"), rs.getString("guardian_relationship"), rs.getString("student_phone"), rs.getString("student_email"),
+                rs.getString("status"), rs.getString("source"), rs.getBoolean("applied_via_app"), instant(rs, "created_at"),
+                byStudent.getOrDefault(rs.getObject("id", UUID.class), List.of())), accountId);
     }
 
     private List<ChatThread> chatThreads(UUID accountId) {

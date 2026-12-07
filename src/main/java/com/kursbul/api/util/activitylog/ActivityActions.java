@@ -36,6 +36,15 @@ public final class ActivityActions {
     /** The applicant withdrew the health data consent (docs/26). No health values in the details. */
     public static final String APPLICATION_HEALTH_CONSENT_WITHDRAWN = "APPLICATION_HEALTH_CONSENT_WITHDRAWN";
 
+    // Students and enrolments (docs 29 and 30). The details hold ids, enum values and field names only, never a name, phone, email or note.
+    public static final String STUDENT_CREATED = "STUDENT_CREATED";
+    public static final String STUDENT_UPDATED = "STUDENT_UPDATED";
+    public static final String STUDENT_STATUS_CHANGED = "STUDENT_STATUS_CHANGED";
+    public static final String STUDENT_DELETED = "STUDENT_DELETED";
+    public static final String STUDENT_ENROLLED = "STUDENT_ENROLLED";
+    public static final String STUDENT_ENROLMENT_ENDED = "STUDENT_ENROLMENT_ENDED";
+    public static final String STUDENT_ENROLMENT_UPDATED = "STUDENT_ENROLMENT_UPDATED";
+
     public static final String ANNOUNCEMENT_CREATED = "ANNOUNCEMENT_CREATED";
     public static final String ANNOUNCEMENT_UPDATED = "ANNOUNCEMENT_UPDATED";
     public static final String ANNOUNCEMENT_DELETED = "ANNOUNCEMENT_DELETED";
@@ -130,6 +139,7 @@ public final class ActivityActions {
     public static final String TARGET_INVITATION = "PROVIDER_INVITATION";
     public static final String TARGET_MEMBER = "PROVIDER_MEMBER";
     public static final String TARGET_APPLICATION = "APPLICATION";
+    public static final String TARGET_STUDENT = "STUDENT";
     public static final String TARGET_ANNOUNCEMENT = "ANNOUNCEMENT";
     public static final String TARGET_EVENT = "COURSE_EVENT";
     public static final String TARGET_CONVERSATION = "CONVERSATION";

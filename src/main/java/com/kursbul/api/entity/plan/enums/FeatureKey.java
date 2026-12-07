@@ -14,7 +14,9 @@ public enum FeatureKey {
     REPORT_PDF,
     COURSE_SPACE_EVENTS,
     CHAT,
-    FEATURED_PLACEMENT;
+    FEATURED_PLACEMENT,
+    /** Student management (doc 30): the student list and the enrolments. Writes are gated; reads stay open after a downgrade. */
+    STUDENT_MANAGEMENT;
 
     /** A numeric limit (the others are on / off). */
     public boolean isLimit() {

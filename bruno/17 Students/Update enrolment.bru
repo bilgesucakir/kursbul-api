@@ -1,0 +1,25 @@
+meta {
+  name: Update enrolment
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}/enrolments/{{enrolmentId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"startDate":"2026-09-15","firstDuesPeriodStart":"2026-10-01"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Start date and first dues period (null clears it).
+}

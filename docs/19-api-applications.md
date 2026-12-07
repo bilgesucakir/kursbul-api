@@ -121,12 +121,12 @@ All changes go through one method (`ProviderApplicationService.transition`) or `
 |---|---|---|---|
 | `SUBMITTED` | `IN_REVIEW` | provider | |
 | `SUBMITTED`, `IN_REVIEW` | `TRYOUT_PENDING` | provider | only courses with `tryoutRequired` (else 409 `TRYOUT_NOT_REQUIRED`); `tryoutAt` (future, else 400 `TRYOUT_DATE_IN_PAST`) and `tryoutPlace` required. Allowed straight from `SUBMITTED` (doc 12 only shows `IN_REVIEW`; the lenient reading was taken) |
-| `SUBMITTED`, `IN_REVIEW` | `ACCEPTED` | provider | **only for courses without tryouts** |
+| `SUBMITTED`, `IN_REVIEW` | `ACCEPTED` | provider | **only for courses without tryouts**. Creates (or reuses) the provider's student and opens an enrolment, on every plan ([doc 30](30-api-students.md)) |
 | `TRYOUT_PENDING` | `ACCEPTED` | provider | for courses with tryouts this is the **only** way to `ACCEPTED` |
 | `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING` | `REJECTED` | provider | reason and note optional |
-| `ACCEPTED` | `REMOVED` | provider | note optional |
+| `ACCEPTED` | `REMOVED` | provider | note optional; ends the enrolment (doc 30) |
 | `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING` | `WITHDRAWN` | applicant | |
-| `ACCEPTED` | `LEFT` | applicant | |
+| `ACCEPTED` | `LEFT` | applicant | ends the enrolment (doc 30) |
 
 `COURSE_DELETED` (doc 12) is never set: a course with any application cannot be deleted (409 `COURSE_HAS_APPLICATIONS`, unchanged), and provider deletion deletes the applications.
 

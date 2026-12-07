@@ -1,0 +1,25 @@
+meta {
+  name: Enrol student
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}/enrolments
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"courseId":"{{courseId}}","firstDuesPeriodStart":"2026-10-01"}
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  startDate is optional (today). Errors: 409 ALREADY_ENROLLED, COURSE_FULL, COURSE_ARCHIVED, STUDENT_PASSIVE; 400 course fit codes. Set enrolmentId from the answer.
+}

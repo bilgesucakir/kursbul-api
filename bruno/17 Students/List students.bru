@@ -1,0 +1,21 @@
+meta {
+  name: List students
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students?sort=NAME_ASC&page=0&size=20
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  OWNER or STAFF of the provider. Filters courseId (open enrolment), status, source, appliedViaApp, q; sort NAME_ASC / NAME_DESC / NEWEST. Needs providerId. Errors: 403 FORBIDDEN, 404 COURSE_NOT_FOUND, 400 INVALID_REQUEST.
+}

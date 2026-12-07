@@ -1,0 +1,21 @@
+meta {
+  name: End enrolment
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}/enrolments/{{enrolmentId}}/end
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Body optional ({endDate}). 409 ENROLMENT_FROM_APPLICATION: an application enrolment ends through the application remove.
+}

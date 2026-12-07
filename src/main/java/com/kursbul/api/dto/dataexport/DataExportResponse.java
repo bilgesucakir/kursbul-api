@@ -35,7 +35,8 @@ public record DataExportResponse(
         List<ProviderMembership> providerMemberships,
         List<Device> devices,
         List<CourseSpaceRead> courseSpaceReads,
-        List<SavedCourse> savedCourses) {
+        List<SavedCourse> savedCourses,
+        List<LinkedStudent> linkedStudents) {
 
     public static final int FORMAT_VERSION = 1;
 
@@ -113,6 +114,20 @@ public record DataExportResponse(
 
     /** A course the account saved ("Kaydettiklerim"): the id, the name the course has now, when it was saved and whether it is public now ({@code visible}; the list in the app shows only those). It is the account's own data, so hidden ones are listed too. */
     public record SavedCourse(UUID courseId, String courseName, Instant savedAt, boolean visible) {
+    }
+
+    /**
+     * A student record a kurum keeps that is linked to this account (doc 30): the account is the student's own or the veli's. The kurum's
+     * private note and who created the record are not included (the kurum is the data controller; ask the kurum). The provider shows by name only.
+     */
+    public record LinkedStudent(UUID id, UUID providerId, String providerName, String firstName, String lastName, LocalDate birthDate, String gender,
+                                Short schoolGrade, String guardianFirstName, String guardianLastName, String guardianPhone, String guardianEmail,
+                                String guardianRelationship, String studentPhone, String studentEmail, String status, String source,
+                                boolean appliedViaApp, Instant createdAt, List<StudentEnrolment> enrolments) {
+    }
+
+    /** One course of a {@link LinkedStudent}; {@code endDate} null = still enrolled. */
+    public record StudentEnrolment(UUID id, UUID courseId, String courseName, LocalDate startDate, LocalDate endDate, String source) {
     }
 
     /** A push registration: platform and dates, never the token. */

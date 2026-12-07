@@ -19,6 +19,7 @@ import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.application.ProviderApplicationService;
 import com.kursbul.api.service.application.support.ApplicationNotifier;
+import com.kursbul.api.service.student.StudentEnrolmentService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.SortSupport;
 import com.kursbul.api.util.Text;
@@ -65,16 +66,19 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
     private final ApplicationMapper mapper;
     private final ApplicationNotifier notifier;
     private final ActivityLogService activity;
+    private final StudentEnrolmentService studentEnrolments;
     private final Clock clock;
 
     public ProviderApplicationServiceImpl(ApplicationRepository applications, CourseRepository courses, ProviderAccess access,
-                                          ApplicationMapper mapper, ApplicationNotifier notifier, ActivityLogService activity, Clock clock) {
+                                          ApplicationMapper mapper, ApplicationNotifier notifier, ActivityLogService activity,
+                                          StudentEnrolmentService studentEnrolments, Clock clock) {
         this.applications = applications;
         this.courses = courses;
         this.access = access;
         this.mapper = mapper;
         this.notifier = notifier;
         this.activity = activity;
+        this.studentEnrolments = studentEnrolments;
         this.clock = clock;
     }
 
@@ -232,6 +236,12 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
         }
         activity.record(Caller.accountId(), access.actorRole(providerId), providerId, a.getAccount().getId(),
                 ActivityActions.APPLICATION_STATUS_CHANGED, ActivityActions.TARGET_APPLICATION, a.getId(), details);
+        // The student and the enrolment follow the application (doc 30), whatever the plan of the provider is.
+        if (to == ApplicationStatus.ACCEPTED) {
+            studentEnrolments.openForAcceptedApplication(a, Caller.accountId(), access.actorRole(providerId));
+        } else if (to == ApplicationStatus.REMOVED) {
+            studentEnrolments.closeForEndedApplication(a, Caller.accountId(), access.actorRole(providerId));
+        }
         if (to == ApplicationStatus.TRYOUT_PENDING) {
             notifier.tryoutInvited(a);
         } else {

@@ -401,7 +401,7 @@ Why a separate table:
 
 ## 8. Course space
 
-**Members aren't stored separately.** A user is a member of a course's space while they have an `ACCEPTED` application to it. Provider managers of the course's provider always have access. (One parent with two accepted children = one member.)
+**Members of a course space are not stored separately:** a user is a member of a course's space while they have an `ACCEPTED` application to it. Provider managers of the course's provider always have access. (One parent with two accepted children = one member.) Since V29 (doc 30) the provider side also keeps a **student** (`student`, one per person per provider) and an **enrolment** (`course_enrolment`) per course: an accepted application creates them, `LEFT` / `REMOVED` ends the enrolment, and the kurum adds students by hand. Space access still follows the application.
 
 ### `announcement`
 | id, course_id (cascade), author_account_id (set null), title varchar(150), body varchar(5000), pinned boolean, created_at, updated_at |
@@ -478,10 +478,18 @@ Push and email are **sent** from these (an outbox-style job), with retries. Old 
 | Table | Columns |
 |---|---|
 | `plan` | id, code (`DEFAULT`, `STARTER`, `PRO`, `FREE_PERIOD`; V25), name, active |
-| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
+| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`, `STUDENT_MANAGEMENT`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`, V29 added `STUDENT_MANAGEMENT`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
 
 - One `EntitlementService.check(providerId, feature)` used by every gated endpoint.
 - V1 seeded one `DEFAULT` plan with everything enabled. V25 seeds `STARTER`, `PRO` and `FREE_PERIOD` (numbers: [27-api-membership.md](27-api-membership.md); open points are placeholders until Q54 is closed).
+
+### `student` (V29, doc 30)
+
+One person of one provider. id, version (optimistic lock), provider_id (FK, cascade), first_name, last_name, birth_date (required), gender (`MALE` / `FEMALE`, nullable), school_grade (1-13, nullable), guardian_first_name, guardian_last_name, guardian_phone, guardian_email, guardian_relationship (`MOTHER` / `FATHER` / `LEGAL_GUARDIAN`), student_phone, student_email (18+ only, checked in the service), note (max 1000, no health data), status (`ACTIVE` / `PASSIVE`), **applied_via_app** (true only for a student created from an accepted application), **source** (`APPLICATION` / `MANUAL` / `JOIN_CODE`; JOIN_CODE reserved for M6), linked_account_id (FK account, ON DELETE SET NULL; one account per student), created_by (FK account, SET NULL), created_at, updated_at. Check `applied_via_app = (source = 'APPLICATION')`. Indexes: (provider_id, created_at desc, id desc), (provider_id, status), (provider_id, fold_tr(last_name), fold_tr(first_name)), linked_account_id partial.
+
+### `course_enrolment` (V29, doc 30)
+
+A student in a course. id, course_id (FK, cascade), student_id (FK, cascade), start_date, end_date (null = enrolled; check end >= start), source (`APPLICATION` / `MANUAL` / `JOIN_CODE`), application_id (FK, SET NULL), first_dues_period_start (nullable, for the dues step M4), created_at. Partial unique index `(course_id, student_id) where end_date is null` = one open enrolment per course and student. The open enrolments are the places taken in a course (capacity).
 
 ### `admin_two_factor`, `admin_recovery_code` (V28)
 

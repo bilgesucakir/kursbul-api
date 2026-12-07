@@ -42,6 +42,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * accounts/{accountId}/applications   POST . GET . GET /{applicationId} . POST /{applicationId}/withdraw,leave . DELETE /{applicationId}/health-consent
  * accounts/{accountId}/consents       POST (new terms and privacy versions, docs/26)
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
+ * students (M1, doc 30)  providers/{p}/students GET,POST . ?courseId= GET . /{student} GET,PUT,DELETE . /{student}/status POST . /{student}/enrolments POST . /{student}/enrolments/{enrolment}/end POST . /{student}/enrolments/{enrolment} PUT
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
  *                        accounts/{a}/courses/{course}/announcements GET . /{ann} GET . /{ann}/read POST . /events GET . /{evt} GET . /{evt}/read POST . accounts/{a}/events GET .
  *                        accounts/{a}/notifications GET . /unread-count GET . /{notif}/read POST . /read-all POST . accounts/{a}/notification-preferences GET,PUT
@@ -1295,6 +1296,138 @@ class IdorMatrixTest extends ProviderTestBase {
                 assertThat(res.getResponse().getContentAsString()).as(r.name()).contains(p2.courseId());
             }
         }
+    }
+
+    // ---------------------------------------------------------------- students (M1, doc 30)
+
+    private String studentP1;
+    private String enrolmentP1;
+    private String studentP2;
+    private String enrolmentP2;
+
+    private static final String STUDENT_SECRET = "StudentSecretLastName";
+
+    private String[] ensureStudent(Prov p, String tag) throws Exception {
+        String body = "{\"firstName\":\"" + tag + "first\",\"lastName\":\"" + STUDENT_SECRET + tag + "\",\"birthDate\":\""
+                + java.time.LocalDate.now().minusYears(10).minusDays(40) + "\",\"gender\":\"FEMALE\",\"guardianFirstName\":\"Gfirst\","
+                + "\"guardianLastName\":\"Glast\",\"guardianPhone\":\"0532 123 45 67\",\"courseIds\":[\"" + p.courseId() + "\"]}";
+        String json = created(p.owner(), "/api/v1/providers/" + p.id() + "/students", body);
+        return new String[] {read(json, "$.id"), read(json, "$.enrolments[0].id")};
+    }
+
+    private void ensureStudents() throws Exception {
+        if (studentP1 != null) {
+            return;
+        }
+        String[] a = ensureStudent(p1, "One");
+        studentP1 = a[0];
+        enrolmentP1 = a[1];
+        String[] b = ensureStudent(p2, "Two");
+        studentP2 = b[0];
+        enrolmentP2 = b[1];
+    }
+
+    private List<Route> studentRoutes() {
+        String s = "/api/v1/providers/{p}/students";
+        return List.of(
+                new Route("GET students", "GET", s, null),
+                new Route("POST student", "POST", s, "{\"firstName\":\"Intruder\",\"lastName\":\"Person\",\"birthDate\":\"1990-01-01\"}"),
+                new Route("GET students of a course", "GET", s + "?courseId={course}", null, true),
+                new Route("GET student", "GET", s + "/{student}", null, true),
+                new Route("PUT student", "PUT", s + "/{student}",
+                        "{\"version\":0,\"firstName\":\"Hijacked\",\"lastName\":\"Person\",\"birthDate\":\"1990-01-01\"}", true),
+                new Route("POST student/status", "POST", s + "/{student}/status", "{\"status\":\"PASSIVE\"}", true),
+                new Route("DELETE student", "DELETE", s + "/{student}", null, true),
+                new Route("POST student/enrolments", "POST", s + "/{student}/enrolments", "{\"courseId\":\"{course}\"}", true),
+                new Route("POST enrolment/end", "POST", s + "/{student}/enrolments/{enrolment}/end", null, true),
+                new Route("PUT enrolment", "PUT", s + "/{student}/enrolments/{enrolment}",
+                        "{\"startDate\":\"2026-01-01\",\"firstDuesPeriodStart\":\"2026-02-01\"}", true));
+    }
+
+    private String studentFill(String path, Prov p, String student, String enrolment) {
+        return path.replace("{p}", p.id()).replace("{course}", p.courseId()).replace("{student}", student).replace("{enrolment}", enrolment);
+    }
+
+    private Route filled(Route r, Prov p, String student, String enrolment) {
+        return new Route(r.name(), r.method(), r.path(), r.body() == null ? null
+                : r.body().replace("{course}", p.courseId()), r.child());
+    }
+
+    private String studentSnapshot(Prov p) {
+        return agg("select string_agg(to_jsonb(s)::text, '|' order by s.id) from student s where provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(e)::text, '|' order by e.id) from course_enrolment e join student s on s.id = e.student_id where s.provider_id = ?::uuid", p.id());
+    }
+
+    @Test
+    void studentRoutesOnAForeignProviderIdAreRefusedForEveryoneButTheOwnTeam() throws Exception {
+        ensureStudents();
+        String before1 = studentSnapshot(p1);
+        String before2 = studentSnapshot(p2);
+        Set<String> secrets2 = Set.of(STUDENT_SECRET + "Two", "Twofirst");
+        Set<String> secrets1 = Set.of(STUDENT_SECRET + "One", "Onefirst");
+        List<String> problems = new ArrayList<>();
+        for (Route r0 : studentRoutes()) {
+            Route r2 = filled(r0, p2, studentP2, enrolmentP2);
+            String u2 = studentFill(r0.path(), p2, studentP2, enrolmentP2);
+            expect(problems, "owner1", r2, u2, p1.owner().token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "staff1", r2, u2, staff1.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "userA", r2, u2, userA.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "admin", r2, u2, admin.token(), 403, "FORBIDDEN", secrets2);
+            Route r1 = filled(r0, p1, studentP1, enrolmentP1);
+            expect(problems, "owner2", r1, studentFill(r0.path(), p1, studentP1, enrolmentP1), p2.owner().token(), 403, "FORBIDDEN", secrets1);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(studentSnapshot(p1)).isEqualTo(before1);
+        assertThat(studentSnapshot(p2)).isEqualTo(before2);
+    }
+
+    @Test
+    void myProviderIdWithAForeignStudentOrEnrolmentIdIs404AndTheOtherSideIsUntouched() throws Exception {
+        ensureStudents();
+        String before2 = studentSnapshot(p2);
+        String before1 = studentSnapshot(p1);
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (Route r0 : studentRoutes()) {
+            if (!r0.path().contains("{student}")) {
+                continue;
+            }
+            // P1's path with P2's student (and enrolment): 404 for the owner and for STAFF.
+            Route r = filled(r0, p1, studentP2, enrolmentP2);
+            String url = studentFill(r0.path(), p1, studentP2, enrolmentP2);
+            String expectedCode = r0.name().equals("GET students of a course") ? "COURSE_NOT_FOUND" : "STUDENT_NOT_FOUND";
+            if (r0.name().equals("GET students of a course")) {
+                // a foreign course filter
+                url = studentFill(r0.path(), p1, studentP1, enrolmentP1).replace(p1.courseId(), p2.courseId());
+            }
+            expect(problems, "owner1 (foreign student)", r, url, p1.owner().token(), 404, expectedCode, Set.of(STUDENT_SECRET + "Two", "Twofirst"));
+            expect(problems, "staff1 (foreign student)", r, url, staff1.token(), 404, expectedCode, Set.of(STUDENT_SECRET + "Two", "Twofirst"));
+            checked++;
+            // My own student with the other provider's enrolment id: 404 ENROLMENT_NOT_FOUND.
+            if (r0.path().contains("{enrolment}")) {
+                Route own = filled(r0, p1, studentP1, enrolmentP2);
+                expect(problems, "owner1 (foreign enrolment)", own, studentFill(r0.path(), p1, studentP1, enrolmentP2), p1.owner().token(), 404,
+                        "ENROLMENT_NOT_FOUND", Set.of(STUDENT_SECRET + "Two"));
+            }
+        }
+        assertThat(checked).isGreaterThan(5);
+        assertThat(problems).isEmpty();
+        assertThat(studentSnapshot(p2)).isEqualTo(before2);
+        assertThat(studentSnapshot(p1)).isEqualTo(before1);
+    }
+
+    @Test
+    void staffReadsAndAnonymousIs401OnEveryStudentRoute() throws Exception {
+        ensureStudents();
+        List<String> problems = new ArrayList<>();
+        for (Route r0 : studentRoutes()) {
+            expect(problems, "anonymous", filled(r0, p2, studentP2, enrolmentP2), studentFill(r0.path(), p2, studentP2, enrolmentP2), null, 401,
+                    "UNAUTHENTICATED", Set.of(STUDENT_SECRET + "Two"));
+        }
+        assertThat(problems).isEmpty();
+        // Not vacuous: STAFF of P1 reads the student list and one student of P1.
+        assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/students", null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/students/" + studentP1, null).getResponse().getStatus()).isEqualTo(200);
     }
 
     // ---------------------------------------------------------------- 6. no token

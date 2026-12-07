@@ -1,0 +1,21 @@
+meta {
+  name: Get student
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One student with the enrolments (open first). Errors: 404 STUDENT_NOT_FOUND.
+}

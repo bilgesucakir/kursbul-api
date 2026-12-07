@@ -1,0 +1,25 @@
+meta {
+  name: Update student
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"version":0,"firstName":"Deniz","lastName":"Test","birthDate":"2014-03-01","gender":"FEMALE","guardianFirstName":"Veli","guardianLastName":"Test","guardianPhone":"0532 123 45 67","note":"Only text, no health data"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Edits the form with the version that was read. appliedViaApp and source cannot be sent (400). Errors: 409 STALE_VERSION.
+}

@@ -35,6 +35,7 @@ import com.kursbul.api.repository.course.CourseRepository;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.application.ApplicationService;
 import com.kursbul.api.service.application.support.ApplicationNotifier;
+import com.kursbul.api.service.student.StudentEnrolmentService;
 import com.kursbul.api.service.legal.LegalService;
 import com.kursbul.api.service.legal.LegalText;
 import com.kursbul.api.util.FieldEncryptor;
@@ -88,6 +89,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final ApplicationMapper mapper;
     private final ApplicationNotifier notifier;
     private final ActivityLogService activity;
+    private final StudentEnrolmentService studentEnrolments;
     private final FieldEncryptor encryptor;
     private final RateLimitProperties limits;
     private final Clock clock;
@@ -97,7 +99,8 @@ public class ApplicationServiceImpl implements ApplicationService {
     public ApplicationServiceImpl(ApplicationRepository applications, ApplicationHealthRepository healthRows, ConsentRecordRepository consents,
                                   AccountRepository accounts, CourseRepository courses, EntityManager em, ApplicationMapper mapper,
                                   ApplicationNotifier notifier, ActivityLogService activity, FieldEncryptor encryptor,
-                                  RateLimitProperties limits, Clock clock, LegalService legal, PublicVisibilitySql publicSql) {
+                                  RateLimitProperties limits, Clock clock, LegalService legal, PublicVisibilitySql publicSql,
+                                  StudentEnrolmentService studentEnrolments) {
         this.applications = applications;
         this.healthRows = healthRows;
         this.consents = consents;
@@ -112,6 +115,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         this.clock = clock;
         this.legal = legal;
         this.publicSql = publicSql;
+        this.studentEnrolments = studentEnrolments;
     }
 
     // ---------------------------------------------------------------- submit
@@ -310,6 +314,10 @@ public class ApplicationServiceImpl implements ApplicationService {
         UUID providerId = a.getCourse() == null ? null : a.getCourse().getProvider().getId();
         activity.record(a.getAccount().getId(), ActorRole.USER, providerId, a.getAccount().getId(), ActivityActions.APPLICATION_STATUS_CHANGED,
                 ActivityActions.TARGET_APPLICATION, a.getId(), Map.of("from", from.name(), "to", to.name()));
+        if (to == ApplicationStatus.LEFT && a.getCourse() != null) {
+            // The enrolment that the acceptance opened ends with it (doc 30).
+            studentEnrolments.closeForEndedApplication(a, a.getAccount().getId(), ActorRole.USER);
+        }
         if (providerId != null) {
             notifier.endedByApplicant(a, providerId);
         }

@@ -1,6 +1,6 @@
-# 29: Club management (plan, not built)
+# 29: Club management (plan; M1 built)
 
-> **Status: plan for discussion (2026-12-07). Nothing here is built. Decided so far: these are PRO plan features (section 9).** A new requirement from outside the
+> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); the other steps are plans (2026-12-07). All open questions answered the same day except Q-R (section 10). PRO plan features (section 9).** A new requirement from outside the
 > owner: kurums should be able to run their day-to-day student work in Kursbul, not only find students. Four features:
 > **Öğrenci listesi** (all students, also those who did not apply through Kursbul), **Aidat takibi** (who paid this
 > month), **Yoklama** (attendance) and **Malzeme takibi** (equipment given out and taken back). Plus: telling the veli
@@ -50,13 +50,13 @@ child or an adult), **Veli** (guardian), **Aidat** (the regular course fee, usua
 | Field | Required | Notes |
 |---|---|---|
 | First name, last name | ✅ | |
-| Birth date | ✅ (or birth year, open Q-A) | Age is computed. Needed for age bands and the 18 rule. |
+| Birth date | ✅ (full date, Q-A) | Age is computed. Needed for age bands and the 18 rule. |
 | Gender | sports only, as on the application | |
 | School grade | Eğitim only | |
 | **Applied through the app** (`appliedViaApp`) | set by the system | `true`: created from an accepted application (keeps a link to it). `false`: added by the kurum. **Cannot be changed by hand.** |
 | Veli first / last name, phone, email, relationship | ✅ if under 18 (phone **or** email) | For an app student: copied from the application. |
 | Student's own phone / email | optional, 18+ only | |
-| Notes | optional | Free text for the kurum. **No health data** here (open Q-F). |
+| Notes | optional | Free text for the kurum. **No health data** here (Q-F). |
 | Status | | `ACTIVE`, `PASSIVE` (left the kurum; kept for history) |
 | Linked account | system | The Kursbul account that sees this student in the app (the applicant's account for app students; the veli's after linking, section 7). |
 
@@ -75,7 +75,7 @@ the application id for app students, a monthly aidat amount override (section 4)
 
 - App student: created when the application becomes `ACCEPTED`, ended at `LEFT` / `REMOVED`.
 - Added student: the kurum adds the student to one or more courses, and ends it ("Kurstan çıkar").
-- **Capacity**: added students count against the course capacity like accepted applications (open Q-B).
+- **Capacity**: added students count against the course capacity like accepted applications (Q-B).
 
 ### 3.3 The list page
 
@@ -96,24 +96,34 @@ invitation state.
 
 Kursbul **only records**. No card form, no payment link, no "pay now". Display and bookkeeping for the kurum.
 
-### 4.1 Model
+### 4.1 Model (owner decisions 2026-12-07, Q-C, Q-H, Q-K)
 
-- **Dues plan per course**: taken from the course price and billing period (per month / term / year / session / one-time).
-  Aidat takibi is mainly for **per-month** courses; for other periods one record per period (open Q-C).
-- **Amount per student**: the course price, or an override on the enrolment (sibling discount, scholarship = 0, "muaf").
-- **`dues_record`**: student, course, **period** (e.g. `2026-12`), amount due, status, amount paid, paid on (date),
-  method (Nakit / Havale-EFT / Kart / Diğer, information only), note, recorded by, recorded at.
-- **Statuses:** `UNPAID` (Ödenmedi), `PAID` (Ödendi), `PARTIAL` (Kısmen ödendi), `EXEMPT` (Muaf).
-- Records for a month are **created when the month opens** (the 1st, or when the kurum first opens that month) for every
-  active enrolment; a student who joins mid-month gets the record from the joining month (pro-rata: open Q-C).
+**No difficult logic: a period is "paid" when the kurum records a payment for it. Nothing else.** Kursbul creates no
+records by itself (not on acceptance, not at the start of a month, Q-K), computes no debts, no partial payments, no
+pro-rata.
+
+- **The period follows the course's billing period** (doc 02 "Price") and is said in words: **aylık** (one period per
+  month, e.g. "Ekim 2026"), **yıllık** (per year), **dönemlik** (per term), **ders başı** (per lesson: the period is the
+  lesson date), **tek seferlik** (once). Free courses have no aidat.
+- **Start period per student:** on the enrolment the kurum may set the **first aidat period** (e.g. joined in the middle of
+  September, first aidat October). Default: the period of the enrolment start date. Used only to list "not recorded yet".
+- **`dues_payment`** (one per student, course and period): student, course, **period**, **amount**, **`differentAmountEntered`**
+  flag, paid on (date, default today), note (optional), recorded by, recorded at.
+  - The amount field is **pre-filled with the course's aidat amount** (the course price, after İndirim if any). The kurum
+    can choose **"Farklı tutar gir"** and type another value (decimal, e.g. 1250.50). When a different value is saved,
+    `differentAmountEntered = true`.
+- **Not recorded** = an enrolled student, from their start period on, with no payment for the period. That is the
+  "ödenmedi" list; it is computed, never stored.
+- **Who:** kurum yöneticisi **and** kurum çalışanı can record and correct (Q-H).
 
 ### 4.2 Screens
 
-- **Aidat** tab per course and an **Aidat** page over all courses: month picker, list of students with status, quick
-  "Ödendi" button per row, **bulk** "mark selected as paid", filter "only unpaid".
-- Student page: month-by-month history.
-- **Reports**: unpaid list for a month, totals per month (expected / recorded / missing), export to Excel (doc 24 style,
-  formula-injection safe).
+- **Aidat** tab per course and an **Aidat** page over all courses: period picker (month, year, term or lesson date, as the
+  course's billing period says), students with "Ödendi (tutar, tarih)" or "Kaydı yok", a quick **Ödendi** button per row
+  (amount pre-filled, "Farklı tutar gir" opens the field), **bulk** "seçilenler ödedi" with the course amount, filter
+  "kaydı olmayanlar".
+- Student page: period-by-period history.
+- **Reports**: who has no record for a period, totals per period, export to Excel (doc 24 style, formula-injection safe).
 
 ### 4.3 Rules and risks
 
@@ -130,8 +140,8 @@ Owner decisions 2026-12-07: a simple ticked list per date, a note for absent stu
 
 ### 5.1 Model
 
-- **`attendance_session`** (one yoklama): course, **date**, created by, created at. One yoklama per course and date
-  (open: a course with two lessons on the same day, Q-Q).
+- **`attendance_session`** (one yoklama): course, **date and time** (picked by the kurum, kept to the second), created
+  by, created at. **Unique per course and date-time**, so two lessons on the same day are two yoklamas (Q-Q).
 - **`attendance_entry`**: yoklama, student, **present** (yes / no), **note** (optional, mainly for absent students,
   e.g. "hasta", "ailesi haber verdi"), up to 500 characters.
 - The list holds the students **enrolled in the course on that date** (section 3.2).
@@ -151,7 +161,7 @@ Tarih [ 07.12.2026 ]
 Gelen 2 · Gelmeyen 1                                        [Kaydet]
 ```
 
-1. **Yoklama oluştur** → **pick the date** (today by default; the course's lesson days are suggested).
+1. **Yoklama oluştur** → **pick the date and time** (now by default; the course's lesson days and times are suggested).
 2. The course's students are listed. The kurum **ticks the students who came** and leaves the missing ones unticked.
    Unticked = absent.
 3. For an absent student a **note** can be written (optional).
@@ -204,7 +214,7 @@ and attendance rates.
 
 | Event | To | Channel |
 |---|---|---|
-| Aidat recorded as paid / month opened unpaid / reminder | the student's linked account | push, in-app (email: open Q-E) |
+| Aidat recorded as paid | the student's linked account | push, in-app |
 | Attendance: absent (or every lesson, per veli setting) | linked account | push, in-app |
 | Equipment given / not returned by the due date | linked account | push, in-app |
 
@@ -264,9 +274,9 @@ One open join per student per course; after acceptance, leaving and removal work
 - A student who applied through the app does not need a code: acceptance of the application already enrols them.
 - The user can **leave** the course later and unlink themselves from the student (the record stays with the kurum).
 
-**Optional extra: email invitation.** The kurum may also send the code by email to a veli whose address it has
-("Uygulamaya davet et" on a student). The email only carries the course code and the app links; the flow is the same
-(pending join, then acceptance, here pre-matched to that student). Open Q-E.
+**How the code reaches the veli is the kurum's business** (Q-E, decided 2026-12-07): Kursbul sends no invitations by
+email or SMS. The kurum hands the code out (WhatsApp group, printed note, in the lesson). Notifications (7.1) go only to
+linked accounts, through the app.
 
 ### 7.3 Needed first
 
@@ -289,8 +299,9 @@ Kursbul does not know what a kurum's equipment is, so there is **no fixed list o
   kullanılamaz / Sayım düzeltmesi), date, by. So the stock is always explained.
 - **Available = adet − items out on loan.** Giving out lowers the available count; taking back raises it again. A loan
   closed as "Kayıp" lowers the total with an automatic adjustment.
-- Some equipment is **given for good** (a jersey the student keeps): a loan type "Teslim edildi, geri alınmayacak"
-  lowers the total (open Q-G).
+- **Every give-out says whether it comes back** (Q-G, decided 2026-12-07): **"Geri alınacak"** (a loan: available goes
+  down, comes back up on return) or **"Geri alınmayacak"** (given for good, e.g. a jersey the student keeps: the total
+  goes down with an automatic adjustment).
 
 ### 8.2 Screens
 
@@ -311,10 +322,10 @@ Krampon 38 numara          12           4           8      [Ver] [Geri al]
 
 ## 9. Cross-cutting
 
-- **Permissions** (doc 15 roles): suggested OWNER and STAFF both take yoklama and give equipment; **aidat OWNER only**
-  or a per-member right (open Q-H).
-- **Membership plan (owner decision 2026-12-07): PRO only.** Öğrenci listesi, Aidat takibi, Yoklama and Malzeme takibi are **PRO** features (and so open in `FREE_PERIOD`, which has the PRO entitlements, doc 27). New entitlements in doc 27, e.g. `STUDENT_MANAGEMENT`, `DUES`, `ATTENDANCE`, `EQUIPMENT`, on for PRO and off for STARTER; whether PRO has a
-  `MAX_STUDENTS` limit is open (Q-I). After a downgrade the records stay readable (doc 27 "what exists stays"); only new entries are blocked (open Q-I).
+- **Permissions** (doc 15 roles, decided 2026-12-07): kurum yöneticisi (OWNER) and kurum çalışanı (STAFF) both manage
+  students, take yoklama, record aidat (Q-H) and give out equipment.
+- **Membership plan (owner decision 2026-12-07): PRO only.** Öğrenci listesi, Aidat takibi, Yoklama and Malzeme takibi are **PRO** features (and so open in `FREE_PERIOD`, which has the PRO entitlements, doc 27). New entitlements in doc 27, e.g. `STUDENT_MANAGEMENT`, `DUES`, `ATTENDANCE`, `EQUIPMENT`, on for PRO and off for STARTER; PRO has **no**
+  `MAX_STUDENTS` limit (Q-I). After a downgrade to STARTER the records stay readable (doc 27 "what exists stays"); only new entries are blocked (Q-I).
 - **KVKK (doc 07, needs the lawyer):**
   - For data the kurum enters about its own students, the **kurum is the veri sorumlusu** (data controller) and
     **Kursbul is the veri işleyen** (processor). This needs a **veri işleme** section in the Kullanım Koşulları (or a
@@ -334,23 +345,24 @@ Krampon 38 numara          12           4           8      [Ver] [Geri al]
 
 | # | Question | Suggestion |
 |---|---|---|
-| Q-A | Birth date or only birth year for added students? | Full date (age bands, the 18 rule). A row with only a year is shown as an error in the preview, never guessed |
-| Q-B | Do added students count toward course capacity? | Yes |
-| Q-C | Aidat for non-monthly courses, mid-month joiners, pro-rata? | Monthly first; others later; no pro-rata (kurum edits the amount) |
-| Q-D | Malzeme Excel upload: `.xlsx` and `.csv`, or CSV first? | Both; `.xlsx` is what kurums use |
-| Q-E | Notify a veli who has not installed the app: email? SMS (cost, İYS rules)? | Email invitation only; notifications only to linked accounts |
-| Q-F | May the kurum note health information (allergy, asthma) on an added student? | No in the first version (special-category data, separate consent) |
-| Q-G | Items given for good (a jersey the student keeps): needed? (Types are free text, so sizes need no extra field: decided 2026-12-07.) | Yes, a "given for good" loan type |
-| Q-H | Who may record aidat: owner only, or staff too? | Owner, plus a per-member "aidat" right later |
-| Q-I | ✅ **Decided 2026-12-07: PRO only** (all four features). Still open: a student limit in PRO? After a downgrade to STARTER: records read-only? | No limit at first; read-only after downgrade |
-| Q-J | Where does the requirement come from (a pilot club?) and is there a deadline? | Affects the order in section 11 |
-| Q-K | Should an app student's acceptance create a dues record automatically from the course price? | Yes, from the month of acceptance |
+| Q-A | ✅ **Decided 2026-12-07:** full birth date required | – |
+| Q-B | ✅ **Decided 2026-12-07:** hand-entered and code-joined students count toward course capacity | – |
+| Q-C | ✅ **Decided 2026-12-07:** period follows the course billing period (aylık / yıllık / dönemlik / ders başı / tek seferlik); "paid" only when recorded; optional first aidat period per student; amount pre-filled with the course amount, "Farklı tutar gir" (decimal) sets `differentAmountEntered` (section 4.1) | – |
+| Q-D | Open, only for the Malzeme Excel: `.xlsx` and `.csv` both (suggested) | – |
+| Q-E | ✅ **Decided 2026-12-07:** giving the code to the veli is the kurum's job; Kursbul sends no email or SMS invitations; notifications only to linked accounts | – |
+| Q-F | ✅ **Decided 2026-12-07:** no health information on students | – |
+| Q-G | ✅ **Decided 2026-12-07:** each give-out is "Geri alınacak" or "Geri alınmayacak" | – |
+| Q-H | ✅ **Decided 2026-12-07:** kurum yöneticisi and kurum çalışanı both record aidat | – |
+| Q-I | ✅ **Decided 2026-12-07:** PRO only; no student limit; after a downgrade to STARTER the records stay readable, new entries are blocked | – |
+| Q-J | ✅ 2026-12-07: no deadline given | – |
+| Q-K | ✅ **Decided 2026-12-07:** no automatic aidat records; a payment exists only when the kurum enters it (an accepted student may not have paid yet) | – |
 | Q-L | ✅ **Decided 2026-12-07:** `appliedViaApp` is `true` **only** for a student who came from an accepted application. A student added by hand or Excel, or created by accepting a join request, is `false`, also after the veli installs the app and joins with the code. | – |
 | Q-M | ✅ **Decided 2026-12-07:** no request screen; in Kurslarım "Kodla kursa katıl", the course shows "Onay bekleniyor" until accepted; unanswered joins expire (30 days suggested); **codes have an end date** set by the kurum | – |
 | Q-N | ✅ **Decided 2026-12-07:** one student is linked to **one** account only | – |
 | Q-O | ✅ **Decided 2026-12-07:** one code per course | – |
 | Q-P | ✅ **Decided 2026-12-07:** no Excel upload for students. Students join with the course code; **the kurum is responsible for getting every veli into the app** (Kursbul cannot do it for them). Hand entry stays for single cases. | – |
-| Q-Q | A course with two lessons on the same day: two yoklamas that day? | Yes, with the lesson time added to the date |
+| Q-Q | ✅ **Decided 2026-12-07:** yes; the yoklama has a date **and time** (kept to the second), unique per course | – |
+| Q-R | **Open (owner, 2026-12-07, not for now):** should the course price be **recorded per student**? Example: one student joined at 5.500 TL / ay, another joined while an İndirim was on. Does a discount apply to **everyone** in the course, or only to those who joined during it? | Store the agreed monthly price on each enrolment when the student joins (a snapshot). A new İndirim then applies to new students only, unless the kurum presses "Tüm öğrencilere uygula". The aidat amount (section 4.1) is pre-filled from the student's own price. Decide before M4 (aidat) |
 
 
 ## 11. Suggested order (after the answers)
@@ -360,7 +372,7 @@ then UI 5–7); these fit **after UI 7 (applications)** because app students com
 
 | Step | What | Depends on |
 |---|---|---|
-| M1 | Student + enrolment model; app students from acceptance; the student list; hand entry | UI 7 |
+| M1 | ✅ **Built 2026-12-07** ([doc 30](30-api-students.md), V29): student + enrolment model; app students from acceptance; the student list; hand entry | UI 7 |
 | M2 | Malzeme listesi Excel / CSV import with preview, templates (no Excel for students, Q-P) | M5 |
 | M3 | Yoklama (create by date, tick who came, notes for absents, corrections, Excel export by date range) | M1 |
 | M4 | Aidat takibi (records, bulk marking, reports, export) | M1 |
