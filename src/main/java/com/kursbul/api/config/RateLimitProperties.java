@@ -46,5 +46,9 @@ public record RateLimitProperties(
         @DefaultValue("60") int transitSuggestionsPerAccountPerHour,
         @DefaultValue("60") int imageUploadsPerAccountPerHour,
         @DefaultValue("120") int storeNotificationsPerIp,
-        @DefaultValue("30") int membershipPurchasesPerAccountPerHour) {
+        @DefaultValue("30") int membershipPurchasesPerAccountPerHour,
+        @DefaultValue("60") int joinCodePerIp,
+        @DefaultValue("20") int joinCodePerAccount,
+        @DefaultValue("15m") Duration joinCodeWindow,
+        @DefaultValue("20") int courseJoinsPerAccountPerDay) {
 }

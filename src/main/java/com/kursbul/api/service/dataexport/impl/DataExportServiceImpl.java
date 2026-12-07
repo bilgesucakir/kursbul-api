@@ -14,6 +14,7 @@ import com.kursbul.api.dto.dataexport.DataExportResponse.Device;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Guardian;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Health;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Identity;
+import com.kursbul.api.dto.dataexport.DataExportResponse.CourseJoin;
 import com.kursbul.api.dto.dataexport.DataExportResponse.LinkedStudent;
 import com.kursbul.api.dto.dataexport.DataExportResponse.StudentEnrolment;
 import com.kursbul.api.dto.dataexport.DataExportResponse.Message;
@@ -161,10 +162,11 @@ public class DataExportServiceImpl implements DataExportService {
                 + "where sc.account_id = ? order by sc.saved_at desc, sc.course_id", (rs, n) -> new SavedCourse(rs.getObject("course_id", UUID.class), rs.getString("name"), instant(rs, "saved_at"), rs.getBoolean("visible")), accountId);
 
         List<LinkedStudent> linkedStudentList = linkedStudents(accountId);
+        List<CourseJoin> courseJoinList = courseJoins(accountId);
 
         DataExportResponse out = new DataExportResponse(DataExportResponse.FORMAT_VERSION, clock.instant(), account, profile, identityList, interests,
                 applicationList, consentList, preferences, notificationList, threads, reportList, blocks.list(accountId), sessionList, memberships, devices,
-                spaceReads, savedCourseList, linkedStudentList);
+                spaceReads, savedCourseList, linkedStudentList, courseJoinList);
 
         // Counts per section only: never a value (doc 11).
         Map<String, Object> details = new LinkedHashMap<>();
@@ -179,6 +181,7 @@ public class DataExportServiceImpl implements DataExportService {
         details.put("courseSpaceReads", spaceReads.size());
         details.put("savedCourses", savedCourseList.size());
         details.put("linkedStudents", linkedStudentList.size());
+        details.put("courseJoins", courseJoinList.size());
         activity.record(accountId, Caller.isAdmin() ? ActorRole.ADMIN : ActorRole.USER, null, accountId,
                 ActivityActions.ACCOUNT_DATA_EXPORTED, ActivityActions.TARGET_ACCOUNT, accountId, details);
         return out;
@@ -236,6 +239,21 @@ public class DataExportServiceImpl implements DataExportService {
                 rs.getString("guardian_email"), rs.getString("guardian_relationship"), rs.getString("student_phone"), rs.getString("student_email"),
                 rs.getString("status"), rs.getString("source"), rs.getBoolean("applied_via_app"), instant(rs, "created_at"),
                 byStudent.getOrDefault(rs.getObject("id", UUID.class), List.of())), accountId);
+    }
+
+    /** The account's own joins with a course code (doc 31), oldest first. A course that is gone takes its joins with it. */
+    private List<CourseJoin> courseJoins(UUID accountId) {
+        return jdbc.query("""
+                select j.*, c.name as course_name, p.name as provider_name
+                from course_join j join course c on c.id = j.course_id join provider p on p.id = c.provider_id
+                where j.account_id = ? order by j.created_at, j.id
+                """, (rs, n) -> new CourseJoin(rs.getObject("id", UUID.class), rs.getString("status"), rs.getObject("course_id", UUID.class),
+                rs.getString("course_name"), rs.getString("provider_name"), rs.getString("student_first_name"), rs.getString("student_last_name"),
+                rs.getObject("student_birth_date", java.time.LocalDate.class), rs.getString("student_gender"), shortOrNull(rs, "student_grade"),
+                rs.getString("guardian_first_name") == null ? null : new Guardian(rs.getString("guardian_first_name"), rs.getString("guardian_last_name"),
+                        rs.getString("guardian_phone"), rs.getString("guardian_relationship")),
+                rs.getString("privacy_notice_version"), rs.getString("guardian_version"), instant(rs, "guardian_consent_at"), rs.getString("reject_reason"),
+                instant(rs, "created_at"), instant(rs, "decided_at")), accountId);
     }
 
     private List<ChatThread> chatThreads(UUID accountId) {

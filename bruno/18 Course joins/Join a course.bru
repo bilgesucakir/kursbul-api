@@ -1,0 +1,33 @@
+meta {
+  name: Join a course
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/course-joins
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "code": "{{joinCode}}",
+    "student": {"firstName": "Ece", "lastName": "Yilmaz", "birthDate": "2016-03-14", "gender": "FEMALE"},
+    "guardian": {"firstName": "Ayse", "lastName": "Yilmaz", "phone": "0532 123 45 67", "relationship": "MOTHER"},
+    "consents": {"privacyNoticeVersion": "2026-12-01", "guardianVersion": "2026-12-01", "guardianConsent": true}
+  }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+  test("is pending", function () {
+    expect(res.body.status).to.equal("PENDING");
+  });
+}
+
+docs {
+  Creates a PENDING join for one student; there is no access until a kurum member accepts. Guardian block and guardianConsent only for a student under 18. Errors: 400 the application form codes (GUARDIAN_REQUIRED, AGE_OUT_OF_RANGE, GENDER_REQUIRED, GENDER_MISMATCH, GRADE_REQUIRED, ...), LEGAL_VERSION_OUTDATED; 404 JOIN_CODE_NOT_FOUND; 409 DUPLICATE_JOIN, ALREADY_ENROLLED, ALREADY_APPLIED; 429 TOO_MANY_REQUESTS, JOIN_LIMIT_REACHED. Set joinId from the answer.
+}

@@ -1,0 +1,25 @@
+meta {
+  name: Lookup join code
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/course-joins/lookup
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"code":"{{joinCode}}"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The signed-in user types a code; the answer is the course, the kurum and which form fields are needed (gender, grade, age range). Self only. Every lookup counts against the rate limit, wrong codes too (429 TOO_MANY_REQUESTS). A wrong, expired or disabled code is one generic 404 JOIN_CODE_NOT_FOUND. Set the variable joinCode.
+}

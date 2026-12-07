@@ -118,6 +118,8 @@ In memory, fixed windows, **one instance only** (counters reset on restart and a
 | email change request and `/code` (buckets `email-change-ip` / `email-change-account`): per IP / per account | the resend numbers (10 / 5 per hour); wrong passwords and wrong codes also count in the code-check limit (30 / 10 per 15 min) |
 | data export (`data-exports-per-account-per-day`) | 5 per 24 h per account (429 with `Retry-After`) |
 | saving and removing saved courses (`saved-courses-per-account-per-minute`, bucket `saved-courses-account`) | 120 per minute per account, both routes share it (429 with `Retry-After`); the two reads are not limited |
+| course join code lookups and joins (`join-code-per-ip` 60, `join-code-per-account` 20 per `join-code-window` 15 min; buckets `join-code-ip` / `join-code-account`); wrong codes count too | 429 `TOO_MANY_REQUESTS` with `Retry-After`, see [doc 31](31-api-course-joins.md) |
+| new joins (`course-joins-per-account-per-day`, counted in the database) | 20 per 24 h per account (429 `JOIN_LIMIT_REACHED`) |
 | password hashing concurrency | 3, wait 300 ms, then 503 |
 
 Password change counts against the login limits. Accounts are never locked: the limit only slows down.

@@ -1,0 +1,21 @@
+meta {
+  name: Provider get join
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/course-joins/{{joinId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One join with the student, the guardian and the suggested matches. A join of another provider is 404 JOIN_NOT_FOUND. Needs joinId.
+}

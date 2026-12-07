@@ -8,6 +8,7 @@ import com.kursbul.api.entity.student.CourseEnrolmentEntity;
 import com.kursbul.api.entity.student.StudentEntity;
 import com.kursbul.api.entity.student.enums.StudentSource;
 import com.kursbul.api.entity.student.enums.StudentStatus;
+import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.student.CourseEnrolmentRepository;
 import com.kursbul.api.repository.student.StudentRepository;
@@ -16,11 +17,14 @@ import com.kursbul.api.service.student.StudentEnrolmentService;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.student.StudentRules;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -33,9 +37,11 @@ public class StudentEnrolmentServiceImpl implements StudentEnrolmentService {
     private final AccountRepository accounts;
     private final ActivityLogService activity;
     private final Clock clock;
+    private final EntityManager em;
 
     public StudentEnrolmentServiceImpl(StudentRepository students, CourseEnrolmentRepository enrolments, AccountRepository accounts,
-                                       ActivityLogService activity, Clock clock) {
+                                       ActivityLogService activity, Clock clock, EntityManager em) {
+        this.em = em;
         this.students = students;
         this.enrolments = enrolments;
         this.accounts = accounts;
@@ -90,6 +96,26 @@ public class StudentEnrolmentServiceImpl implements StudentEnrolmentService {
         });
     }
 
+    @Override
+    @Transactional
+    public boolean openForAcceptedJoin(CourseEntity course, StudentEntity s, UUID actorAccountId, ActorRole actorRole) {
+        if (enrolments.findByCourse_IdAndStudent_IdAndEndDateIsNull(course.getId(), s.getId()).isPresent()) {
+            return false;
+        }
+        requireRoom(course);
+        CourseEnrolmentEntity e = new CourseEnrolmentEntity();
+        e.setCourse(course);
+        e.setStudent(s);
+        e.setStartDate(StudentRules.today(clock));
+        e.setSource(StudentSource.JOIN_CODE);
+        enrolments.saveAndFlush(e);
+        Map<String, Object> details = new LinkedHashMap<>();
+        details.put("courseId", course.getId());
+        details.put("source", StudentSource.JOIN_CODE.name());
+        record(actorAccountId, actorRole, course.getProvider().getId(), s, ActivityActions.STUDENT_ENROLLED, details);
+        return true;
+    }
+
     // ---------------------------------------------------------------- helpers
 
     private StudentEntity findExisting(UUID providerId, UUID accountId, ApplicationEntity a) {
@@ -122,6 +148,17 @@ public class StudentEnrolmentServiceImpl implements StudentEnrolmentService {
         AccountEntity creator = actorAccountId == null ? null : accounts.getReferenceById(actorAccountId);
         s.setCreatedBy(creator);
         return students.saveAndFlush(s);
+    }
+
+    /** Same rule as the hand enrolment (doc 30): the open enrolments are the places taken; the course row is locked first. No capacity = no limit. */
+    private void requireRoom(CourseEntity c) {
+        if (c.getCapacity() == null) {
+            return;
+        }
+        em.lock(c, LockModeType.PESSIMISTIC_WRITE);
+        if (enrolments.countByCourse_IdAndEndDateIsNull(c.getId()) >= c.getCapacity()) {
+            throw new ApiException(HttpStatus.CONFLICT, "COURSE_FULL", "This course has no free places (capacity " + c.getCapacity() + ").");
+        }
     }
 
     private void record(UUID actorAccountId, ActorRole role, UUID providerId, StudentEntity s, String action, Map<String, Object> details) {

@@ -2,6 +2,8 @@ package com.kursbul.api.service.student;
 
 import com.kursbul.api.entity.activitylog.enums.ActorRole;
 import com.kursbul.api.entity.application.ApplicationEntity;
+import com.kursbul.api.entity.course.CourseEntity;
+import com.kursbul.api.entity.student.StudentEntity;
 import java.util.UUID;
 
 /**
@@ -19,4 +21,13 @@ public interface StudentEnrolmentService {
 
     /** An accepted application ended (LEFT or REMOVED): ends the enrolment it opened, today. Nothing to do when there is none. */
     void closeForEndedApplication(ApplicationEntity application, UUID actorAccountId, ActorRole actorRole);
+
+    /**
+     * A pending join was accepted (doc 31): opens an enrolment of the student in the course (start today, source JOIN_CODE), unless the student
+     * already has an open one there. The places taken are the open enrolments (Q-B): 409 {@code COURSE_FULL} when none is free (the course row is
+     * locked while counting). Joins the caller's transaction.
+     *
+     * @return true when an enrolment was opened, false when the student was already enrolled
+     */
+    boolean openForAcceptedJoin(CourseEntity course, StudentEntity student, UUID actorAccountId, ActorRole actorRole);
 }

@@ -8,7 +8,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 
 ## Who is in a course space
 
-- **Members** = accounts with an `ACCEPTED` application to the course. Nothing is stored: the check is a live query on every request (doc 12, section 8). A parent with two accepted children is **one** member: the content exists once and one notification is written per post.
+- **Members** = accounts with an `ACCEPTED` application to the course, **or** (since M6, [doc 31](31-api-course-joins.md) section 4) accounts linked to a student with an **open enrolment** in the course (accepted joins, matched or hand-enrolled students). Nothing is stored: the check is a live query on every request (doc 12, section 8). A parent with two accepted children is **one** member: the content exists once and one notification is written per post.
 - **Staff** = OWNER and STAFF of the course's provider (`@access.isProviderMember`). They are equal here. **Admins get 403 on the provider routes**, like on the application routes (doc 19: the member list holds students' names), and 403 on the account routes (self only).
 - The space works the same for `GROUP` and `ONE_TO_ONE` courses and for all five types (Q48). Nothing in the code looks at the type or the lesson format.
 - **Students and guardians are read only in v1.** No replies, comments or reactions on announcements (a `POST` on the member routes is 405). This is a **decision that can change**: chat comes in step 8, and replies under an announcement may come with it.
@@ -62,7 +62,7 @@ Every announcement and event of these answers (lists, one item, and the answer o
 | `GET /courses/{courseId}/events?past=false&page=&size=` | 200 page, upcoming (soonest first) or past |
 | `GET /courses/{courseId}/events/{eventId}` | 200. **Marks it read** for the account (once) |
 | `POST /courses/{courseId}/events/{eventId}/read` | 204, no body, like the announcement one. Also for events seen only in the combined upcoming list below |
-| `GET /events?from=&page=&size=` | 200 page: the **combined "Upcoming events"** of Kurslarım: events of **every course where the account has an `ACCEPTED` application**, soonest first, each with `courseId` and `courseName`. `from` (ISO time) defaults to now |
+| `GET /events?from=&page=&size=` | 200 page: the **combined "Upcoming events"** of Kurslarım: events of **every course where the account has an `ACCEPTED` application or a linked student with an open enrolment** (doc 31), soonest first, each with `courseId` and `courseName`. `from` (ISO time) defaults to now |
 
 Leaving stays `POST /accounts/{accountId}/applications/{applicationId}/leave` (doc 19). The list of courses is `GET /accounts/{accountId}/courses` (Kurslarım, doc 19).
 

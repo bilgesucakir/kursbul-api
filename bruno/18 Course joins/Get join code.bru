@@ -1,0 +1,21 @@
+meta {
+  name: Get join code
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/join-code
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  OWNER or STAFF of the provider. Never gated by the plan. 404 JOIN_CODE_NOT_FOUND when the course has no code (or is archived), 404 COURSE_NOT_FOUND. Needs providerId and courseId.
+}

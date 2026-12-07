@@ -43,6 +43,8 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * accounts/{accountId}/consents       POST (new terms and privacy versions, docs/26)
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
  * students (M1, doc 30)  providers/{p}/students GET,POST . ?courseId= GET . /{student} GET,PUT,DELETE . /{student}/status POST . /{student}/enrolments POST . /{student}/enrolments/{enrolment}/end POST . /{student}/enrolments/{enrolment} PUT
+ * course joins (M6, doc 31)  providers/{p}/courses/{course}/join-code GET,PUT . /join-code/renew POST . providers/{p}/course-joins GET . ?courseId= GET . /count GET . /{join} GET . /{join}/accept,reject POST .
+ *                        accounts/{a}/course-joins POST,GET . /lookup POST . /{join} GET . /{join}/withdraw POST
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
  *                        accounts/{a}/courses/{course}/announcements GET . /{ann} GET . /{ann}/read POST . /events GET . /{evt} GET . /{evt}/read POST . accounts/{a}/events GET .
  *                        accounts/{a}/notifications GET . /unread-count GET . /{notif}/read POST . /read-all POST . accounts/{a}/notification-preferences GET,PUT
@@ -1428,6 +1430,174 @@ class IdorMatrixTest extends ProviderTestBase {
         // Not vacuous: STAFF of P1 reads the student list and one student of P1.
         assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/students", null).getResponse().getStatus()).isEqualTo(200);
         assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/students/" + studentP1, null).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    // ---------------------------------------------------------------- course joins (M6, doc 31)
+
+    private String codeP1;
+    private String codeP2;
+    private String joinP1; // user A's pending join in P1's course
+    private String joinP2; // user B's pending join in P2's course
+
+    private static final String JOIN_SECRET = "JoinSecretLastName";
+
+    private String joinBody(String code, String tag) {
+        return "{\"code\":\"" + code + "\",\"student\":{\"firstName\":\"" + tag + "first\",\"lastName\":\"" + JOIN_SECRET + tag + "\",\"birthDate\":\""
+                + java.time.LocalDate.now().minusYears(10).minusDays(40) + "\",\"gender\":\"FEMALE\"},"
+                + "\"guardian\":{\"firstName\":\"Gfirst\",\"lastName\":\"Glast\",\"phone\":\"0532 123 45 67\",\"relationship\":\"MOTHER\"},"
+                + "\"consents\":{\"privacyNoticeVersion\":\"2026-12-01\",\"guardianVersion\":\"2026-12-01\",\"guardianConsent\":true}}";
+    }
+
+    private String expiry() {
+        return java.time.Instant.now().plus(java.time.Duration.ofDays(10)).toString();
+    }
+
+    private void ensureJoins() throws Exception {
+        if (joinP1 != null) {
+            return;
+        }
+        for (Prov p : List.of(p1, p2)) {
+            MvcResult put = send(p.owner().token(), "PUT", "/api/v1/providers/" + p.id() + "/courses/" + p.courseId() + "/join-code", "{\"expiresAt\":\"" + expiry() + "\"}");
+            assertThat(put.getResponse().getStatus()).as(put.getResponse().getContentAsString()).isEqualTo(200);
+            String code = read(put.getResponse().getContentAsString(), "$.code");
+            if (p == p1) {
+                codeP1 = code;
+            } else {
+                codeP2 = code;
+            }
+        }
+        joinP1 = read(created(userA, "/api/v1/accounts/" + userA.accountId() + "/course-joins", joinBody(codeP1, "One")), "$.id");
+        joinP2 = read(created(userB, "/api/v1/accounts/" + userB.accountId() + "/course-joins", joinBody(codeP2, "Two")), "$.id");
+    }
+
+    /** Provider-side routes: {course} and {join} are children of the provider. */
+    private List<Route> joinProviderRoutes() {
+        String p = "/api/v1/providers/{p}";
+        return List.of(
+                new Route("GET join-code", "GET", p + "/courses/{course}/join-code", null, true),
+                new Route("PUT join-code", "PUT", p + "/courses/{course}/join-code", "{\"expiresAt\":\"" + expiry() + "\",\"enabled\":false}", true),
+                new Route("POST join-code/renew", "POST", p + "/courses/{course}/join-code/renew", null, true),
+                new Route("GET course-joins", "GET", p + "/course-joins", null),
+                new Route("GET course-joins of a course", "GET", p + "/course-joins?courseId={course}", null, true),
+                new Route("GET course-joins/count", "GET", p + "/course-joins/count", null),
+                new Route("GET course-join", "GET", p + "/course-joins/{join}", null, true),
+                new Route("POST course-join/accept", "POST", p + "/course-joins/{join}/accept", null, true),
+                new Route("POST course-join/reject", "POST", p + "/course-joins/{join}/reject", "{\"reason\":\"Intruder\"}", true));
+    }
+
+    /** Account-side routes. The lookup and the create take a code in the body, so a foreign account id is the only id to try. */
+    private List<Route> joinAccountRoutes() {
+        String a = "/api/v1/accounts/{a}/course-joins";
+        return List.of(
+                new Route("POST lookup", "POST", a + "/lookup", "{\"code\":\"{code}\"}"),
+                new Route("POST course-join", "POST", a, "{code}"),
+                new Route("GET my course-joins", "GET", a, null),
+                new Route("GET my course-join", "GET", a + "/{join}", null, true),
+                new Route("POST my course-join/withdraw", "POST", a + "/{join}/withdraw", null, true));
+    }
+
+    private String joinFill(String path, String accountId, String providerId, Prov p, String join) {
+        return path.replace("{a}", accountId).replace("{p}", providerId).replace("{course}", p.courseId()).replace("{join}", join);
+    }
+
+    private String joinSnapshot() {
+        return agg("select coalesce(string_agg(to_jsonb(j)::text, '|' order by j.id), '') from course_join j where course_id in (?::uuid, ?::uuid)", p1.courseId(), p2.courseId())
+                + agg("select coalesce(string_agg(to_jsonb(c)::text, '|' order by c.id), '') from course_join_code c where course_id in (?::uuid, ?::uuid)", p1.courseId(), p2.courseId())
+                + agg("select count(*)::text from student s where s.provider_id in (?::uuid, ?::uuid)", p1.id(), p2.id());
+    }
+
+    private String agg(String sql, String id1, String id2) {
+        return String.valueOf(jdbc.queryForObject(sql, String.class, id1, id2));
+    }
+
+    @Test
+    void joinRoutesOnAForeignProviderIdAreRefusedForEveryoneButTheOwnTeamAndNothingChanges() throws Exception {
+        ensureJoins();
+        String before = joinSnapshot();
+        Set<String> secrets2 = Set.of(codeP2, JOIN_SECRET + "Two", "Twofirst");
+        Set<String> secrets1 = Set.of(codeP1, JOIN_SECRET + "One", "Onefirst");
+        List<String> problems = new ArrayList<>();
+        for (Route r : joinProviderRoutes()) {
+            String u2 = joinFill(r.path(), userB.accountId(), p2.id(), p2, joinP2);
+            expect(problems, "owner1", r, u2, p1.owner().token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "staff1", r, u2, staff1.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "userA", r, u2, userA.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "admin", r, u2, admin.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "owner2", r, joinFill(r.path(), userA.accountId(), p1.id(), p1, joinP1), p2.owner().token(), 403, "FORBIDDEN", secrets1);
+            expect(problems, "anonymous", r, u2, null, 401, "UNAUTHENTICATED", secrets2);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(joinSnapshot()).isEqualTo(before);
+    }
+
+    @Test
+    void myProviderIdWithAForeignCourseOrJoinIdIs404AndTheOtherSideIsUntouched() throws Exception {
+        ensureJoins();
+        String before = joinSnapshot();
+        List<String> problems = new ArrayList<>();
+        int checked = 0;
+        for (Route r : joinProviderRoutes()) {
+            if (!r.child()) {
+                continue;
+            }
+            // P1's path with P2's course and join ids: 404 for the owner and for STAFF.
+            String url = r.path().replace("{p}", p1.id()).replace("{course}", p2.courseId()).replace("{join}", joinP2);
+            String code = r.path().contains("{join}") ? "JOIN_NOT_FOUND" : "COURSE_NOT_FOUND";
+            expect(problems, "owner1 (foreign id)", r, url, p1.owner().token(), 404, code, Set.of(codeP2, JOIN_SECRET + "Two", "Twofirst"));
+            expect(problems, "staff1 (foreign id)", r, url, staff1.token(), 404, code, Set.of(codeP2, JOIN_SECRET + "Two", "Twofirst"));
+            checked++;
+        }
+        assertThat(checked).isGreaterThan(5);
+        assertThat(problems).isEmpty();
+        assertThat(joinSnapshot()).isEqualTo(before);
+        // Not vacuous: the own team reads its own join and code.
+        assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/course-joins/" + joinP1, null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/join-code", null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(p1.owner().token(), "GET", "/api/v1/providers/" + p1.id() + "/course-joins", null).getResponse().getContentAsString()).doesNotContain(JOIN_SECRET + "Two");
+    }
+
+    @Test
+    void joinRoutesOnAnotherAccountIdAreRefusedAndAForeignJoinIdUnderMyOwnAccountIs404() throws Exception {
+        ensureJoins();
+        String before = joinSnapshot();
+        List<String> problems = new ArrayList<>();
+        Set<String> secrets = Set.of(codeP2, JOIN_SECRET + "Two", "Twofirst", userB.email());
+        for (Route r : joinAccountRoutes()) {
+            String body = r.body() == null ? null : r.body().replace("{code}", codeP2).replace("{a}", userB.accountId());
+            if ("{code}".equals(r.body())) {
+                body = joinBody(codeP2, "Intruder");
+            }
+            Route filled = new Route(r.name(), r.method(), r.path(), body, r.child());
+            String url = joinFill(r.path(), userB.accountId(), p2.id(), p2, joinP2);
+            expect(problems, "userA", filled, url, userA.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "admin", filled, url, admin.token(), 403, "FORBIDDEN", secrets);
+            expect(problems, "anonymous", filled, url, null, 401, "UNAUTHENTICATED", secrets);
+        }
+        // My own account id with B's join id: 404, the same answer as for a random id.
+        for (String suffix : List.of("", "/withdraw")) {
+            String method = suffix.isEmpty() ? "GET" : "POST";
+            MvcResult foreign = send(userA.token(), method, "/api/v1/accounts/" + userA.accountId() + "/course-joins/" + joinP2 + suffix, null);
+            MvcResult random = send(userA.token(), method, "/api/v1/accounts/" + userA.accountId() + "/course-joins/" + UUID.randomUUID() + suffix, null);
+            assertThat(foreign.getResponse().getStatus()).isEqualTo(404);
+            assertThat(foreign.getResponse().getContentAsString()).isEqualTo(random.getResponse().getContentAsString()).doesNotContain(JOIN_SECRET);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(joinSnapshot()).isEqualTo(before);
+        // My own list never holds B's join.
+        String mine = send(userA.token(), "GET", "/api/v1/accounts/" + userA.accountId() + "/course-joins", null).getResponse().getContentAsString();
+        assertThat(mine).contains(joinP1).doesNotContain(joinP2).doesNotContain(JOIN_SECRET + "Two");
+    }
+
+    @Test
+    void anAccountOrProviderIdInAJoinBodyIsAnUnknownField() throws Exception {
+        ensureJoins();
+        String before = joinSnapshot();
+        for (String extra : List.of("\"accountId\":\"" + userB.accountId() + "\"", "\"providerId\":\"" + p2.id() + "\"", "\"courseId\":\"" + p2.courseId() + "\"")) {
+            String body = joinBody(codeP1, "Extra").replaceFirst("\\{", "{" + extra.replace("\\", "\\\\") + ",");
+            MvcResult r = send(userA.token(), "POST", "/api/v1/accounts/" + userA.accountId() + "/course-joins", body);
+            assertThat(r.getResponse().getStatus()).as(extra).isEqualTo(400);
+        }
+        assertThat(joinSnapshot()).isEqualTo(before);
     }
 
     // ---------------------------------------------------------------- 6. no token

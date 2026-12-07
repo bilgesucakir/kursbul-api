@@ -1,0 +1,21 @@
+meta {
+  name: Withdraw join
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/course-joins/{{joinId}}/withdraw
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Withdraws a pending join. 409 JOIN_NOT_PENDING when it was already answered, withdrawn or expired; 404 JOIN_NOT_FOUND.
+}

@@ -1,0 +1,21 @@
+meta {
+  name: My joins
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/course-joins?page=0&size=20
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The signed-in user's joins, newest first; optional status filter (PENDING, ACCEPTED, REJECTED, WITHDRAWN, EXPIRED). PENDING ones are "Onay bekleniyor" in Kurslarim. Self only.
+}

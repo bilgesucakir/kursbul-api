@@ -66,3 +66,4 @@
 - One `activity_log` table (or an event table), written in the **same transaction** as the change, so the log can't miss a change or record one that didn't happen.
 - Index by target (course / application id) and time, for timelines.
 - Stats (doc 10) can be computed from these events plus the anonymous search / view events.
+- **Course joins (M6, [doc 31](31-api-course-joins.md)):** target `COURSE_JOIN` with `COURSE_JOIN_SUBMITTED`, `COURSE_JOIN_WITHDRAWN`, `COURSE_JOIN_ACCEPTED`, `COURSE_JOIN_REJECTED`, `COURSE_JOIN_EXPIRED`; target `COURSE` with `COURSE_JOIN_CODE_CREATED`, `COURSE_JOIN_CODE_UPDATED`, `COURSE_JOIN_CODE_RENEWED`. Details hold ids and flags only, never the code, a name, a phone or the reject reason.

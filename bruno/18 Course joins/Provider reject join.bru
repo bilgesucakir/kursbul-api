@@ -1,0 +1,25 @@
+meta {
+  name: Provider reject join
+  type: http
+  seq: 13
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/course-joins/{{joinId}}/reject
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"reason":"This group is full for now."}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The body is optional; reason (up to 500 characters) is shown to the user. Needs STUDENT_MANAGEMENT. Errors: 404 JOIN_NOT_FOUND; 409 JOIN_NOT_PENDING; 403 PLAN_FEATURE_NOT_INCLUDED.
+}

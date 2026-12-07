@@ -1,0 +1,21 @@
+meta {
+  name: Renew join code
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/join-code/renew
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Makes a new code in the same row; the old code stops working at once. Needs STUDENT_MANAGEMENT. Errors: 404 JOIN_CODE_NOT_FOUND (no code yet), COURSE_NOT_FOUND; 409 COURSE_ARCHIVED.
+}

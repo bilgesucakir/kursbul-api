@@ -1,0 +1,21 @@
+meta {
+  name: My join
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/course-joins/{{joinId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One of my joins, with the reject reason when rejected. A join of another account is 404 JOIN_NOT_FOUND. Needs joinId.
+}

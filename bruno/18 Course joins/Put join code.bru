@@ -1,0 +1,28 @@
+meta {
+  name: Put join code
+  type: http
+  seq: 2
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/join-code
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"expiresAt":"2027-01-15T12:00:00Z","enabled":true}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("has an 8 character code", function () {
+    expect(res.body.code).to.have.length(8);
+  });
+}
+
+docs {
+  Creates the course's code (first call) or changes its end date and on/off switch. expiresAt is required: in the future, at most 180 days ahead. Needs the plan feature STUDENT_MANAGEMENT. Errors: 400 JOIN_CODE_EXPIRY_INVALID, JOIN_CODE_EXPIRY_TOO_FAR; 403 PLAN_FEATURE_NOT_INCLUDED; 404 COURSE_NOT_FOUND; 409 COURSE_ARCHIVED.
+}
