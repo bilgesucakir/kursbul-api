@@ -27,6 +27,15 @@ public interface ApplicationRepository extends JpaRepository<ApplicationEntity, 
     /** The applicant side: an application is always looked up together with the account of the path (another account's is a 404). */
     Optional<ApplicationEntity> findByIdAndAccount_Id(UUID id, UUID accountId);
 
+    /**
+     * Sets {@code provider_seen_at} the first time any manager opens the application (doc 19). One conditional statement: the
+     * second manager and a double request change nothing, so it is set exactly once. It does not touch {@code version} or
+     * {@code updated_at}, so a manager who opened the page can still send the version he read. Nobody is stored as "who".
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = "update application set provider_seen_at = :at where id = :id and provider_seen_at is null")
+    int markSeenByProvider(@Param("id") UUID id, @Param("at") Instant at);
+
     /** The provider side: an application is always looked up together with the provider of the path (another provider's is a 404). */
     Optional<ApplicationEntity> findByIdAndCourse_Provider_Id(UUID id, UUID providerId);
 

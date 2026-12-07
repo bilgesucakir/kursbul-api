@@ -159,7 +159,7 @@ public class AdminEditServiceImpl implements AdminEditService {
                 toSet(c.disabilityTypes()), c.disabilityOtherText(), c.adaptationsText(), c.companionAllowed(), c.healthWarnings(),
                 c.healthReportRequired(), c.periodType(), c.startDate(), c.endDate(),
                 map(c.scheduleSlots(), s -> new ScheduleSlotRequest(s.dayOfWeek(), s.startTime(), s.endTime())),
-                c.free(), c.priceAmount(), c.currency(), c.billingPeriod(), c.priceNotes(), c.equipmentNeeded(), c.equipmentProvided(),
+                c.free(), c.priceAmount(), c.currency(), c.billingPeriod(), c.priceNotes(), c.discountType(), c.discountValue(), c.discountEndsAt(), c.equipmentNeeded(), c.equipmentProvided(),
                 c.equipmentBuy(), c.equipmentRent(), c.equipmentDescription(), c.equipmentCostNote(), c.hasOtherFees(), c.otherFees(),
                 c.capacity(), toInt(c.instructorCount()), c.instructorNames());
         AdminPatcher.Result<CourseRequest> merged = patcher.merge(base, request.changes(), CourseRequest.class, NOT_IN_CHANGES);

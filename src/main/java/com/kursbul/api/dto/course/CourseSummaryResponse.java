@@ -29,6 +29,8 @@ public record CourseSummaryResponse(
         BigDecimal priceAmount,
         String currency,
         BillingPeriod billingPeriod,
+        BigDecimal discountedPriceAmount,
+        boolean hasActiveDiscount,
         boolean acceptingApplications,
         Instant publishedAt,
         Instant updatedAt) {

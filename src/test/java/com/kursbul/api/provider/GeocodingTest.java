@@ -168,13 +168,12 @@ class GeocodingTest extends ProviderTestBase {
         assertThat(read(unknown.getResponse().getContentAsString(), "$.code")).isEqualTo("UNKNOWN_NEIGHBORHOOD");
         assertThat(nominatim.queries).isEmpty();
 
-        MvcResult asStaff = postAs(staff, url(providerId), body("Staff Sokak"));
-        assertThat(asStaff.getResponse().getStatus()).isEqualTo(403);
-        assertThat(read(asStaff.getResponse().getContentAsString(), "$.code")).isEqualTo("OWNER_ONLY");
         assertThat(postAs(stranger, url(providerId), body("Intruder Sokak")).getResponse().getStatus()).isEqualTo(403);
         assertThat(postAs(user, url(providerId), body("User Sokak")).getResponse().getStatus()).isEqualTo(403);
         assertThat(postAs(owner, url(otherProvider), body("Foreign Sokak")).getResponse().getStatus()).isEqualTo(403);
         assertThat(nominatim.queries).isEmpty();
         assertThat(mvc.perform(postJson(url(providerId), body("No login"))).andReturn().getResponse().getStatus()).isEqualTo(401);
+        // Staff may look an address up (owner decision 2026-12-06).
+        assertThat(postAs(staff, url(providerId), body("Staff Sokak")).getResponse().getStatus()).isEqualTo(200);
     }
 }

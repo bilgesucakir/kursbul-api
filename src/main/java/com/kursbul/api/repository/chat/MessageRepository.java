@@ -45,6 +45,14 @@ public interface MessageRepository extends JpaRepository<MessageEntity, UUID> {
             + "and r.account.id = :accountId and r.lastReadAt >= m.createdAt) group by m.conversation.id")
     List<Object[]> unreadCounts(@Param("ids") Collection<UUID> conversationIds, @Param("otherSide") ChatSide otherSide, @Param("accountId") UUID accountId);
 
+    /**
+     * The provider side: unread = messages of the USER side after the one shared read mark of the thread ({@code conversation.provider_read_at},
+     * doc 21), the same number for every manager. Rows: [conversationId, count].
+     */
+    @Query("select m.conversation.id, count(m) from MessageEntity m where m.conversation.id in :ids and m.senderSide = com.kursbul.api.entity.chat.enums.ChatSide.USER "
+            + "and (m.conversation.providerReadAt is null or m.conversation.providerReadAt < m.createdAt) group by m.conversation.id")
+    List<Object[]> unreadCountsForProvider(@Param("ids") Collection<UUID> conversationIds);
+
     /** Who may read a message: its conversation's user, or a member of its conversation's provider. Used to check message reports. */
     @Query("select count(m) > 0 from MessageEntity m where m.id = :messageId and (m.conversation.userAccount.id = :accountId "
             + "or exists (select 1 from ProviderMemberEntity pm where pm.id.providerId = m.conversation.provider.id and pm.id.accountId = :accountId))")

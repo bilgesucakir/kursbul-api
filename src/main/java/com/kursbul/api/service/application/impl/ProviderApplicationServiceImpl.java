@@ -1,7 +1,8 @@
 package com.kursbul.api.service.application.impl;
 
+import com.kursbul.api.dto.application.ApplicationListSort;
 import com.kursbul.api.dto.application.ApplicationResponse;
-import com.kursbul.api.dto.application.ApplicationSummaryResponse;
+import com.kursbul.api.dto.application.ProviderApplicationSummaryResponse;
 import com.kursbul.api.dto.application.RejectRequest;
 import com.kursbul.api.dto.application.RemoveRequest;
 import com.kursbul.api.dto.application.TryoutInviteRequest;
@@ -19,11 +20,17 @@ import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.application.ProviderApplicationService;
 import com.kursbul.api.service.application.support.ApplicationNotifier;
 import com.kursbul.api.service.provider.support.ProviderAccess;
+import com.kursbul.api.util.SortSupport;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.application.ApplicationSupport;
 import com.kursbul.api.util.provider.ProviderSupport;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import java.time.Clock;
 import java.time.Instant;
 import java.util.ArrayList;
@@ -34,6 +41,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -74,7 +82,8 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ApplicationSummaryResponse> list(UUID providerId, UUID courseId, ApplicationStatus status, int page, int size) {
+    public PageResponse<ProviderApplicationSummaryResponse> list(UUID providerId, UUID courseId, ApplicationStatus status, Boolean unseen,
+                                                                  ApplicationListSort sort, int page, int size) {
         access.load(providerId);
         if (courseId != null) {
             findCourse(providerId, courseId); // a foreign course id is a 404, not an empty page
@@ -88,17 +97,51 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
             if (status != null) {
                 p.add(cb.equal(root.get("status"), status));
             }
+            if (Boolean.TRUE.equals(unseen)) {
+                p.add(cb.isNull(root.get("providerSeenAt")));
+            }
+            if (SortSupport.isRowQuery(q)) {
+                q.orderBy(listOrder(sort, root, cb));
+            }
             return cb.and(p.toArray(new Predicate[0]));
         };
-        Page<ApplicationEntity> result = applications.findAll(spec, ApplicationSupport.newestFirst(page, size));
-        return PageResponse.of(result, mapper::summary);
+        Page<ApplicationEntity> result = applications.findAll(spec, PageRequest.of(page, size));
+        return PageResponse.of(result, mapper::providerSummary);
     }
 
+    /** The fixed whitelist (doc 19); the last orders are tie breakers so a page never repeats or skips a row. */
+    private static List<Order> listOrder(ApplicationListSort sort, Root<ApplicationEntity> root, CriteriaBuilder cb) {
+        ApplicationListSort s = sort == null ? ApplicationListSort.NEWEST : sort;
+        Path<String> first = root.get("applicantFirstName");
+        Path<String> last = root.get("applicantLastName");
+        return switch (s) {
+            case NEWEST -> List.of(cb.desc(root.get("submittedAt")), cb.desc(root.get("id")));
+            case OLDEST -> List.of(cb.asc(root.get("submittedAt")), cb.asc(root.get("id")));
+            case NAME_ASC -> List.of(cb.asc(SortSupport.fold(cb, first)), cb.asc(SortSupport.fold(cb, last)), cb.asc(first), cb.asc(last),
+                    cb.asc(root.get("id")));
+            case NAME_DESC -> List.of(cb.desc(SortSupport.fold(cb, first)), cb.desc(SortSupport.fold(cb, last)), cb.desc(first), cb.desc(last),
+                    cb.desc(root.get("id")));
+            case STATUS -> List.of(cb.asc(statusRank(root, cb)), cb.desc(root.get("submittedAt")), cb.desc(root.get("id")));
+        };
+    }
+
+    /** The status as its place in the flow (the enum order), not as text. */
+    private static Expression<Integer> statusRank(Root<ApplicationEntity> root, CriteriaBuilder cb) {
+        CriteriaBuilder.Case<Integer> rank = cb.selectCase();
+        for (ApplicationStatus s : ApplicationStatus.values()) {
+            rank = rank.when(cb.equal(root.get("status"), s), s.ordinal());
+        }
+        return rank.otherwise(ApplicationStatus.values().length);
+    }
+
+    /** Opening an application marks it seen for the whole provider, the first time only (nobody is stored as "who"). */
     @Override
-    @Transactional(readOnly = true)
+    @Transactional
     public ApplicationResponse get(UUID providerId, UUID applicationId) {
         access.load(providerId);
-        return mapper.detail(find(providerId, applicationId), true);
+        ApplicationEntity a = find(providerId, applicationId);
+        applications.markSeenByProvider(a.getId(), clock.instant().truncatedTo(java.time.temporal.ChronoUnit.MICROS));
+        return mapper.detail(a, true);
     }
 
     // ---------------------------------------------------------------- status changes

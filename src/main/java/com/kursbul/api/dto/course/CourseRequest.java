@@ -5,6 +5,7 @@ import com.kursbul.api.entity.course.enums.BillingPeriod;
 import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
 import com.kursbul.api.entity.course.enums.CourseGender;
 import com.kursbul.api.entity.course.enums.CourseLevel;
+import com.kursbul.api.entity.course.enums.DiscountType;
 import com.kursbul.api.entity.course.enums.LessonFormat;
 import com.kursbul.api.entity.course.enums.LocationMode;
 import com.kursbul.api.entity.course.enums.PeriodType;
@@ -71,6 +72,10 @@ public record CourseRequest(
         @Size(max = 3) String currency,
         BillingPeriod billingPeriod,
         @Size(max = 300) String priceNotes,
+        // The kurum's own discount (İndirim): type and value together, optional last day. Display only.
+        DiscountType discountType,
+        @Digits(integer = 8, fraction = 2) @DecimalMax("99999999.99") BigDecimal discountValue,
+        LocalDate discountEndsAt,
         // Equipment (all answers required) and other fees (names only).
         @NotNull Boolean equipmentNeeded,
         Boolean equipmentProvided,

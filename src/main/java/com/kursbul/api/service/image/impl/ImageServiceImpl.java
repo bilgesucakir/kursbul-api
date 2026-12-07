@@ -107,7 +107,6 @@ public class ImageServiceImpl implements ImageService {
     @Override
     public ImageResponse setProviderImage(UUID providerId, ImageKind kind, MultipartFile file) {
         requireProviderKind(kind);
-        access.requireOwnerOrAdmin(providerId); // same as editing the provider
         requireStorage();
         access.load(providerId);
         rateLimit();
@@ -135,7 +134,6 @@ public class ImageServiceImpl implements ImageService {
     @Override
     public void deleteProviderImage(UUID providerId, ImageKind kind) {
         requireProviderKind(kind);
-        access.requireOwnerOrAdmin(providerId);
         access.load(providerId);
         tx.executeWithoutResult(status -> {
             providers.findByIdForUpdate(providerId)
@@ -219,7 +217,6 @@ public class ImageServiceImpl implements ImageService {
 
     @Override
     public ImageResponse addLocationPhoto(UUID providerId, UUID locationId, MultipartFile file) {
-        access.requireOwnerOrAdmin(providerId); // same as editing the venue
         access.load(providerId);
         requireStorage();
         findLocation(providerId, locationId);
@@ -251,7 +248,6 @@ public class ImageServiceImpl implements ImageService {
 
     @Override
     public void deleteLocationPhoto(UUID providerId, UUID locationId, UUID imageId) {
-        access.requireOwnerOrAdmin(providerId);
         access.load(providerId);
         findLocation(providerId, locationId);
         tx.executeWithoutResult(status -> {
@@ -271,7 +267,6 @@ public class ImageServiceImpl implements ImageService {
 
     @Override
     public List<ImageResponse> reorderLocationPhotos(UUID providerId, UUID locationId, ImageOrderRequest request) {
-        access.requireOwnerOrAdmin(providerId);
         access.load(providerId);
         findLocation(providerId, locationId);
         return tx.execute(status -> {

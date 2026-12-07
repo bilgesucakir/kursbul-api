@@ -10,7 +10,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 |---|---|---|---|---|
 | Create a provider | only a `PROVIDER_MANAGER` account that manages none yet (becomes OWNER) | | | no (403) |
 | Read provider, locations, transit stops, service areas | yes | yes | 403 `FORBIDDEN` | yes |
-| Edit provider, locations, transit stops, service areas; address search (geocode) and transit stop suggestions | yes | 403 `OWNER_ONLY` (**owner decision 2026-12-06: staff will be allowed; not built**, STATUS section 4) | 403 `FORBIDDEN` | yes |
+| Edit provider, locations, transit stops, service areas; address search (geocode) and transit stop suggestions | yes | **yes** (owner decision 2026-12-06, built; one exception: changing `monthlySummaryEmail`, see the field table) | 403 `FORBIDDEN` | yes |
 | List managers, invite, revoke an invitation, change a role, remove a manager | yes | 403 `OWNER_ONLY` | 403 `FORBIDDEN` | yes |
 | Leave the provider | yes (not the last owner) | yes | | |
 | Delete the provider | yes, with re-authentication | 403 `OWNER_ONLY` | 403 `FORBIDDEN` | no (403 `OWNER_ONLY`) |
@@ -26,7 +26,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 |---|---|---|
 | `POST /api/v1/providers` | manager | **201** provider |
 | `GET /api/v1/providers/{providerId}` | member, admin | 200 provider |
-| `PUT /api/v1/providers/{providerId}` | owner, admin | 200 provider (full replace, needs `version`) |
+| `PUT /api/v1/providers/{providerId}` | member (owner or staff), admin | 200 provider (full replace, needs `version`) |
 | `POST /api/v1/providers/{providerId}/deletion-code` | owner | 202, only for accounts without a password |
 | `DELETE /api/v1/providers/{providerId}` `{password?, code?}` | owner | 204 |
 | `GET /api/v1/accounts/{accountId}/provider` | self, admin | 200 provider, or 404 `NO_PROVIDER` |
@@ -38,15 +38,15 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 | `DELETE /api/v1/providers/{providerId}/invitations/{invitationId}` | owner, admin | 204 (revoke) |
 | `POST /api/v1/provider-invitations/accept` `{token}` | the invited manager account | 200 provider |
 | `GET /api/v1/providers/{providerId}/locations` | member, admin | 200 list |
-| `POST /api/v1/providers/{providerId}/locations` | owner, admin | **201** location |
-| `GET / PUT / DELETE /api/v1/providers/{providerId}/locations/{locationId}` | read: member; write: owner | 200 / 200 (needs `version`) / 204 |
-| `POST /api/v1/providers/{providerId}/locations/geocode` `{addressLine, neighborhoodId}` | owner, admin | 200 `{candidates, attribution}`, nothing saved |
+| `POST /api/v1/providers/{providerId}/locations` | member, admin | **201** location |
+| `GET / PUT / DELETE /api/v1/providers/{providerId}/locations/{locationId}` | read and write: member, admin | 200 / 200 (needs `version`) / 204 |
+| `POST /api/v1/providers/{providerId}/locations/geocode` `{addressLine, neighborhoodId}` | member, admin | 200 `{candidates, attribution}`, nothing saved |
 | `GET /api/v1/providers/{providerId}/locations/{locationId}/transit-stops` | member, admin | 200 list |
-| `GET .../locations/{locationId}/transit-stops/suggestions` | owner, admin | 200 `{radiusM, suggestions, attribution}`, nothing saved; 409 `COORDINATES_REQUIRED` without a pin |
-| `POST .../locations/{locationId}/transit-stops` | owner, admin | **201** stop |
-| `DELETE .../locations/{locationId}/transit-stops/{stopId}` | owner, admin | 204 |
+| `GET .../locations/{locationId}/transit-stops/suggestions` | member, admin | 200 `{radiusM, suggestions, attribution}`, nothing saved; 409 `COORDINATES_REQUIRED` without a pin |
+| `POST .../locations/{locationId}/transit-stops` | member, admin | **201** stop |
+| `DELETE .../locations/{locationId}/transit-stops/{stopId}` | member, admin | 204 |
 | `GET /api/v1/providers/{providerId}/service-areas` | member, admin | 200 `[{districtId, districtName, cityId, cityName}]` |
-| `PUT /api/v1/providers/{providerId}/service-areas` `{districtIds}` | owner, admin | 200 the new list |
+| `PUT /api/v1/providers/{providerId}/service-areas` `{districtIds}` | member, admin | 200 the new list |
 
 ## Provider
 
@@ -70,7 +70,7 @@ Create and update take the same body (`ProviderRequest`); `version` is required 
 | `staffExperienceText`, `disabilityNotes` | at most 2000 |
 | (consistency) | approach, types and other-text without `worksWithDisabilities = true`: 400 `DISABILITY_INFO_INCONSISTENT`. There is no "none" approach in the enum: "no disability work" means `worksWithDisabilities` false or empty |
 | `keyPeople` | at most 20 `{name (required), title, phone, email}`, **only for `CLUB` and `SCHOOL`** (400 `KEY_PEOPLE_NOT_ALLOWED` otherwise). The list is replaced as a whole |
-| `monthlySummaryEmail` | optional boolean, **default true** (V18): the provider's owners get the PDF summary report by email on the 1st of each month ([doc 24](24-api-exports.md) section 7). **Left out on update it keeps its value** (the one exception to the full replace). Read in every `ProviderResponse`; only an OWNER or an admin can change it (STAFF: 403 `OWNER_ONLY`, like every provider field). The mail goes to the owner accounts, never to the public `email` of the provider |
+| `monthlySummaryEmail` | optional boolean, **default true** (V18): the provider's owners get the PDF summary report by email on the 1st of each month ([doc 24](24-api-exports.md) section 7). **Left out on update it keeps its value** (the one exception to the full replace). Read in every `ProviderResponse`; only an OWNER or an admin can **change** it (STAFF: 403 `OWNER_ONLY` when the sent value differs from the current one; a STAFF update that leaves it out or sends the same value is fine, since STAFF may edit the rest of the provider since 2026-12-06; this is the stricter reading of that decision, because the mail goes to the owners). The mail goes to the owner accounts, never to the public `email` of the provider |
 
 The update is a **full replace**: a field left out is cleared (the disability fields and the key people included), except `monthlySummaryEmail`, which keeps its value when left out. Not part of it: plan (always `DEFAULT` for now), logo (images are not built yet, `logoImageId` is always null), locations and service areas (own endpoints).
 
@@ -115,7 +115,7 @@ At most 30 locations per provider (409 `LOCATION_LIMIT_REACHED`). The response c
 
 ### Address to pin suggestion (geocoding)
 
-`POST /api/v1/providers/{providerId}/locations/geocode`, owner or admin (STAFF 403 `OWNER_ONLY`, the same people who may save a location). Body `{addressLine (required, 300), neighborhoodId (required)}`; the district and the city come from the neighbourhood (400 `UNKNOWN_NEIGHBORHOOD` when it does not exist). Answer 200:
+`POST /api/v1/providers/{providerId}/locations/geocode`, every member of the provider or an admin (STAFF may, like for saving a location, since 2026-12-06). Body `{addressLine (required, 300), neighborhoodId (required)}`; the district and the city come from the neighbourhood (400 `UNKNOWN_NEIGHBORHOOD` when it does not exist). Answer 200:
 
 ```json
 { "candidates": [ { "lat": 40.9912, "lng": 29.0312, "label": "5, Test Sokak, Moda, Kadıköy, İstanbul", "precision": "HOUSE" } ],
@@ -140,7 +140,7 @@ At most 30 locations per provider (409 `LOCATION_LIMIT_REACHED`). The response c
 
 ### Transit stop suggestions
 
-`GET /api/v1/providers/{providerId}/locations/{locationId}/transit-stops/suggestions`, owner or admin (the **same guard as the add-transit-stop route**: STAFF get 403 `OWNER_ONLY`; reading the saved stops stays open to every member). The location is looked up together with the provider id (another provider's location is 404). **Only for a location with `has_coordinates`**, otherwise **409 `COORDINATES_REQUIRED`** (the district centre is not a place to look around). Answer 200:
+`GET /api/v1/providers/{providerId}/locations/{locationId}/transit-stops/suggestions`, every member or an admin (the **same guard as the add-transit-stop route**, open to STAFF since 2026-12-06, like reading the saved stops). The location is looked up together with the provider id (another provider's location is 404). **Only for a location with `has_coordinates`**, otherwise **409 `COORDINATES_REQUIRED`** (the district centre is not a place to look around). Answer 200:
 
 ```json
 { "radiusM": 800,

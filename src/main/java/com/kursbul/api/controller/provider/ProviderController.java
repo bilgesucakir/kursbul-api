@@ -26,8 +26,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
 /**
- * Provider pages (doc 15). Reading needs a manager of that provider (or an admin); changing needs an owner
- * (STAFF get 403 OWNER_ONLY, checked in the service). No "/me": the ids are in the path.
+ * Provider pages (doc 15). Reading needs a manager of that provider (or an admin); changing needs any manager (only deleting the provider and the team are owner-only);
+ * switching the monthly summary email is owner-only (403 OWNER_ONLY). No "/me": the ids are in the path.
  */
 @Tag(name = "Providers", description = "Provider page: create, read, update, delete")
 @RestController

@@ -78,7 +78,6 @@ public class TransitSuggestionServiceImpl implements TransitSuggestionService {
 
     @Override
     public TransitSuggestionsResponse suggest(UUID providerId, UUID locationId) {
-        access.requireOwnerOrAdmin(providerId);
         LocationEntity l = locations.findOfProvider(locationId, providerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "LOCATION_NOT_FOUND", "Location not found."));
         if (!Boolean.TRUE.equals(l.getHasCoordinates())) {
