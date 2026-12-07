@@ -34,6 +34,7 @@ Kursbul, katılımcıların sağlık raporlarını **toplamaz**; profil fotoğra
 | Boy, kilo ve özel destek ihtiyacının yalnızca başvurulan Kurs Veren'e iletilmesi | **Açık rıza** (m. 6/2); ayrı metin: [Açık Rıza Metni](acik-riza-saglik-verisi.md) |
 | Kurs alanı, duyurular, etkinlikler, mesajlaşma ve bildirimler | Sözleşmenin ifası (m. 5/2-c) |
 | Güvenliğin sağlanması, kötüye kullanımın ve dolandırıcılığın önlenmesi, şikâyetlerin incelenmesi | Meşru menfaat (m. 5/2-f) ve hukuki yükümlülük (m. 5/2-ç) |
+| Destek taleplerinin yanıtlanması, şikâyetlerin ve kural ihlallerinin incelenmesi, kullanıcıların güvenliği için mesajlaşmaların Kursbul yöneticisi tarafından görüntülenmesi (bölüm 4) | Meşru menfaat (m. 5/2-f) ve bir hakkın tesisi, kullanılması veya korunması (m. 5/2-e) |
 | İşlem kayıtlarının tutulması, yasal saklama ve resmî makamların talepleri | Hukuki yükümlülük (m. 5/2-ç); bir hakkın tesisi, kullanılması veya korunması (m. 5/2-e) |
 | Kurs Veren'lere kimliği belirlenemeyen toplu istatistikler sunulması (en az 5 kişilik gruplar) | Meşru menfaat (m. 5/2-f) |
 
@@ -44,6 +45,8 @@ Kursbul, açık rızanız olmadan size **ticari elektronik ileti** (kampanya, re
 - **Başvurduğunuz Kurs Veren:** başvuru ve iletişim bilgileri ile açık rıza verdiyseniz sağlık verileri. Bu bilgileri yalnızca başvurduğunuz kursun Kurs Veren'i görür. Kurs Veren, sağlık verilerini Platform'dan dışa aktaramaz.
 - **Hizmet sağlayıcılarımız (veri işleyenler):** barındırma ve veritabanı (Render, Neon; sunucular **Almanya'da, Frankfurt'ta**), fotoğraf ve logo dosyalarının saklanması (Cloudflare R2), e-posta gönderimi (Brevo), giriş hizmetleri (Google, Apple), adres ve durak önerisi (OpenStreetMap; bu hizmete yalnızca Kurs Veren'in yazdığı mekân adresi ve konumu gönderilir, kullanıcı bilgisi gönderilmez), harita görüntüleri (OpenFreeMap; tarayıcınız harita görüntülerini doğrudan bu hizmetten alır ve hizmet yalnızca IP adresinizi görür). Mobil uygulamalarda ayrıca bildirim gönderimi için Apple ve Google (Firebase) bildirim hizmetleri ile uygulama mağazaları (App Store, Google Play).
 - **Yetkili kamu kurum ve kuruluşları:** kanunen zorunlu olduğu hâllerde.
+
+**Mesajlaşmalar:** Kurs Veren'le aranızdaki mesajları, mesajlaşmanın tarafları dışında yalnızca **Kursbul'un yetkili yöneticisi** görebilir. Yönetici mesajları, bir bildirim olmasa da, destek talebini yanıtlamak, şikâyeti veya kural ihlalini incelemek ve kullanıcıların güvenliğini sağlamak amacıyla kurs veya Kurs Veren bazında açabilir. Her görüntüleme, kimin hangi mesajlaşmayı ne zaman açtığıyla birlikte işlem kayıtlarına yazılır. Yönetici **sağlık verilerini hiçbir zaman göremez**.
 
 **Yurt dışına aktarım:** Verileriniz Türkiye dışındaki sunucularda (Almanya'da ve hizmet sağlayıcıların bulunduğu diğer ülkelerde) saklanır. Bu aktarım, KVKK m. 9 uyarınca her hizmet sağlayıcıyla Kişisel Verileri Koruma Kurulu tarafından ilan edilen **standart sözleşme** imzalanarak ve sözleşme Kişisel Verileri Koruma Kurumu'na bildirilerek yapılır.
 

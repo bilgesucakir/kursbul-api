@@ -46,6 +46,8 @@ kabul eder.
 
 Kurallara veya hukuka aykırı bir ilanı, mesajı, fotoğrafı ya da kullanıcıyı uygulama içindeki **"Bildir"** seçeneğiyle veya support@kursbul.app adresine yazarak bildirebilirsiniz. Kursbul bildirimleri inceler; aykırı içeriği kaldırabilir, ilanı gizleyebilir, hesabı askıya alabilir veya kapatabilir. Bildirimde bulunan kişinin kimliği, bildirilen kişiyle paylaşılmaz.
 
+Platform'daki mesajlaşmalar, tarafların yanı sıra Kursbul'un yetkili yöneticisi tarafından destek, şikâyet incelemesi ve güvenlik amacıyla görüntülenebilir; ayrıntılar [Aydınlatma Metni](kvkk-aydinlatma-metni.md)'ndedir.
+
 ## 8. Hizmetin sürekliliği ve sorumluluğun sınırı
 
 - Platform'u kesintisiz ve hatasız sunmak için makul çabayı gösteririz; ancak bakım, güncelleme veya kontrolümüz dışındaki sebeplerle (barındırma ve internet sorunları, mücbir sebepler) kesintiler yaşanabilir.
