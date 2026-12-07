@@ -26,6 +26,7 @@ public record ProviderResponse(
         String email,
         String website,
         Map<String, String> socialLinks,
+        WorkingHoursResponse workingHours,
         String workingHoursText,
         Integer ageMin,
         Integer ageMax,

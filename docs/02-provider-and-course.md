@@ -42,7 +42,7 @@ To avoid retyping, the provider UI offers **"Duplicate course"**: copy an existi
 | Website | | |
 | Social media links | | (suggestion) |
 | Founders / key people | | Names and contact details, **optional**, only if they want to share them |
-| General working hours | | e.g. 09:00–17:00. Separate from each course's own schedule. |
+| General working hours | | **Structured since 2026-12-07 (V32):** one entry for each of the 7 days (open or closed, one time range: opens at, closes at) and one flag for public holidays (open or closed), plus an optional free note ("Ek not", `workingHoursText`, e.g. "Arife günleri 13:00'e kadar"). Separate from each course's own schedule. |
 | Age range served | | General range for the provider, e.g. 6–18, or 18–90 for a PT. Each course has its own range (or grade range for *Eğitim*) as well. |
 | Activities organised | | Free text or a list: camps, tournaments, concerts, exhibitions, trips… |
 | Number of active students | | Self-reported number ("120 active athletes / students"). Stored as `activeAthleteCount` in the API (a name from the sports-only time). |

@@ -56,6 +56,10 @@ public class ProviderEntity extends AuditedEntity {
     @Column(name = "working_hours_text", length = 300)
     private String workingHoursText;
 
+    /** Public holidays: true = closed, false = open, null = no structured hours set (V32). */
+    @Column(name = "public_holidays_closed")
+    private Boolean publicHolidaysClosed;
+
     @Column(name = "age_min")
     private Short ageMin;
 
@@ -174,6 +178,14 @@ public class ProviderEntity extends AuditedEntity {
 
     public void setSocialLinks(Map<String, Object> socialLinks) {
         this.socialLinks = socialLinks;
+    }
+
+    public Boolean getPublicHolidaysClosed() {
+        return publicHolidaysClosed;
+    }
+
+    public void setPublicHolidaysClosed(Boolean publicHolidaysClosed) {
+        this.publicHolidaysClosed = publicHolidaysClosed;
     }
 
     public String getWorkingHoursText() {

@@ -34,6 +34,7 @@ import com.kursbul.api.service.course.CourseService;
 import com.kursbul.api.service.location.LocationService;
 import com.kursbul.api.service.provider.ProviderService;
 import com.kursbul.api.util.activitylog.ActivityActions;
+import com.kursbul.api.util.provider.WorkingHoursRules;
 import java.time.Clock;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -119,9 +120,9 @@ public class AdminEditServiceImpl implements AdminEditService {
                 cur.worksWithDisabilities(), cur.disabilityApproach(), toSet(cur.disabilityTypes()), cur.disabilityOtherText(),
                 cur.staffExperienceText(), cur.disabilityNotes(),
                 cur.keyPeople() == null ? null : cur.keyPeople().stream().map(k -> new KeyPersonRequest(k.name(), k.title(), k.phone(), k.email())).toList(),
-                cur.monthlySummaryEmail());
+                cur.monthlySummaryEmail(), WorkingHoursRules.toRequest(cur.workingHours()));
         AdminPatcher.Result<ProviderRequest> merged = patcher.merge(base, request.changes(), ProviderRequest.class, NOT_IN_CHANGES);
-        ProviderResponse saved = providers.update(providerId, merged.request());
+        ProviderResponse saved = providers.updateReplacingWorkingHours(providerId, merged.request());
         // Scoped to the provider: its team sees "Kursbul edited" with the note, so the note is written for them.
         audit.record(ActivityActions.ADMIN_EDITED, ActivityActions.TARGET_PROVIDER, providerId, providerId, null,
                 AdminAudit.details(AdminAudit.note(request.note()), "fields", merged.changedFields()));

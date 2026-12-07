@@ -131,7 +131,8 @@ Each row stores the version of **its own text** (since 2026-12-06: privacy notic
 | phone, email | varchar | **`CHECK (phone IS NOT NULL OR email IS NOT NULL)`** |
 | website | varchar(300) | `http(s)` only (validated) |
 | social_links | jsonb | `{ "instagram": "…", … }`, validated URLs |
-| working_hours_text | varchar(300) | Free text, e.g. "Weekdays 09:00–17:00". Structured hours aren't needed for search |
+| working_hours_text | varchar(300) | **The note ("Ek not")**, optional free text, e.g. "Arife günleri 13:00'e kadar". The structured hours are in `provider_working_day` and `public_holidays_closed` (V32); older providers keep their former free text here |
+| public_holidays_closed | boolean | (V32) Public holidays (resmi tatiller): true = closed, false = open, null = no structured hours set. Set together with the seven `provider_working_day` rows |
 | age_min, age_max | smallint | General range (optional) |
 | activities_text | varchar(2000) | Camps, tournaments… |
 | active_athlete_count | int | Self-reported |

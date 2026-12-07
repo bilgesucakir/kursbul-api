@@ -17,6 +17,8 @@ import com.kursbul.api.entity.provider.enums.ProviderDisabilityApproach;
 import com.kursbul.api.entity.provider.enums.ProviderType;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.repository.provider.ProviderRepository;
+import com.kursbul.api.repository.provider.ProviderWorkingDayRepository;
+import com.kursbul.api.util.provider.WorkingHoursRules;
 import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.service.search.PublicProviderService;
 import com.kursbul.api.service.search.support.CourseCardQueries;
@@ -56,9 +58,11 @@ public class PublicProviderServiceImpl implements PublicProviderService {
     private final ProviderRepository providers;
     private final ImageViews images;
     private final PublicVisibilitySql publicSql;
+    private final ProviderWorkingDayRepository workingDays;
 
     public PublicProviderServiceImpl(CourseCardQueries queries, ProviderRepository providers, ImageViews images,
-                                     PublicVisibilitySql publicSql) {
+                                     PublicVisibilitySql publicSql, ProviderWorkingDayRepository workingDays) {
+        this.workingDays = workingDays;
         this.publicSql = publicSql;
         this.queries = queries;
         this.providers = providers;
@@ -150,6 +154,7 @@ public class PublicProviderServiceImpl implements PublicProviderService {
         long courseCount = queries.count(" and c.provider_id = :providerId", new MapSqlParameterSource("providerId", providerId));
 
         return new PublicProviderResponse(e.getId(), e.getName(), e.getProviderType(), e.getDescription(), new ProviderContactResponse(e.getPhone(), e.getEmail()), e.getWebsite(), social,
+                WorkingHoursRules.toResponse(e.getPublicHolidaysClosed(), workingDays.findByProviderId(providerId)),
                 e.getWorkingHoursText(), e.getAgeMin(), e.getAgeMax(), e.getActivitiesText(), e.getActiveAthleteCount(),
                 e.getWorksWithDisabilities(), e.getDisabilityApproach(), types, e.getStaffExperienceText(), e.getDisabilityNotes(),
                 e.getDisabilityOtherText(), pictures.get(ImageKind.PROVIDER_LOGO), pictures.get(ImageKind.PROVIDER_COVER), venues(p), serviceAreas(p), courseCount, courses);
