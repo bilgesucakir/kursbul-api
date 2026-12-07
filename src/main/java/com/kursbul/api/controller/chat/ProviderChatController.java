@@ -1,5 +1,6 @@
 package com.kursbul.api.controller.chat;
 
+import com.kursbul.api.dto.chat.ConversationListSort;
 import com.kursbul.api.dto.chat.MessageListResponse;
 import com.kursbul.api.dto.chat.MessageResponse;
 import com.kursbul.api.dto.chat.ProviderConversationResponse;
@@ -52,13 +53,14 @@ public class ProviderChatController {
         return ResponseEntity.status(s.created() ? HttpStatus.CREATED : HttpStatus.OK).body(s.conversation());
     }
 
-    @Operation(summary = "The provider's threads, newest activity first, with the user's name, a preview and my unread count")
+    @Operation(summary = "The provider's threads with the user's name, a preview and the unread count (one shared read mark for the whole provider); sort NEWEST (default, newest activity first) / OLDEST / NAME_ASC / NAME_DESC, else 400")
     @GetMapping("/conversations")
     @PreAuthorize(MEMBER)
     public PageResponse<ProviderConversationResponse> list(@PathVariable UUID providerId,
+                                                           @RequestParam(required = false) ConversationListSort sort,
                                                            @RequestParam(defaultValue = "0") @Min(0) int page,
                                                            @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return chat.listForProvider(providerId, page, size);
+        return chat.listForProvider(providerId, sort, page, size);
     }
 
     @Operation(summary = "One thread")
@@ -85,7 +87,7 @@ public class ProviderChatController {
         return chat.sendAsProvider(providerId, conversationId, request);
     }
 
-    @Operation(summary = "Mark the thread as read for me (every manager has their own read mark)")
+    @Operation(summary = "Mark the thread as read for the whole provider (one shared read mark: every manager sees it read, nobody is recorded as who read it)")
     @PostMapping("/conversations/{conversationId}/read")
     @PreAuthorize(MEMBER)
     public ProviderConversationResponse markRead(@PathVariable UUID providerId, @PathVariable UUID conversationId) {

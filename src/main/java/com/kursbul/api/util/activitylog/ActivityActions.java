@@ -28,6 +28,8 @@ public final class ActivityActions {
     public static final String COURSE_ARCHIVED = "COURSE_ARCHIVED";
     public static final String COURSE_DELETED = "COURSE_DELETED";
     public static final String COURSE_DUPLICATED = "COURSE_DUPLICATED";
+    /** The kurum changed the discount (İndirim) of a course; details: the names of the changed discount fields, never the values. */
+    public static final String COURSE_DISCOUNT_CHANGED = "COURSE_DISCOUNT_CHANGED";
 
     public static final String APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED";
     public static final String APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED";

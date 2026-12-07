@@ -122,7 +122,6 @@ public class LocationServiceImpl implements LocationService {
     @Override
     @Transactional
     public LocationResponse create(UUID providerId, LocationRequest req) {
-        access.requireOwnerOrAdmin(providerId);
         ProviderEntity provider = access.load(providerId);
         Checked c = check(req);
         entitlements.requireBelowLimit(providerId, com.kursbul.api.entity.plan.enums.FeatureKey.MAX_LOCATIONS, locations.countByProvider_Id(providerId));
@@ -148,7 +147,6 @@ public class LocationServiceImpl implements LocationService {
     @Override
     @Transactional
     public LocationResponse update(UUID providerId, UUID locationId, LocationRequest req) {
-        access.requireOwnerOrAdmin(providerId);
         LocationEntity l = find(providerId, locationId);
         if (req.version() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VERSION_REQUIRED", "Send the version you are editing.");
@@ -197,7 +195,6 @@ public class LocationServiceImpl implements LocationService {
     @Override
     @Transactional
     public void delete(UUID providerId, UUID locationId) {
-        access.requireOwnerOrAdmin(providerId);
         LocationEntity l = find(providerId, locationId);
         if (courses.existsByLocation_IdAndStatusNot(locationId, CourseStatus.ARCHIVED)) {
             throw new ApiException(HttpStatus.CONFLICT, "LOCATION_IN_USE",
@@ -223,7 +220,6 @@ public class LocationServiceImpl implements LocationService {
     @Override
     @Transactional
     public TransitStopResponse addStop(UUID providerId, UUID locationId, TransitStopRequest req) {
-        access.requireOwnerOrAdmin(providerId);
         LocationEntity l = find(providerId, locationId);
         if (stops.countByLocation_Id(locationId) >= MAX_STOPS_PER_LOCATION) {
             throw new ApiException(HttpStatus.CONFLICT, "TRANSIT_STOP_LIMIT_REACHED", "A location can have at most 30 transit stops.");
@@ -252,7 +248,6 @@ public class LocationServiceImpl implements LocationService {
     @Override
     @Transactional
     public void deleteStop(UUID providerId, UUID locationId, UUID stopId) {
-        access.requireOwnerOrAdmin(providerId);
         find(providerId, locationId);
         LocationTransitStopEntity s = stops.findByIdAndLocation_Id(stopId, locationId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "TRANSIT_STOP_NOT_FOUND", "Transit stop not found."));

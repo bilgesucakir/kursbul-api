@@ -32,6 +32,7 @@ Every text has the version `2026-12-06-taslak` until it is published; the publis
 ## Changed 2026-12-07
 
 - **Admin reads conversations (web admin-panel.md A5):** the privacy notice (section 3 table and section 4 "Mesajlaşmalar") and the terms of use (section 7) now say that, besides the two sides, Kursbul's authorised administrator may open conversations per course or per provider, also without a report, for support, complaints, rule breaches and safety; every viewing is logged; the administrator never sees health data (A6). English texts match. **The admin route may be built only after this version is published on the site.**
+- **Cloudflare as web host:** the privacy notice (TR section 4, EN) now says kursbul.app runs on Cloudflare Workers (connection, IP address and browser details pass through Cloudflare; bot protection), that Cloudflare forwards mail to support@kursbul.app, and keeps R2 for photos. Cloudflare Web Analytics must stay **off** (the cookie policy says no analytics; the owner turns off its automatic setup, 2026-12-07).
 
 ## Decided 2026-12-06 (owner)
 

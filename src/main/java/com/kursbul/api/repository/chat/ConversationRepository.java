@@ -1,6 +1,7 @@
 package com.kursbul.api.repository.chat;
 
 import com.kursbul.api.entity.chat.ConversationEntity;
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
@@ -8,6 +9,9 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
@@ -15,7 +19,7 @@ import org.springframework.data.repository.query.Param;
  * Spring Data repository for {@link ConversationEntity}. Every lookup of one thread is scoped by its side (the account of
  * the path, or the provider of the path), so another side's thread is a 404. Everything the mappers show is loaded with the thread.
  */
-public interface ConversationRepository extends JpaRepository<ConversationEntity, UUID> {
+public interface ConversationRepository extends JpaRepository<ConversationEntity, UUID>, JpaSpecificationExecutor<ConversationEntity> {
 
     @EntityGraph(attributePaths = {"provider", "userAccount", "course"})
     Optional<ConversationEntity> findByIdAndUserAccount_Id(UUID id, UUID accountId);
@@ -36,4 +40,17 @@ public interface ConversationRepository extends JpaRepository<ConversationEntity
 
     @EntityGraph(attributePaths = {"provider", "userAccount", "course"})
     Page<ConversationEntity> findByProvider_Id(UUID providerId, Pageable pageable);
+
+    /** The provider's list with a fixed sort given by the specification (doc 21); everything the mapper shows is loaded with the page. */
+    @Override
+    @EntityGraph(attributePaths = {"provider", "userAccount", "course"})
+    Page<ConversationEntity> findAll(Specification<ConversationEntity> spec, Pageable pageable);
+
+    /**
+     * Moves the one read mark of the provider side forward (never back) for the whole provider. One statement, so two managers
+     * at once cannot undo each other. Nobody is stored as "who read".
+     */
+    @Modifying(flushAutomatically = true)
+    @Query(nativeQuery = true, value = "update conversation set provider_read_at = greatest(coalesce(provider_read_at, :at), :at) where id = :id")
+    int markReadByProvider(@Param("id") UUID conversationId, @Param("at") Instant at);
 }

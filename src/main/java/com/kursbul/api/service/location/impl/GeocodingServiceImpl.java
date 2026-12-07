@@ -68,7 +68,6 @@ public class GeocodingServiceImpl implements GeocodingService {
 
     @Override
     public GeocodeResponse geocode(UUID providerId, GeocodeRequest req) {
-        access.requireOwnerOrAdmin(providerId);
         access.load(providerId);
         NeighborhoodEntity n = neighborhoods.findWithPlace(req.neighborhoodId())
                 .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "UNKNOWN_NEIGHBORHOOD", "The neighbourhood does not exist."));

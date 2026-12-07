@@ -54,6 +54,13 @@ public class ConversationEntity extends CreatedEntity {
     @Column(name = "provider_blocked_at")
     private Instant providerBlockedAt;
 
+    /**
+     * The one read mark of the whole provider side (V26): messages of the user up to this time are read for every manager.
+     * Written only by {@code ConversationRepository.markReadByProvider} (forward only, one statement), never by Hibernate.
+     */
+    @Column(name = "provider_read_at", insertable = false, updatable = false)
+    private Instant providerReadAt;
+
     public ProviderEntity getProvider() {
         return provider;
     }
@@ -100,6 +107,10 @@ public class ConversationEntity extends CreatedEntity {
 
     public void setUserBlockedAt(Instant userBlockedAt) {
         this.userBlockedAt = userBlockedAt;
+    }
+
+    public Instant getProviderReadAt() {
+        return providerReadAt;
     }
 
     public Instant getProviderBlockedAt() {

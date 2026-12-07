@@ -297,6 +297,9 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | currency | char(3) default 'TRY' | |
 | billing_period | varchar | `ONE_TIME` \| `MONTHLY` \| `PER_TERM` \| `YEARLY` \| `PER_SESSION`. Null when free, required when not free (V10) |
 | price_notes | varchar(300) | |
+| discount_type | varchar(20) | **V26.** `PERCENT` or `AMOUNT`, null = no discount (`ck_course_discount_type`). Display only, doc 16 |
+| discount_value | numeric(10,2) | **V26.** Percent 1 to 99 (`ck_course_discount_percent`) or an amount above 0 and below `price_amount` (`ck_course_discount_amount`). Type and value are both set or both null (`ck_course_discount_pair`); never on a free course (`ck_course_discount_not_free`) |
+| discount_ends_at | date | **V26.** Optional last day of the discount (Europe/Istanbul); needs a type (`ck_course_discount_ends`) |
 | **Equipment** (all required) | | |
 | equipment_needed | boolean NOT NULL | |
 | equipment_provided, equipment_buy, equipment_rent | boolean | At least one true if needed (CHECK) |
@@ -361,6 +364,7 @@ Search aliases: everyday words people type that differ from the branch name ("ji
 | first_response_at | timestamptz | First status change by the provider, used for the "response time" stat |
 | final_status_at | timestamptz | When it reached REJECTED / WITHDRAWN / COURSE_DELETED (2-year retention clock) |
 | accepted_at | timestamptz | **V15.** When the application became `ACCEPTED` (set by the accept action; kept when the student leaves or is removed; null for applications never accepted). For the future review rule "accepted at least 30 / 60 days" (doc 09 Q63) and the member list. Backfilled in V15 from `updated_at` for `ACCEPTED` / `LEFT` / `REMOVED` rows (for the last two it is the time they ended, so an upper bound) |
+| provider_seen_at | timestamptz | **V26.** The first time any manager of the provider opened the application (one shared state for the whole provider, nobody recorded). Set once, written only by a conditional update; partial index `ix_application_unseen (course_id) WHERE provider_seen_at IS NULL`. Backfilled from `first_response_at` |
 | submitted_at, updated_at, version | | |
 
 **No duplicate active applications** (doc 05): a partial unique index on `(course_id, account_id, fold_tr(applicant_first_name), fold_tr(applicant_last_name), applicant_birth_date) WHERE status IN ('SUBMITTED','IN_REVIEW','TRYOUT_PENDING','ACCEPTED')`.
@@ -444,17 +448,18 @@ Reports of reviews, chat messages, or wrong info. **API step 9b ([doc 23](23-api
 ## 10. Chat
 
 ### `conversation`
-| id, provider_id (cascade), user_account_id (cascade), started_by (`USER` \| `PROVIDER`), course_id (nullable, set null; the course the chat started from), last_message_at, user_blocked_at, provider_blocked_at, created_at. **UNIQUE (provider_id, user_account_id)** |
+| id, provider_id (cascade), user_account_id (cascade), started_by (`USER` | `PROVIDER`), course_id (nullable, set null; the course the chat started from), last_message_at, **provider_read_at (V26: the one read mark of the whole provider, moved forward only by a conditional update)**, user_blocked_at, provider_blocked_at, created_at.\| `PROVIDER`), course_id (nullable, set null; the course the chat started from), last_message_at, user_blocked_at, provider_blocked_at, created_at. **UNIQUE (provider_id, user_account_id)** |
 
 - ✅ **Q-DM4: one thread per user–provider pair** (decided 2026-11-28). Each message can optionally be tagged with a course.
 - **V15** adds `ix_conversation_provider_activity (provider_id, last_message_at desc)` (the provider's thread list) and `ix_notification_unread_message` (partial index for coalescing `NEW_MESSAGE` notices). Message bodies are **not encrypted** at rest (doc 07 asks for access rules and no logging, not field encryption; see doc 21). `conversation_read_state` is **per account**: each manager of a provider has their own read mark.
+- **V26** (provider simplifications): `provider_read_at` on this table (backfilled from the newest per-manager mark, the per-manager rows of `conversation_read_state` deleted), `provider_seen_at` on `application`, the discount columns on `course`, and the sort and filter indexes: `ix_course_provider_name_fold (provider_id, fold_tr(name), id)`, `ix_course_published_discounted (id) WHERE status = 'PUBLISHED' AND discount_type IS NOT NULL`, `ix_application_unseen`, `ix_application_course_name_fold (course_id, fold_tr(applicant_first_name), fold_tr(applicant_last_name))`. The thread list sort reuses `ix_conversation_provider_activity`.
 - A provider may create a conversation only if the user has an application to one of its courses (doc 06).
 
 ### `message`
 | id, conversation_id (cascade), sender_account_id (set null), sender_side (`USER` \| `PROVIDER`), body varchar(2000), course_id (nullable tag), created_at |
 
 ### `conversation_read_state`
-| conversation_id (cascade), account_id (cascade), last_read_at. PK both. Unread badge = messages after `last_read_at` |
+| conversation_id (cascade), account_id (cascade), last_read_at. PK both. Unread badge = messages after `last_read_at`. **Since V26 only the user side lives here**; the provider side uses `conversation.provider_read_at` (one shared mark) |
 
 ---
 

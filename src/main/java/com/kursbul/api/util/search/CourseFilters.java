@@ -181,6 +181,9 @@ public final class CourseFilters {
         if (r.free() != null) {
             w.add(r.free() ? "c.is_free" : "not c.is_free");
         }
+        if (on(r.discounted())) {
+            w.add(CourseCardQueries.DISCOUNT_ACTIVE); // İndirimli kurslar (doc 18)
+        }
         // A course without a comparable monthly price (null) never matches a price bound.
         if (r.minPrice() != null) {
             w.add("(" + CourseCardQueries.MONTHLY_PRICE + ") >= " + w.bind(r.minPrice()));

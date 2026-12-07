@@ -149,7 +149,6 @@ public class ProviderServiceImpl implements ProviderService {
     @Override
     @Transactional
     public ProviderResponse update(UUID providerId, ProviderRequest req) {
-        access.requireOwnerOrAdmin(providerId);
         ProviderEntity p = access.load(providerId);
         if (req.version() == null) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "VERSION_REQUIRED", "Send the version you are editing.");
@@ -178,6 +177,9 @@ public class ProviderServiceImpl implements ProviderService {
         changed(changed, "staffExperienceText", p.getStaffExperienceText(), n.staffExperienceText());
         changed(changed, "disabilityNotes", p.getDisabilityNotes(), n.disabilityNotes());
         if (req.monthlySummaryEmail() != null) {
+            if (req.monthlySummaryEmail() != p.isMonthlySummaryEmail()) {
+                access.requireOwnerOrAdmin(providerId); // the mail goes to the owners: only they switch it
+            }
             changed(changed, "monthlySummaryEmail", p.isMonthlySummaryEmail(), req.monthlySummaryEmail());
             p.setMonthlySummaryEmail(req.monthlySummaryEmail());
         }

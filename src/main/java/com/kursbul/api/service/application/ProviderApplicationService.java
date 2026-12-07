@@ -1,7 +1,8 @@
 package com.kursbul.api.service.application;
 
+import com.kursbul.api.dto.application.ApplicationListSort;
 import com.kursbul.api.dto.application.ApplicationResponse;
-import com.kursbul.api.dto.application.ApplicationSummaryResponse;
+import com.kursbul.api.dto.application.ProviderApplicationSummaryResponse;
 import com.kursbul.api.dto.application.RejectRequest;
 import com.kursbul.api.dto.application.RemoveRequest;
 import com.kursbul.api.dto.application.TryoutInviteRequest;
@@ -17,7 +18,8 @@ import java.util.UUID;
  */
 public interface ProviderApplicationService {
 
-    PageResponse<ApplicationSummaryResponse> list(UUID providerId, UUID courseId, ApplicationStatus status, int page, int size);
+    PageResponse<ProviderApplicationSummaryResponse> list(UUID providerId, UUID courseId, ApplicationStatus status, Boolean unseen,
+                                                         ApplicationListSort sort, int page, int size);
 
     ApplicationResponse get(UUID providerId, UUID applicationId);
 
