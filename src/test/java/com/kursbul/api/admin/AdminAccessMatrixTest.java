@@ -22,11 +22,17 @@ import org.springframework.web.servlet.mvc.method.annotation.RequestMappingHandl
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
 class AdminAccessMatrixTest extends AdminTestBase {
 
-    private record Route(String method, String template, String body, boolean byId) {
+    private record Route(String method, String template, String body, boolean byId, int okStatus) {
+        Route(String method, String template, String body, boolean byId) {
+            this(method, template, body, byId, 200);
+        }
+
         String key() {
             return method + " " + template.replaceAll("\\{[^}]*}", "{}");
         }
     }
+
+    private static final String PROMOTION_BODY = "{\"sponsorName\":\"Matrix Sponsor\",\"titleTr\":\"Matrix\",\"titleEn\":\"Matrix\",\"startsAt\":\"2030-01-01T10:00:00Z\",\"endsAt\":\"2030-01-02T10:00:00Z\"}";
 
     private static final List<Route> ROUTES = List.of(
             new Route("GET", "/api/v1/admin/reports", null, false),
@@ -65,7 +71,14 @@ class AdminAccessMatrixTest extends AdminTestBase {
             new Route("POST", "/api/v1/admin/providers/{p}/membership/plan", "{\"plan\":\"PRO\",\"note\":\"Matrix\"}", true),
             new Route("DELETE", "/api/v1/admin/accounts/{a}", "{}", true),
             new Route("DELETE", "/api/v1/admin/providers/{p}", "{}", true),
-            new Route("DELETE", "/api/v1/admin/courses/{c}", "{}", true));
+            new Route("DELETE", "/api/v1/admin/courses/{c}", "{}", true),
+            // Sponsor promotions (doc 28). Creating answers 201.
+            new Route("GET", "/api/v1/admin/promotions", null, false),
+            new Route("POST", "/api/v1/admin/promotions", PROMOTION_BODY, false, 201),
+            new Route("GET", "/api/v1/admin/promotions/{k}", null, true),
+            new Route("PUT", "/api/v1/admin/promotions/{k}", PROMOTION_BODY.replace("}", ",\"version\":0}"), true),
+            new Route("POST", "/api/v1/admin/promotions/{k}/end", null, true),
+            new Route("DELETE", "/api/v1/admin/promotions/{k}", null, true));
 
     private Login admin;
     private Login user;
@@ -77,6 +90,7 @@ class AdminAccessMatrixTest extends AdminTestBase {
     private String imageId;
     private String applicationId;
     private String locationId;
+    private String promotionId;
 
     @BeforeEach
     void fixture() throws Exception {
@@ -96,18 +110,20 @@ class AdminAccessMatrixTest extends AdminTestBase {
                 imageId, org.providerId(), "img/" + java.util.UUID.randomUUID());
         applicationId = applicationId(submit(user, childBody(courseId, "Matrix", "Applicant")));
         locationId = jdbc.queryForObject("select id::text from location where provider_id = ?::uuid limit 1", String.class, org.providerId());
+        promotionId = java.util.UUID.randomUUID().toString();
+        jdbc.update("insert into promotion (id, sponsor_name, title_tr, title_en, starts_at, ends_at) values (?::uuid, 'Matrix Sponsor', 'Matrix TR', 'Matrix EN', now() + interval '1 day', now() + interval '2 days')", promotionId);
     }
 
-    private String url(Route r, String report, String provider, String account, String course, String message, String image, String application, String location) {
-        return r.template().replace("{x}", application).replace("{l}", location).replace("{i}", image).replace("{r}", report).replace("{p}", provider).replace("{a}", account).replace("{c}", course).replace("{m}", message);
+    private String url(Route r, String report, String provider, String account, String course, String message, String image, String application, String location, String promotion) {
+        return r.template().replace("{k}", promotion).replace("{x}", application).replace("{l}", location).replace("{i}", image).replace("{r}", report).replace("{p}", provider).replace("{a}", account).replace("{c}", course).replace("{m}", message);
     }
 
     private String realUrl(Route r) {
-        return url(r, reportId, org.providerId(), victim.accountId(), courseId, messageId, imageId, applicationId, locationId);
+        return url(r, reportId, org.providerId(), victim.accountId(), courseId, messageId, imageId, applicationId, locationId, promotionId);
     }
 
     private String randomUrl(Route r) {
-        return url(r, random(), random(), random(), random(), random(), random(), random(), random());
+        return url(r, random(), random(), random(), random(), random(), random(), random(), random(), random());
     }
 
     @Test
@@ -168,8 +184,9 @@ class AdminAccessMatrixTest extends AdminTestBase {
         assertThat(jdbc.queryForObject("select coalesce(label, '') from location where id = ?::uuid", String.class, locationId)).isNotEqualTo("Matrixed");
         assertThat(count("select count(*) from provider_membership where provider_id = ?::uuid", org.providerId())).isZero();
         assertThat(count("select count(*) from application where id = ?::uuid", applicationId)).isEqualTo(1);
-        assertThat(count("select count(*) from activity_log where actor_role = 'ADMIN' and target_id in (?::uuid, ?::uuid, ?::uuid, ?::uuid, ?::uuid, ?::uuid, ?::uuid)",
-                reportId, messageId, courseId, victim.accountId(), org.providerId(), applicationId, locationId)).isZero();
+        assertThat(jdbc.queryForObject("select sponsor_name || status || version from promotion where id = ?::uuid", String.class, promotionId)).isEqualTo("Matrix SponsorDRAFT0");
+        assertThat(count("select count(*) from activity_log where actor_role = 'ADMIN' and target_id in (?::uuid, ?::uuid, ?::uuid, ?::uuid, ?::uuid, ?::uuid, ?::uuid, ?::uuid)",
+                reportId, messageId, courseId, victim.accountId(), org.providerId(), applicationId, locationId, promotionId)).isZero();
     }
 
     @Test
@@ -181,7 +198,7 @@ class AdminAccessMatrixTest extends AdminTestBase {
             } else if (r.template().contains("lookup")) {
                 assertThat(result.getResponse().getStatus()).as(r.key()).isEqualTo(404); // no such email
             } else {
-                assertThat(result.getResponse().getStatus()).as(r.key()).isEqualTo(200);
+                assertThat(result.getResponse().getStatus()).as(r.key()).isEqualTo(r.okStatus());
             }
         }
     }

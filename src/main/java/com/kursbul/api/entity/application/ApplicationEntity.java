@@ -126,6 +126,13 @@ public class ApplicationEntity extends UuidEntity {
     @Column(name = "first_response_at")
     private Instant firstResponseAt;
 
+    /**
+     * The first time any manager of the provider opened the application (V26), null = "new". Written only by
+     * {@code ApplicationRepository.markSeenByProvider} (once, one statement, no version bump), never by Hibernate. Not who.
+     */
+    @Column(name = "provider_seen_at", insertable = false, updatable = false)
+    private Instant providerSeenAt;
+
     @Column(name = "final_status_at")
     private Instant finalStatusAt;
 
@@ -339,6 +346,10 @@ public class ApplicationEntity extends UuidEntity {
 
     public void setRemovalReasonNote(String removalReasonNote) {
         this.removalReasonNote = removalReasonNote;
+    }
+
+    public Instant getProviderSeenAt() {
+        return providerSeenAt;
     }
 
     public Instant getFirstResponseAt() {

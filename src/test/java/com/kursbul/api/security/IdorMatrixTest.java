@@ -54,6 +54,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * membership (step 10)   providers/{p}/membership GET (any manager) . providers/{p}/membership/apple POST (owner only). POST store/apple/notifications is public (signature only)
  * admin panel step       admin/applications/{app} GET . admin/accounts/{a} PATCH,DELETE . admin/providers/{p} PATCH,DELETE . admin/providers/{p}/locations/{loc} PATCH .
  *                        admin/courses/{course} PATCH,DELETE . admin/providers/{p}/membership/plan POST (admins only; every admin route is also in AdminAccessMatrixTest)
+ * sponsor promotions (doc 28)  admin/promotions/{promotion} GET,PUT,DELETE . admin/promotions/{promotion}/end POST (admins only, in the admin panel test below; GET /promotions and GET,POST /admin/promotions take no id)
  * provider-invitations/accept (a token, no id) and POST /providers (no id) are only checked for "401 without a token".
  * The reference data has no owner and is public since 2026-12-05 (doc 14): checked for "200 / 404 without a token".
  * GET /legal/versions has no owner either and is public (docs/26): checked for "200 without a token".
@@ -65,7 +66,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *   <li>owner1, STAFF of P1 and user A on P2's provider id (and owner2 on P1's): 403 on every provider route; unchanged.</li>
  *   <li>owner1 with P1's id in the path and P2's child id (location, stop, invitation, member, course): 404; P2 unchanged.</li>
  *   <li>A location id of P2 in the body of a P1 course (create and update): 400, nothing attached.</li>
- *   <li>STAFF of P1 on owner-only actions: 403 {@code OWNER_ONLY}. Read routes still work (so the matrix is not vacuous).</li>
+ *   <li>STAFF of P1 on owner-only actions (team, deleting the provider, the membership purchase): 403 {@code OWNER_ONLY}. Read routes still work (so the matrix is not vacuous).</li>
  *   <li>No token: 401 on every route.</li>
  * </ol>
  * Everything runs against one shared fixture: every check here is a refusal, so the fixture never changes (a hole would
@@ -528,11 +529,15 @@ class IdorMatrixTest extends ProviderTestBase {
 
     @Test
     void staffCannotDoOwnerOnlyActionsButCanRead() throws Exception {
+        // Opening an application marks it seen once (V26); mark them first so the legitimate staff reads below leave the snapshot unchanged.
+        jdbc.update("update application set provider_seen_at = now() where provider_seen_at is null and course_id in (select id from course where provider_id = ?::uuid)", p1.id());
         String before = providerSnapshot(p1);
         List<String> problems = new ArrayList<>();
-        Set<String> ownerOnly = Set.of("PUT provider", "POST provider/deletion-code", "DELETE provider", "GET members", "PUT member", "DELETE member",
-                "POST invitation", "GET invitations", "DELETE invitation", "PUT service-areas", "POST location", "PUT location", "DELETE location",
-                "POST transit-stop", "DELETE transit-stop", "POST geocode", "GET transit-suggestions", "POST membership/apple");
+        // Since 2026-12-06 STAFF may edit the provider, its locations, transit stops and service areas (so "PUT provider", "PUT service-areas",
+        // the location, transit-stop, geocode and suggestion routes are no longer owner-only; the staff tests of the provider and location
+        // classes cover them). Still owner-only: the team, deleting the provider and the membership purchase.
+        Set<String> ownerOnly = Set.of("POST provider/deletion-code", "DELETE provider", "GET members", "PUT member", "DELETE member",
+                "POST invitation", "GET invitations", "DELETE invitation", "POST membership/apple");
         Set<String> staffReads = Set.of("GET provider", "GET service-areas", "GET locations", "GET location", "GET transit-stops", "GET courses", "GET course",
                 "GET applications", "GET course applications", "GET application", "GET export applicants", "GET export stats", "GET export summary",
                 "GET membership");
@@ -1485,18 +1490,9 @@ class IdorMatrixTest extends ProviderTestBase {
     }
 
     @Test
-    void staffMayChangeCoursePhotosButTheOwnerOnlyPictureRoutesAreRefused() throws Exception {
+    void staffMayChangeEveryPictureOfTheProviderItsVenuesAndCourses() throws Exception {
         ensureImages();
         List<String> problems = new ArrayList<>();
-        Set<String> ownerOnly = Set.of("PUT logo", "DELETE logo", "PUT cover", "DELETE cover", "POST venue photo", "DELETE venue photo", "PUT venue photo order");
-        int refused = 0;
-        for (ImgRoute r : imageRoutes()) {
-            if (ownerOnly.contains(r.name())) {
-                expectImage(problems, "staff1", r, imgFill(r.path(), p1.id(), p1, UUID.randomUUID().toString()), staff1.token(), 403, "OWNER_ONLY");
-                refused++;
-            }
-        }
-        assertThat(refused).isEqualTo(ownerOnly.size());
         // The three course routes are open to STAFF: upload, order, delete.
         MvcResult added = sendImage(staff1.token(), imageRoutes().get(4), "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/photos");
         assertThat(added.getResponse().getStatus()).as(added.getResponse().getContentAsString()).isEqualTo(201);
@@ -1540,6 +1536,10 @@ class IdorMatrixTest extends ProviderTestBase {
         String p2Before = providerSnapshot(p2);
         String application = p2.applicationId() != null ? p2.applicationId() : UUID.randomUUID().toString();
         String edit = "{\"note\":\"x\",\"version\":0,\"changes\":{\"name\":\"Hacked\"}}";
+        // Sponsor promotions (doc 28) belong to nobody: the admin routes are admin only, whoever the caller is.
+        String promotion = UUID.randomUUID().toString();
+        jdbc.update("insert into promotion (id, sponsor_name, title_tr, title_en, status, starts_at, ends_at) values (?::uuid, 'Idor Sponsor', 'Idor TR', 'Idor EN', 'ACTIVE', now() - interval '1 day', now() + interval '1 day')", promotion);
+        String promotionPut = "{\"sponsorName\":\"Hacked\",\"titleTr\":\"Hacked\",\"titleEn\":\"Hacked\",\"startsAt\":\"2030-01-01T10:00:00Z\",\"endsAt\":\"2030-01-02T10:00:00Z\",\"version\":0}";
         List<String[]> routes = List.of(
                 new String[] {"GET", "/api/v1/admin/applications/" + application, null},
                 new String[] {"PATCH", "/api/v1/admin/accounts/" + userB.accountId(), "{\"note\":\"x\",\"changes\":{\"firstName\":\"Hacked\"}}"},
@@ -1550,7 +1550,11 @@ class IdorMatrixTest extends ProviderTestBase {
                 new String[] {"POST", "/api/v1/admin/providers/" + p2.id() + "/membership/plan", "{\"plan\":\"PRO\",\"note\":\"x\"}"},
                 new String[] {"DELETE", "/api/v1/admin/accounts/" + userB.accountId(), "{}"},
                 new String[] {"DELETE", "/api/v1/admin/providers/" + p2.id(), "{}"},
-                new String[] {"DELETE", "/api/v1/admin/courses/" + p2.courseId(), "{}"});
+                new String[] {"DELETE", "/api/v1/admin/courses/" + p2.courseId(), "{}"},
+                new String[] {"GET", "/api/v1/admin/promotions/" + promotion, null},
+                new String[] {"PUT", "/api/v1/admin/promotions/" + promotion, promotionPut},
+                new String[] {"POST", "/api/v1/admin/promotions/" + promotion + "/end", null},
+                new String[] {"DELETE", "/api/v1/admin/promotions/" + promotion, null});
         List<String> problems = new ArrayList<>();
         for (String[] r : routes) {
             int anonymous = send(null, r[0], r[1], r[2]).getResponse().getStatus();
@@ -1573,5 +1577,7 @@ class IdorMatrixTest extends ProviderTestBase {
         assertThat(accountSnapshot(userB)).isEqualTo(accountBefore);
         assertThat(providerSnapshot(p1)).isEqualTo(p1Before);
         assertThat(providerSnapshot(p2)).isEqualTo(p2Before);
+        assertThat(jdbc.queryForObject("select sponsor_name || status || version from promotion where id = ?::uuid", String.class, promotion)).isEqualTo("Idor SponsorACTIVE0");
+        jdbc.update("delete from promotion where id = ?::uuid", promotion);
     }
 }

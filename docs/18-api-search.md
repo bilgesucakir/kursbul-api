@@ -34,7 +34,7 @@ All optional. Lists are repeated (`types=ART&types=MUSIC`) or comma separated (`
 | `minSessionsPerWeek`, `maxSessionsPerWeek` | Number of schedule slots per week |
 | `minHoursPerWeek`, `maxHoursPerWeek` | Sum of the slot lengths per week |
 | `free` | `true` free only, `false` paid only |
-| `discounted` | **Planned, not built:** `true` = only courses with `hasActiveDiscount` (UI: "İndirimli kurslar") |
+| `discounted` | `true` = only courses with `hasActiveDiscount` (a discount is set and its end date is empty or not passed; UI: "İndirimli kurslar"). `false` or left out: no filter. Free courses never have one. Combines with every other filter, also on the map |
 | `minPrice`, `maxPrice` | **Monthly equivalent** in TRY, see "Price" |
 | `periodTypes` | `ALL_YEAR, SEASONAL, FIXED_DURATION` (OR) |
 | `dateFrom`, `dateTo` | `yyyy-MM-dd`. Courses running in that period: all-year courses always; seasonal / fixed ones when their dates overlap |
@@ -53,7 +53,7 @@ All optional. Lists are repeated (`types=ART&types=MUSIC`) or comma separated (`
 | `lat`, `lng`, `radiusKm` | Near me (below) |
 | `cityId`, `districtId`, `neighborhoodId` | Chosen place (below) |
 | `includeOnline` | Default false, see "Location" |
-| `sort` | `DISTANCE`, `PRICE`, `NEWEST`, `RELEVANCE` |
+| `sort` | `DISTANCE`, `PRICE` (the discounted monthly price while a discount is active), `NEWEST`, `RELEVANCE` |
 | `page`, `size` | Page from 0, size 1 to 50, default 20 |
 
 ### Defaults and limits
@@ -82,7 +82,7 @@ All optional. Lists are repeated (`types=ART&types=MUSIC`) or comma separated (`
 
 ## Price (monthly equivalent)
 
-The card always shows the **real** price and billing period (`priceAmount`, `billingPeriod`, `currency`). **Planned (discounts, doc 16):** the card adds `hasActiveDiscount`, `discountType`, `discountValue`, `discountedPriceAmount`, `discountEndsAt`; while a discount is active, `monthlyPrice`, `minPrice` / `maxPrice` and `sort=PRICE` use the discounted price. `minPrice`, `maxPrice` and `sort=PRICE` use `monthlyPrice` (also on the card, 2 decimals):
+The card always shows the **real** price and billing period (`priceAmount`, `billingPeriod`, `currency`). **Discount (built, doc 16):** the card adds `hasActiveDiscount` (always present) and, **only while a discount is active**, `discountType`, `discountValue`, `discountedPriceAmount` (2 decimals, same billing period) and `discountEndsAt` (the fields are null otherwise, so an ended discount never shows). While a discount is active, `monthlyPrice`, `minPrice` / `maxPrice`, `sort=PRICE`, the map pins and the stats use the discounted price; the card still shows the real `priceAmount` so the client can strike it through. Example: price 100 MONTHLY with 20 percent off gives `"hasActiveDiscount": true, "discountType": "PERCENT", "discountValue": 20, "discountedPriceAmount": 80.00, "monthlyPrice": 80.00`. `minPrice`, `maxPrice` and `sort=PRICE` use `monthlyPrice` (also on the card, 2 decimals):
 
 | Billing period | Monthly equivalent |
 |---|---|
@@ -96,7 +96,7 @@ The card always shows the **real** price and billing period (`priceAmount`, `bil
 
 ## Result card (`CourseCardResponse`)
 
-`id, name, type, lessonFormat, provider {id, name, type}, branch {id, slug, nameTr, nameEn}, customBranchName, subBranches [..], locationMode, online, cityName, districtName, neighborhoodName, distanceKm, ageMin, ageMax, gradeMin, gradeMax, allGradeLevels, gender, schedule [{dayOfWeek, startTime, endTime}], sessionsPerWeek, hoursPerWeek, free, priceAmount, currency, billingPeriod, monthlyPrice, periodType, startDate, endDate, capacity, acceptingApplications, level, badges {tryoutRequired, freeTrial, para, inclusive, disabilityApproach, wheelchairAccessible, healthWarning}, publishedAt`.
+`id, name, type, lessonFormat, provider {id, name, type}, branch {id, slug, nameTr, nameEn}, customBranchName, subBranches [..], locationMode, online, cityName, districtName, neighborhoodName, distanceKm, ageMin, ageMax, gradeMin, gradeMax, allGradeLevels, gender, schedule [{dayOfWeek, startTime, endTime}], sessionsPerWeek, hoursPerWeek, free, priceAmount, currency, billingPeriod, monthlyPrice, hasActiveDiscount, discountType, discountValue, discountedPriceAmount, discountEndsAt, periodType, startDate, endDate, capacity, acceptingApplications, level, badges {tryoutRequired, freeTrial, para, inclusive, disabilityApproach, wheelchairAccessible, healthWarning}, publishedAt`.
 
 - `gender` only for sports courses (null otherwise). `capacity` is the total, there is no "remaining" number. `badges.healthWarning` says that warnings exist; the text is on the course page.
 - `distanceKm` is the straight-line distance, **rounded to 0.1 km** (also used for sorting), null without a point or without a venue. Empty values are `null`.

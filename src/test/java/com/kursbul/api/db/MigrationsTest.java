@@ -14,15 +14,15 @@ class MigrationsTest extends PostgisTestBase {
     @Autowired
     private Flyway flyway;
 
-    // The context starting at all means Flyway applied V1-V25 and Hibernate validate passed. Here we check Flyway itself.
+    // The context starting at all means Flyway applied V1-V28 and Hibernate validate passed. Here we check Flyway itself.
     @Test
-    void everyMigrationIsAppliedSuccessfully() {
+    void allMigrationsAreAppliedSuccessfully() {
         MigrationInfo[] applied = java.util.Arrays.stream(flyway.info().applied())
                 .filter(m -> m.getVersion() != null) // skip the "schema creation" marker row
                 .toArray(MigrationInfo[]::new);
 
-        // V26 and V27 belong to other branches; this one adds V28 (admin 2FA), so the exact count depends on the merge order.
-        assertThat(applied).hasSizeGreaterThanOrEqualTo(25);
+        // V1-V28: every migration on main.
+        assertThat(applied).hasSize(28);
         assertThat(applied).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
     }
 }

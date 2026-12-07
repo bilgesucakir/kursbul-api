@@ -99,7 +99,7 @@ Subject accounts: account actions and views set the target account as `subject_a
 | `PATCH /admin/accounts/{accountId}` `{note, changes}` | 200 the admin account view. Fields: `firstName`, `lastName`, `phone`, `homeCityId`, `homeDistrictId`, `homeNeighborhoodId`, `language`: what the person edits themself (doc 13). **Never `email`** (400 `UNKNOWN_FIELD`: it changes only through the person's own email-change flow with the code); `birthDate` neither (the person cannot change it either). An admin account (also oneself) is 409 `ADMIN_ACCOUNT_PROTECTED` |
 | `PATCH /admin/providers/{providerId}` `{note, version, changes}` | 200 `ProviderResponse` (doc 15). Every field of the owner's `ProviderRequest` |
 | `PATCH /admin/providers/{providerId}/locations/{locationId}` `{note, version, changes}` | 200 `LocationResponse`. Every field of `LocationRequest`; the location is looked up **together with the provider of the path** (another provider's location: 404) |
-| `PATCH /admin/courses/{courseId}` `{note, version, changes}` | 200 `CourseResponse` (doc 16). Every field of `CourseRequest`. The admin hold is not touched. **Course discount (İndirim, doc 16, planned):** the `discountType` / `discountValue` / `discountEndsAt` columns do not exist yet, so a discount field here is 400 `UNKNOWN_FIELD` today. When they are built in `CourseRequest` / `CourseResponse` (with `INVALID_DISCOUNT`, `DISCOUNT_INCONSISTENT`, `DISCOUNT_ON_FREE_COURSE` in the course rules), they join this edit: the only change needed here is to copy them into the base request in `AdminEditServiceImpl.editCourse`; the rules then apply to the admin exactly as to the provider. Sponsor promotions (Kampanya, doc 28) are a separate thing and never part of a course edit |
+| `PATCH /admin/courses/{courseId}` `{note, version, changes}` | 200 `CourseResponse` (doc 16). Every field of `CourseRequest`. The admin hold is not touched. **Course discount (İndirim, doc 16, built V26):** `discountType`, `discountValue` and `discountEndsAt` are editable here like any other field and the owner's rules apply to the admin exactly (400 `INVALID_DISCOUNT`, `DISCOUNT_INCONSISTENT`, `DISCOUNT_ON_FREE_COURSE`; setting a discount on a free course in the same edit that makes it paid is fine). Clear a discount with `{"changes": {"discountType": null, "discountValue": null, "discountEndsAt": null}}`. The history entry lists the field names only, and the discount change also writes `COURSE_DISCOUNT_CHANGED` (doc 16). Example: `{"note": "Indirim eklendi", "version": 3, "changes": {"discountType": "PERCENT", "discountValue": 25}}` on a paid 200 TRY course answers `discountedPriceAmount` 150.00 and `hasActiveDiscount` true. The sponsor deals of doc 28 are a separate thing and never part of a course edit |
 | `DELETE /admin/accounts/{accountId}` `{note?}` | 200 `{id, targetType, removed {applications, conversations}}`. The person's own deletion (doc 07: listeners, Apple revoke, membership Q58, the account's log, the row and its cascade) **without the re-authentication**. 409 `ADMIN_ACCOUNT_PROTECTED` (an admin, also oneself), 409 `SOLE_PROVIDER_OWNER` (delete or hand over the provider first) |
 | `DELETE /admin/providers/{providerId}` `{note?}` | 200 `{…, removed {courses, locations, applications, conversations}}`. The owner's own deletion (doc 07: applications deleted and their users told, the provider's log, courses, locations, pictures queued for R2, threads, invitations); the managers' accounts stay |
 | `DELETE /admin/courses/{courseId}` `{note?}` | 200 `{…, removed {}}`. The provider's own deletion: 409 `COURSE_HAS_APPLICATIONS` when it has applications (unpublish or archive it instead, doc 16) |
@@ -161,6 +161,21 @@ Branch `feature/admin-2fa-lists`, 2026-12-07, migration **V28** (`admin_two_fact
 
 **Activity log** (actor and subject = the admin, ids only, no provider scope): `ADMIN_2FA_ENROLMENT_STARTED`, `ADMIN_2FA_ENABLED` (details: how many recovery codes), `ADMIN_2FA_RECOVERY_CODE_USED` (details: how many are left), plus the existing `ADMIN_LOGIN` after a verified sign-in. Failed codes are **not** logged and there is no lockout beyond the rate limit (a lockout would let anyone who knows the password lock the admin out; the 429 slows guessing the same way as at login).
 
+## 10. Promotions (Kampanyalar, doc 28)
+
+Admin CRUD of sponsor promotions under `/api/v1/admin/promotions` (`AdminPromotionController`, admins only, same class-level check and rate limit as the other admin routes). Full request and answer shapes, validation and error codes are in [doc 28](28-promotions.md) section 3.
+
+| Route | Answer |
+|---|---|
+| `GET /admin/promotions?status=&page=&size=` | 200 page of the admin view |
+| `GET /admin/promotions/{promotionId}` | 200 the admin view; 404 `PROMOTION_NOT_FOUND` |
+| `POST /admin/promotions` | 201 the admin view (DRAFT unless `status: ACTIVE`). **Logged** `ADMIN_PROMOTION_CREATED` |
+| `PUT /admin/promotions/{promotionId}` `{…, version}` | 200; full replace with the version (400 `VERSION_REQUIRED`, 409 `STALE_VERSION`, 409 `PROMOTION_ENDED`). **Logged** `ADMIN_PROMOTION_CHANGED` (names of the changed fields) |
+| `POST /admin/promotions/{promotionId}/end` | 200; ACTIVE to ENDED, else 409 `PROMOTION_NOT_ACTIVE`. **Logged** `ADMIN_PROMOTION_ENDED` |
+| `DELETE /admin/promotions/{promotionId}` | 204; drafts only, else 409 `PROMOTION_NOT_DRAFT`. **Logged** `ADMIN_PROMOTION_DELETED` |
+
+The log entries (target type `PROMOTION`, no provider scope) hold the status, changed field names and the version, never sponsor text, titles or codes; views are not logged. Promotions are never part of a course edit (section 6). Users read the active ones through `GET /api/v1/promotions` (doc 28).
+
 ## 5. Rate limit
 
 Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-account-per-minute`, default **120 a minute** (429 `TOO_MANY_REQUESTS` with `Retry-After`; in memory like the other limits). Implemented as an interceptor on `/api/v1/admin/**` that counts only requests of an account of type ADMIN, so refused calls of other accounts do not use up an admin's budget. The test profile raises it to 100000 (`AdminRateLimitTest` uses 4).
@@ -169,11 +184,11 @@ Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-ac
 
 | Status | Codes |
 |---|---|
-| 400 | `VALIDATION_FAILED` (note too long, missing or blank where required, blank email, size / page, plan not STARTER / PRO), `INVALID_REQUEST` (unknown field or enum value, bad uuid, missing `email`, `changes` not an object), `UNKNOWN_FIELD` (a field in `changes` that cannot be edited), `INVALID_PERIOD`, and the owner's own rule codes on an edit |
+| 400 | `VALIDATION_FAILED` (note too long, missing or blank where required, blank email, size / page, plan not STARTER / PRO), `INVALID_REQUEST` (unknown field or enum value, bad uuid, missing `email`, `changes` not an object), `UNKNOWN_FIELD` (a field in `changes` that cannot be edited), `INVALID_PERIOD`, the promotion codes `INVALID_URL`, `INVALID_PROMOTION_PERIOD`, `PROMOTION_STATUS_INVALID`, `VERSION_REQUIRED` (doc 28), and the owner's own rule codes on an edit |
 | 401 | no or invalid token |
 | 403 | `FORBIDDEN` (not an admin), `EMAIL_NOT_VERIFIED`, `ADMIN_2FA_REQUIRED` (admin without two-factor, section 9) |
-| 404 | `COURSE_NOT_FOUND` (also the course view), `REPORT_NOT_FOUND`, `PROVIDER_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `COURSE_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `APPLICATION_NOT_FOUND`, the location's own 404 |
-| 409 | `REPORT_NOT_OPEN`, `PROVIDER_ALREADY_ACTIVE`, `PROVIDER_ALREADY_INACTIVE`, `ACCOUNT_ALREADY_SUSPENDED`, `ACCOUNT_NOT_SUSPENDED`, `ADMIN_ACCOUNT_PROTECTED`, `INVALID_COURSE_STATE`, `COURSE_NOT_ON_HOLD`, `MESSAGE_ALREADY_REMOVED`, `NO_CHANGES`, `STALE_VERSION`, `SOLE_PROVIDER_OWNER`, `COURSE_HAS_APPLICATIONS`, `NO_RUNNING_MEMBERSHIP`, `PLAN_ALREADY_SET` |
+| 404 | `COURSE_NOT_FOUND` (also the course view), `REPORT_NOT_FOUND`, `PROVIDER_NOT_FOUND`, `ACCOUNT_NOT_FOUND`, `COURSE_NOT_FOUND`, `MESSAGE_NOT_FOUND`, `APPLICATION_NOT_FOUND`, `PROMOTION_NOT_FOUND`, the location's own 404 |
+| 409 | `REPORT_NOT_OPEN`, `PROVIDER_ALREADY_ACTIVE`, `PROVIDER_ALREADY_INACTIVE`, `ACCOUNT_ALREADY_SUSPENDED`, `ACCOUNT_NOT_SUSPENDED`, `ADMIN_ACCOUNT_PROTECTED`, `INVALID_COURSE_STATE`, `COURSE_NOT_ON_HOLD`, `MESSAGE_ALREADY_REMOVED`, `NO_CHANGES`, `STALE_VERSION`, `SOLE_PROVIDER_OWNER`, `COURSE_HAS_APPLICATIONS`, `NO_RUNNING_MEMBERSHIP`, `PLAN_ALREADY_SET`, `PROMOTION_ENDED`, `PROMOTION_NOT_ACTIVE`, `PROMOTION_NOT_DRAFT` |
 | 429 | `TOO_MANY_REQUESTS` |
 
 ## Decisions where the docs were silent
@@ -191,7 +206,6 @@ Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-ac
 - Exports, admin stats, notifications about moderation (nobody is told about an admin edit or deletion either, except the provider's history and the users of a deleted provider's applications), an appeal flow, a bulk action.
 - Creating or removing an admin through the API (SQL only, see above). Turning 2FA off for an admin is SQL only too (section 9). Not done in 2FA: regenerating recovery codes, a lockout after failed codes (the rate limit only), logging failed codes.
 - Reading conversations per course or provider (A5): waits for docs 06 / 07 and the Aydınlatma Metni to say that Kursbul staff can read messages for support and safety.
-- Course discount fields (İndirim, doc 16) in `PATCH /admin/courses/{id}`: they join the edit when the discount itself is built (see section 6).
 - From the web panel spec: "add a Diğer name to the fixed list". A user-side view of what the admin did (beyond the provider history entries).
 - The application status history (the activity log holds it; the admin filters `targetId`).
 - The 2-year activity-log cleanup job and a retention rule that keeps admin entries longer (doc 11 leaves it open).

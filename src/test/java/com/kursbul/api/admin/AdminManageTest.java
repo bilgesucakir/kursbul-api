@@ -76,6 +76,36 @@ class AdminManageTest extends AdminTestBase {
     }
 
     @Test
+    void anAdminEditsTheCourseDiscountWithTheOwnersRules() throws Exception {
+        Org o = org();
+        String course = course(o, "ART", null); // free
+        int v = version("course", course);
+        // A free course cannot have a discount.
+        assertThat(errorCode("PATCH", admin, A + "/courses/" + course,
+                edit("x", v, changes("discountType", "PERCENT", "discountValue", 10)), 400)).isEqualTo("DISCOUNT_ON_FREE_COURSE");
+        // Price and discount together: 25 percent of 200 is 150.
+        String json = ok("PATCH", admin, A + "/courses/" + course, edit("Indirim eklendi", v,
+                changes("free", false, "priceAmount", 200, "billingPeriod", "MONTHLY", "discountType", "PERCENT", "discountValue", 25)), 200);
+        assertThat(read(json, "$.discountType")).isEqualTo("PERCENT");
+        assertThat(Double.parseDouble(read(json, "$.discountedPriceAmount"))).isEqualTo(150.0);
+        assertThat(read(json, "$.hasActiveDiscount")).isEqualTo("true");
+        List<Map<String, Object>> rows = logRows("ADMIN_EDITED", course);
+        assertThat((String) rows.get(0).get("details")).contains("discountType", "discountValue");
+        // The owner's codes.
+        int v2 = version("course", course);
+        assertThat(errorCode("PATCH", admin, A + "/courses/" + course, edit("x", v2, changes("discountValue", 100)), 400))
+                .isEqualTo("INVALID_DISCOUNT");
+        assertThat(errorCode("PATCH", admin, A + "/courses/" + course, edit("x", v2, changes("discountType", null)), 400))
+                .isEqualTo("DISCOUNT_INCONSISTENT");
+        // Removing the discount: both fields cleared.
+        String cleared = ok("PATCH", admin, A + "/courses/" + course,
+                edit("Indirim kalktı", v2, changes("discountType", null, "discountValue", null)), 200);
+        assertThat(read(cleared, "$.hasActiveDiscount")).isEqualTo("false");
+        assertThat(count("select count(*) from activity_log where action = 'COURSE_DISCOUNT_CHANGED' and target_id = ?::uuid", course))
+                .isEqualTo(2);
+    }
+
+    @Test
     void aSportsCourseRoundTripsAndTheOwnersRulesStillApply() throws Exception {
         Org o = org();
         String sports = course(o, "SPORTS", b -> {

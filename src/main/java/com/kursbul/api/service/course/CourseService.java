@@ -2,6 +2,7 @@ package com.kursbul.api.service.course;
 
 import com.kursbul.api.dto.common.PageResponse;
 import com.kursbul.api.dto.course.AcceptingApplicationsRequest;
+import com.kursbul.api.dto.course.CourseListSort;
 import com.kursbul.api.dto.course.CourseRequest;
 import com.kursbul.api.dto.course.CourseResponse;
 import com.kursbul.api.dto.course.CourseSummaryResponse;
@@ -18,7 +19,7 @@ import java.util.UUID;
  */
 public interface CourseService {
 
-    PageResponse<CourseSummaryResponse> list(UUID providerId, CourseStatus status, CourseType type, int page, int size);
+    PageResponse<CourseSummaryResponse> list(UUID providerId, CourseStatus status, CourseType type, CourseListSort sort, int page, int size);
 
     CourseResponse get(UUID providerId, UUID courseId);
 

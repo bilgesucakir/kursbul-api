@@ -159,7 +159,7 @@ class ProviderApiTest extends ProviderTestBase {
     }
 
     @Test
-    void staffCanReadButNotEdit_andOutsidersAreRefused() throws Exception {
+    void staffCanEditButNotDelete_andOutsidersAreRefused() throws Exception {
         Login owner = manager();
         String json = createProvider(owner, "CLUB");
         String id = read(json, "$.id");
@@ -172,8 +172,11 @@ class ProviderApiTest extends ProviderTestBase {
         mvc.perform(authed(getReq("/api/v1/providers/" + id), staff.token()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.myRole").value("STAFF"));
         String put = plus(providerBody("CLUB", "Renamed"), "\"version\":0");
-        mvc.perform(authed(putJson("/api/v1/providers/" + id, put), staff.token()))
+        // Staff may edit the provider (owner decision 2026-12-06), but not switch the owners' summary email, and not delete it.
+        mvc.perform(authed(putJson("/api/v1/providers/" + id, plus(put, "\"monthlySummaryEmail\":false")), staff.token()))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OWNER_ONLY"));
+        mvc.perform(authed(putJson("/api/v1/providers/" + id, put), staff.token()))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.name").value("Renamed"));
         mvc.perform(authed(deleteJson("/api/v1/providers/" + id, json("password", PASSWORD)), staff.token()))
                 .andExpect(status().isForbidden()).andExpect(jsonPath("$.code").value("OWNER_ONLY"));
         mvc.perform(authed(post("/api/v1/providers/" + id + "/deletion-code"), staff.token())).andExpect(status().isForbidden());

@@ -2,6 +2,7 @@ package com.kursbul.api.service.course.impl;
 
 import com.kursbul.api.dto.common.PageResponse;
 import com.kursbul.api.dto.course.AcceptingApplicationsRequest;
+import com.kursbul.api.dto.course.CourseListSort;
 import com.kursbul.api.dto.course.CourseRequest;
 import com.kursbul.api.dto.course.CourseResponse;
 import com.kursbul.api.dto.course.CourseSummaryResponse;
@@ -41,13 +42,19 @@ import com.kursbul.api.service.membership.MembershipService;
 import com.kursbul.api.service.provider.ProviderService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.activitylog.ActivityActions;
+import com.kursbul.api.util.SortSupport;
 import com.kursbul.api.util.course.CourseRules;
 import com.kursbul.api.util.course.CourseRules.Normalized;
 import com.kursbul.api.util.provider.ProviderSupport;
 import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import java.time.Clock;
 import java.time.Duration;
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.EnumSet;
@@ -62,7 +69,6 @@ import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
-import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -79,6 +85,8 @@ public class CourseServiceImpl implements CourseService {
 
     static final String COPY_SUFFIX = " (kopya)";
     static final int MAX_NAME = 150;
+    private static final ZoneId ISTANBUL = ZoneId.of("Europe/Istanbul");
+    private static final Set<String> DISCOUNT_FIELDS = Set.of("discountType", "discountValue", "discountEndsAt");
 
     private final CourseRepository courses;
     private final CourseSubBranchRepository courseSubBranches;
@@ -123,7 +131,7 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CourseSummaryResponse> list(UUID providerId, CourseStatus status, CourseType type, int page, int size) {
+    public PageResponse<CourseSummaryResponse> list(UUID providerId, CourseStatus status, CourseType type, CourseListSort sort, int page, int size) {
         access.load(providerId);
         Specification<CourseEntity> spec = (root, q, cb) -> {
             List<Predicate> p = new ArrayList<>();
@@ -134,10 +142,12 @@ public class CourseServiceImpl implements CourseService {
             if (type != null) {
                 p.add(cb.equal(root.get("type"), type));
             }
+            if (SortSupport.isRowQuery(q)) {
+                q.orderBy(listOrder(sort, root, cb));
+            }
             return cb.and(p.toArray(new Predicate[0]));
         };
-        Page<CourseEntity> result = courses.findAll(spec,
-                PageRequest.of(page, size, Sort.by(Sort.Order.desc("updatedAt"), Sort.Order.desc("id"))));
+        Page<CourseEntity> result = courses.findAll(spec, PageRequest.of(page, size));
         // One query for the branch names of the whole page (no N+1).
         Set<Integer> branchIds = result.getContent().stream().filter(c -> c.getBranch() != null)
                 .map(c -> c.getBranch().getId()).collect(Collectors.toSet());
@@ -146,6 +156,17 @@ public class CourseServiceImpl implements CourseService {
             branches.findAllById(branchIds).forEach(b -> branchById.put(b.getId(), b));
         }
         return PageResponse.of(result, c -> toSummary(c, c.getBranch() == null ? null : branchById.get(c.getBranch().getId())));
+    }
+
+    /** The fixed whitelist (doc 16); the last orders are tie breakers so a page never repeats or skips a row. */
+    private static List<Order> listOrder(CourseListSort sort, Root<CourseEntity> root, CriteriaBuilder cb) {
+        CourseListSort s = sort == null ? CourseListSort.NEWEST : sort;
+        return switch (s) {
+            case NEWEST -> List.of(cb.desc(root.get("updatedAt")), cb.desc(root.get("id")));
+            case OLDEST -> List.of(cb.asc(root.get("updatedAt")), cb.asc(root.get("id")));
+            case NAME_ASC -> List.of(cb.asc(SortSupport.fold(cb, root.get("name"))), cb.asc(root.get("name")), cb.asc(root.get("id")));
+            case NAME_DESC -> List.of(cb.desc(SortSupport.fold(cb, root.get("name"))), cb.desc(root.get("name")), cb.desc(root.get("id")));
+        };
     }
 
     @Override
@@ -206,10 +227,17 @@ public class CourseServiceImpl implements CourseService {
                 changed.add(k);
             }
         });
+        // The discount has its own entry (doc 16); COURSE_UPDATED keeps naming the other fields.
+        List<String> discountChanged = changed.stream().filter(DISCOUNT_FIELDS::contains).toList();
+        changed.removeAll(discountChanged);
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("fields", changed);
         activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.COURSE_UPDATED,
                 ActivityActions.TARGET_COURSE, c.getId(), details);
+        if (!discountChanged.isEmpty()) {
+            activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.COURSE_DISCOUNT_CHANGED,
+                    ActivityActions.TARGET_COURSE, c.getId(), Map.of("fields", discountChanged));
+        }
         return toResponse(c);
     }
 
@@ -339,6 +367,9 @@ public class CourseServiceImpl implements CourseService {
         c.setCurrency(src.getCurrency());
         c.setBillingPeriod(src.getBillingPeriod());
         c.setPriceNotes(src.getPriceNotes());
+        c.setDiscountType(src.getDiscountType());
+        c.setDiscountValue(src.getDiscountValue());
+        c.setDiscountEndsAt(src.getDiscountEndsAt());
         c.setEquipmentNeeded(src.getEquipmentNeeded());
         c.setEquipmentProvided(src.getEquipmentProvided());
         c.setEquipmentBuy(src.getEquipmentBuy());
@@ -475,6 +506,9 @@ public class CourseServiceImpl implements CourseService {
         c.setCurrency(n.currency());
         c.setBillingPeriod(n.billingPeriod());
         c.setPriceNotes(n.priceNotes());
+        c.setDiscountType(n.discountType());
+        c.setDiscountValue(n.discountValue());
+        c.setDiscountEndsAt(n.discountEndsAt());
         c.setEquipmentNeeded(n.equipmentNeeded());
         c.setEquipmentProvided(n.equipmentProvided());
         c.setEquipmentBuy(n.equipmentBuy());
@@ -605,6 +639,9 @@ public class CourseServiceImpl implements CourseService {
         m.put("currency", c.getCurrency());
         m.put("billingPeriod", c.getBillingPeriod());
         m.put("priceNotes", c.getPriceNotes());
+        m.put("discountType", c.getDiscountType());
+        m.put("discountValue", c.getDiscountValue() == null ? null : c.getDiscountValue().stripTrailingZeros().toPlainString());
+        m.put("discountEndsAt", c.getDiscountEndsAt());
         m.put("equipmentNeeded", c.getEquipmentNeeded());
         m.put("equipmentProvided", c.getEquipmentProvided());
         m.put("equipmentBuy", c.getEquipmentBuy());
@@ -622,15 +659,21 @@ public class CourseServiceImpl implements CourseService {
 
     // ---------------------------------------------------------------- responses
 
+    /** Today on the Istanbul calendar: a discount ending today still shows today. */
+    private LocalDate today() {
+        return LocalDate.now(clock.withZone(ISTANBUL));
+    }
+
     private static NamedRefResponse ref(BranchEntity b) {
         return b == null ? null : new NamedRefResponse(b.getId(), b.getSlug(), b.getNameTr(), b.getNameEn());
     }
 
-    private static CourseSummaryResponse toSummary(CourseEntity c, BranchEntity branch) {
+    private CourseSummaryResponse toSummary(CourseEntity c, BranchEntity branch) {
         return new CourseSummaryResponse(c.getId(), c.getVersion(), c.getStatus(), c.getType(), c.getLessonFormat(), c.getName(),
                 ref(branch), c.getCustomBranchName(), c.getLocationMode(), c.getAgeMin(), c.getAgeMax(), c.getGradeMin(),
                 c.getGradeMax(), Boolean.TRUE.equals(c.getAllGradeLevels()), Boolean.TRUE.equals(c.getFree()),
-                c.getPriceAmount(), c.getCurrency(), c.getBillingPeriod(), Boolean.TRUE.equals(c.getAcceptingApplications()),
+                c.getPriceAmount(), c.getCurrency(), c.getBillingPeriod(), CourseRules.discountedPrice(c.getDiscountType(), c.getDiscountValue(), c.getPriceAmount()),
+                CourseRules.isDiscountActive(c.getDiscountType(), c.getDiscountEndsAt(), today()), Boolean.TRUE.equals(c.getAcceptingApplications()),
                 c.getPublishedAt(), c.getUpdatedAt());
     }
 
@@ -655,7 +698,9 @@ public class CourseServiceImpl implements CourseService {
                 c.getDisabilityOtherText(), c.getAdaptationsText(), c.getCompanionAllowed(), c.getHealthWarnings(),
                 Boolean.TRUE.equals(c.getHealthReportRequired()), c.getPeriodType(), c.getStartDate(), c.getEndDate(), slots,
                 slots.size(), hours, Boolean.TRUE.equals(c.getFree()), c.getPriceAmount(), c.getCurrency(), c.getBillingPeriod(),
-                c.getPriceNotes(), Boolean.TRUE.equals(c.getEquipmentNeeded()), Boolean.TRUE.equals(c.getEquipmentProvided()),
+                c.getPriceNotes(), c.getDiscountType(), c.getDiscountValue(), c.getDiscountEndsAt(),
+                CourseRules.discountedPrice(c.getDiscountType(), c.getDiscountValue(), c.getPriceAmount()),
+                CourseRules.isDiscountActive(c.getDiscountType(), c.getDiscountEndsAt(), today()), Boolean.TRUE.equals(c.getEquipmentNeeded()), Boolean.TRUE.equals(c.getEquipmentProvided()),
                 Boolean.TRUE.equals(c.getEquipmentBuy()), Boolean.TRUE.equals(c.getEquipmentRent()), c.getEquipmentDescription(),
                 c.getEquipmentCostNote(), Boolean.TRUE.equals(c.getHasOtherFees()), fees, c.getCapacity(),
                 Boolean.TRUE.equals(c.getAcceptingApplications()), c.getInstructorCount(), c.getInstructorNames(),

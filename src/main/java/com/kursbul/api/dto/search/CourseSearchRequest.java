@@ -44,6 +44,7 @@ public record CourseSearchRequest(
         @DecimalMin("0") @DecimalMax("168") BigDecimal minHoursPerWeek,
         @DecimalMin("0") @DecimalMax("168") BigDecimal maxHoursPerWeek,
         Boolean free,
+        Boolean discounted,
         @DecimalMin("0") @DecimalMax("99999999") BigDecimal minPrice,
         @DecimalMin("0") @DecimalMax("99999999") BigDecimal maxPrice,
         @Size(max = 3) List<PeriodType> periodTypes,

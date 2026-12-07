@@ -28,6 +28,8 @@ public final class ActivityActions {
     public static final String COURSE_ARCHIVED = "COURSE_ARCHIVED";
     public static final String COURSE_DELETED = "COURSE_DELETED";
     public static final String COURSE_DUPLICATED = "COURSE_DUPLICATED";
+    /** The kurum changed the discount (İndirim) of a course; details: the names of the changed discount fields, never the values. */
+    public static final String COURSE_DISCOUNT_CHANGED = "COURSE_DISCOUNT_CHANGED";
 
     public static final String APPLICATION_SUBMITTED = "APPLICATION_SUBMITTED";
     public static final String APPLICATION_STATUS_CHANGED = "APPLICATION_STATUS_CHANGED";
@@ -105,6 +107,11 @@ public final class ActivityActions {
     public static final String ADMIN_APPLICATIONS_LISTED = "ADMIN_APPLICATIONS_LISTED";
     public static final String ADMIN_APPLICATION_VIEWED = "ADMIN_APPLICATION_VIEWED";
 
+    // Sponsor promotions (doc 28). The details hold the status, the changed field names and the version, never a value.
+    public static final String ADMIN_PROMOTION_CREATED = "ADMIN_PROMOTION_CREATED";
+    public static final String ADMIN_PROMOTION_CHANGED = "ADMIN_PROMOTION_CHANGED";
+    public static final String ADMIN_PROMOTION_ENDED = "ADMIN_PROMOTION_ENDED";
+    public static final String ADMIN_PROMOTION_DELETED = "ADMIN_PROMOTION_DELETED";
     // Two-factor sign-in of an admin (docs 13 and 23). Actor and subject = the admin, ids only, never a secret or a code.
     public static final String ADMIN_2FA_ENROLMENT_STARTED = "ADMIN_2FA_ENROLMENT_STARTED";
     public static final String ADMIN_2FA_ENABLED = "ADMIN_2FA_ENABLED";
@@ -131,4 +138,5 @@ public final class ActivityActions {
     public static final String TARGET_SESSION = "SESSION";
     public static final String TARGET_IMAGE = "IMAGE";
     public static final String TARGET_MEMBERSHIP = "PROVIDER_MEMBERSHIP";
+    public static final String TARGET_PROMOTION = "PROMOTION";
 }

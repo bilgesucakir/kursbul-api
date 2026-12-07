@@ -1,6 +1,7 @@
 package com.kursbul.api.service.chat.impl;
 
 import com.kursbul.api.config.RateLimitProperties;
+import com.kursbul.api.dto.chat.ConversationListSort;
 import com.kursbul.api.dto.chat.ConversationResponse;
 import com.kursbul.api.dto.chat.LastMessageResponse;
 import com.kursbul.api.dto.chat.MessageListResponse;
@@ -36,7 +37,12 @@ import com.kursbul.api.service.chat.ChatService;
 import com.kursbul.api.service.chat.support.ChatNotifier;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.service.search.support.PublicVisibilityChecker;
+import com.kursbul.api.util.SortSupport;
 import com.kursbul.api.util.activitylog.ActivityActions;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Root;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -54,6 +60,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -72,6 +79,27 @@ public class ChatServiceImpl implements ChatService {
     private static final Set<ApplicationStatus> ACTIVE_APPLICATION = EnumSet.of(ApplicationStatus.SUBMITTED, ApplicationStatus.IN_REVIEW,
             ApplicationStatus.TRYOUT_PENDING, ApplicationStatus.ACCEPTED);
     private static final Sort NEWEST_ACTIVITY = Sort.by(Sort.Order.desc("lastMessageAt").nullsLast(), Sort.Order.desc("id"));
+
+    /** Threads without a message come last in both directions: 1 for no message, 0 otherwise. */
+    private static jakarta.persistence.criteria.Expression<Integer> nullRank(Root<ConversationEntity> root, CriteriaBuilder cb) {
+        return cb.<Integer>selectCase().when(cb.isNull(root.get("lastMessageAt")), 1).otherwise(0);
+    }
+
+    /** The fixed whitelist of the provider's thread list (doc 21); the last orders are tie breakers so a page never repeats or skips a row. */
+    private static List<Order> listOrder(ConversationListSort sort, Root<ConversationEntity> root, CriteriaBuilder cb) {
+        ConversationListSort s = sort == null ? ConversationListSort.NEWEST : sort;
+        Path<Instant> last = root.get("lastMessageAt");
+        Path<String> first = root.get("userAccount").get("firstName");
+        Path<String> family = root.get("userAccount").get("lastName");
+        return switch (s) {
+            case NEWEST -> List.of(cb.asc(nullRank(root, cb)), cb.desc(last), cb.desc(root.get("id")));
+            case OLDEST -> List.of(cb.asc(nullRank(root, cb)), cb.asc(last), cb.asc(root.get("id")));
+            case NAME_ASC -> List.of(cb.asc(SortSupport.fold(cb, first)), cb.asc(SortSupport.fold(cb, family)), cb.asc(first), cb.asc(family),
+                    cb.asc(root.get("id")));
+            case NAME_DESC -> List.of(cb.desc(SortSupport.fold(cb, first)), cb.desc(SortSupport.fold(cb, family)), cb.desc(first), cb.desc(family),
+                    cb.desc(root.get("id")));
+        };
+    }
     private static final Duration MINUTE = Duration.ofMinutes(1);
     private static final Duration DAY = Duration.ofHours(24);
     private static final int PREVIEW_CHARS = 100;
@@ -237,20 +265,26 @@ public class ChatServiceImpl implements ChatService {
         if (created) {
             record(me, role, c, ActivityActions.CONVERSATION_STARTED, ActivityActions.TARGET_CONVERSATION, c.getId(), Map.of("startedBy", "PROVIDER"));
         }
-        return new Started<>(providerResponses(List.of(c), me).get(0), created);
+        return new Started<>(providerResponses(List.of(c)).get(0), created);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ProviderConversationResponse> listForProvider(UUID providerId, int page, int size) {
-        Page<ConversationEntity> result = conversations.findByProvider_Id(providerId, PageRequest.of(page, size, NEWEST_ACTIVITY));
-        return page(result, providerResponses(result.getContent(), Caller.accountId()));
+    public PageResponse<ProviderConversationResponse> listForProvider(UUID providerId, ConversationListSort sort, int page, int size) {
+        Specification<ConversationEntity> spec = (root, q, cb) -> {
+            if (SortSupport.isRowQuery(q)) {
+                q.orderBy(listOrder(sort, root, cb));
+            }
+            return cb.equal(root.get("provider").get("id"), providerId);
+        };
+        Page<ConversationEntity> result = conversations.findAll(spec, PageRequest.of(page, size));
+        return page(result, providerResponses(result.getContent()));
     }
 
     @Override
     @Transactional(readOnly = true)
     public ProviderConversationResponse getForProvider(UUID providerId, UUID conversationId) {
-        return providerResponses(List.of(ofProvider(providerId, conversationId)), Caller.accountId()).get(0);
+        return providerResponses(List.of(ofProvider(providerId, conversationId))).get(0);
     }
 
     @Override
@@ -272,8 +306,8 @@ public class ChatServiceImpl implements ChatService {
     @Transactional
     public ProviderConversationResponse markReadAsProvider(UUID providerId, UUID conversationId) {
         ConversationEntity c = ofProvider(providerId, conversationId);
-        markRead(c, Caller.accountId());
-        return providerResponses(List.of(c), Caller.accountId()).get(0);
+        markReadForProvider(c);
+        return providerResponses(List.of(c)).get(0);
     }
 
     @Override
@@ -286,7 +320,7 @@ public class ChatServiceImpl implements ChatService {
             record(Caller.accountId(), access.actorRole(providerId), c, ActivityActions.CONVERSATION_BLOCKED, ActivityActions.TARGET_CONVERSATION, c.getId(),
                     Map.of("side", "PROVIDER"));
         }
-        return providerResponses(List.of(c), Caller.accountId()).get(0);
+        return providerResponses(List.of(c)).get(0);
     }
 
     /** Only clears the provider's own block: a block by the user stays. */
@@ -300,7 +334,7 @@ public class ChatServiceImpl implements ChatService {
             record(Caller.accountId(), access.actorRole(providerId), c, ActivityActions.CONVERSATION_UNBLOCKED, ActivityActions.TARGET_CONVERSATION, c.getId(),
                     Map.of("side", "PROVIDER"));
         }
-        return providerResponses(List.of(c), Caller.accountId()).get(0);
+        return providerResponses(List.of(c)).get(0);
     }
 
     // ================================================================ the shared core
@@ -382,9 +416,16 @@ public class ChatServiceImpl implements ChatService {
             c.setCourse(course);
         }
         conversations.saveAndFlush(c);
-        // Sending is reading: the sender has seen the thread up to their own message.
-        readStates.markReadUpTo(c.getId(), senderId, m.getCreatedAt().truncatedTo(ChronoUnit.MICROS));
-        notifications.markMessageNoticesRead(senderId, c.getId().toString(), now());
+        // Sending is reading: the sender has seen the thread up to their own message. On the provider side the one shared mark moves,
+        // so a reply by one manager clears the thread for every manager.
+        Instant sentAt = m.getCreatedAt().truncatedTo(ChronoUnit.MICROS);
+        if (side == ChatSide.PROVIDER) {
+            conversations.markReadByProvider(c.getId(), sentAt);
+            notifications.markMessageNoticesReadForProvider(c.getProvider().getId(), c.getId().toString(), now());
+        } else {
+            readStates.markReadUpTo(c.getId(), senderId, sentAt);
+            notifications.markMessageNoticesRead(senderId, c.getId().toString(), now());
+        }
 
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("conversationId", c.getId().toString());
@@ -397,6 +438,16 @@ public class ChatServiceImpl implements ChatService {
     private void limitSending(UUID senderId) {
         rateLimiter.check("chat-send-minute", senderId.toString(), limits.chatMessagesPerAccountPerMinute(), MINUTE);
         rateLimiter.check("chat-send-day", senderId.toString(), limits.chatMessagesPerAccountPerDay(), DAY);
+    }
+
+    /**
+     * The provider side reads a thread: the ONE read mark of the whole provider moves to now (forward only) and the unread notices of
+     * the thread are read for every manager. Nobody is stored as "who read" (doc 21).
+     */
+    private void markReadForProvider(ConversationEntity c) {
+        Instant now = now();
+        conversations.markReadByProvider(c.getId(), now);
+        notifications.markMessageNoticesReadForProvider(c.getProvider().getId(), c.getId().toString(), now);
     }
 
     /** Reading the thread: the read mark moves to now and the account's unread notices for this thread are read too. */
@@ -471,8 +522,8 @@ public class ChatServiceImpl implements ChatService {
         return out;
     }
 
-    private List<ProviderConversationResponse> providerResponses(List<ConversationEntity> list, UUID accountId) {
-        Map<UUID, Long> unread = unread(list, ChatSide.USER, accountId);
+    private List<ProviderConversationResponse> providerResponses(List<ConversationEntity> list) {
+        Map<UUID, Long> unread = unreadForProvider(list);
         Map<UUID, LastMessageResponse> last = lastMessages(list);
         List<ProviderConversationResponse> out = new ArrayList<>(list.size());
         for (ConversationEntity c : list) {
@@ -486,6 +537,18 @@ public class ChatServiceImpl implements ChatService {
 
     private static boolean canSend(ConversationEntity c) {
         return c.getUserBlockedAt() == null && c.getProviderBlockedAt() == null;
+    }
+
+    /** The provider side shares one read mark per thread, so the number is the same for every manager. */
+    private Map<UUID, Long> unreadForProvider(List<ConversationEntity> list) {
+        Map<UUID, Long> out = new HashMap<>();
+        if (list.isEmpty()) {
+            return out;
+        }
+        for (Object[] row : messages.unreadCountsForProvider(list.stream().map(ConversationEntity::getId).toList())) {
+            out.put((UUID) row[0], ((Number) row[1]).longValue());
+        }
+        return out;
     }
 
     private Map<UUID, Long> unread(List<ConversationEntity> list, ChatSide otherSide, UUID accountId) {

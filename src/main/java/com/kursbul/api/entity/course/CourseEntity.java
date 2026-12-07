@@ -6,6 +6,7 @@ import com.kursbul.api.entity.course.enums.CourseDisabilityApproach;
 import com.kursbul.api.entity.course.enums.CourseGender;
 import com.kursbul.api.entity.course.enums.CourseLevel;
 import com.kursbul.api.entity.course.enums.CourseStatus;
+import com.kursbul.api.entity.course.enums.DiscountType;
 import com.kursbul.api.entity.course.enums.LessonFormat;
 import com.kursbul.api.entity.course.enums.LocationMode;
 import com.kursbul.api.entity.course.enums.PeriodType;
@@ -175,6 +176,18 @@ public class CourseEntity extends AuditedEntity {
 
     @Column(name = "price_notes", length = 300)
     private String priceNotes;
+
+    /** The kurum's own discount (İndirim, V26, doc 16): display only. Type and value are both set or both null. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "discount_type", length = 20)
+    private DiscountType discountType;
+
+    @Column(name = "discount_value", precision = 10, scale = 2)
+    private BigDecimal discountValue;
+
+    /** The last day the discount shows (Europe/Istanbul calendar day), null = no end. */
+    @Column(name = "discount_ends_at")
+    private LocalDate discountEndsAt;
 
     @Column(name = "equipment_needed", nullable = false)
     private Boolean equipmentNeeded;
@@ -512,6 +525,30 @@ public class CourseEntity extends AuditedEntity {
 
     public void setBillingPeriod(BillingPeriod billingPeriod) {
         this.billingPeriod = billingPeriod;
+    }
+
+    public DiscountType getDiscountType() {
+        return discountType;
+    }
+
+    public void setDiscountType(DiscountType discountType) {
+        this.discountType = discountType;
+    }
+
+    public BigDecimal getDiscountValue() {
+        return discountValue;
+    }
+
+    public void setDiscountValue(BigDecimal discountValue) {
+        this.discountValue = discountValue;
+    }
+
+    public LocalDate getDiscountEndsAt() {
+        return discountEndsAt;
+    }
+
+    public void setDiscountEndsAt(LocalDate discountEndsAt) {
+        this.discountEndsAt = discountEndsAt;
     }
 
     public String getPriceNotes() {
