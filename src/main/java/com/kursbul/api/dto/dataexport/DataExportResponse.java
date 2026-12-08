@@ -124,7 +124,8 @@ public record DataExportResponse(
     public record LinkedStudent(UUID id, UUID providerId, String providerName, String firstName, String lastName, LocalDate birthDate, String gender,
                                 Short schoolGrade, String guardianFirstName, String guardianLastName, String guardianPhone, String guardianEmail,
                                 String guardianRelationship, String studentPhone, String studentEmail, String status, String source,
-                                boolean appliedViaApp, Instant createdAt, List<StudentEnrolment> enrolments, List<StudentAttendance> attendance, List<StudentDues> dues) {
+                                boolean appliedViaApp, Instant createdAt, List<StudentEnrolment> enrolments, List<StudentAttendance> attendance, List<StudentDues> dues,
+                                List<StudentEquipment> equipment) {
     }
 
     /**
@@ -141,6 +142,14 @@ public record DataExportResponse(
      */
     public record StudentDues(UUID id, UUID courseId, String courseName, String billingPeriod, LocalDate periodStart, String periodLabel,
                               java.math.BigDecimal amount, boolean differentAmountEntered, LocalDate paidOn, String status) {
+    }
+
+    /**
+     * One give-out of equipment to a {@link LinkedStudent} (doc 34): the type name, the pieces, whether it comes back, the days and what came back
+     * (pieces, how many were lost or damaged, the condition of the latest return). The kurum's note is left out, like the other private kurum notes.
+     */
+    public record StudentEquipment(UUID id, String itemName, int quantity, boolean returnable, LocalDate givenOn, LocalDate expectedBackOn,
+                                   int returnedQuantity, int lostQuantity, int damagedQuantity, LocalDate returnedOn, String returnCondition) {
     }
 
     /** One course of a {@link LinkedStudent}; {@code endDate} null = still enrolled. */

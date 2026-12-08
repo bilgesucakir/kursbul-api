@@ -1,0 +1,25 @@
+meta {
+  name: Edit item
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"version":0,"name":"Forma (kırmızı)","note":"Yeni not"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Changes name and note (the total changes only through increase and adjustments). Errors: 409 STALE_VERSION, EQUIPMENT_ALREADY_EXISTS.
+}

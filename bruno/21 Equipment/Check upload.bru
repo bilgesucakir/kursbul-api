@@ -1,0 +1,36 @@
+meta {
+  name: Check upload
+  type: http
+  seq: 18
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/import/check
+  body: multipartForm
+  auth: inherit
+}
+
+body:multipart-form {
+  file: @file(malzeme.csv)
+}
+
+script:post-response {
+  if (res.status === 200) { bru.setVar("checkToken", res.body.checkToken); }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Saves nothing. Multipart field "file": .xlsx or .csv, at most 1 MB and 500 data rows. Answers per row (line, name, quantity, note, status NEW / EXISTS with currentTotal and newTotal / ERROR with errorCode and message), a summary and a checkToken. Needs EQUIPMENT; 429 TOO_MANY_REQUESTS after the hourly limit. Errors: 400 EQUIPMENT_FILE_TYPE_INVALID, EQUIPMENT_FILE_EMPTY, EQUIPMENT_HEADINGS_INVALID, EQUIPMENT_TOO_MANY_ROWS, FILE_REQUIRED; 413 EQUIPMENT_FILE_TOO_LARGE. Sets checkToken.
+
+  Sample malzeme.csv (save next to the collection):
+
+  Malzeme tipi;Adet;Not
+  Forma;20;Yeni sipariş
+  Antrenman çantası;50;"Siyah, logolu"
+  Top;12;
+}

@@ -1,0 +1,21 @@
+meta {
+  name: Item loans
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}/loans?status=ALL
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Loans of one item. status = ALL, OPEN or CLOSED.
+}

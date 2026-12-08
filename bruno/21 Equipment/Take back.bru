@@ -1,0 +1,25 @@
+meta {
+  name: Take back
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}/loans/{{loanId}}/return
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"quantity":1,"condition":"SAGLAM"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  condition is SAGLAM, HASARLI or KAYIP (KAYIP lowers the total). Partial returns are allowed. Errors: 409 EQUIPMENT_RETURN_TOO_MANY, EQUIPMENT_LOAN_ALREADY_RETURNED, EQUIPMENT_LOAN_NOT_RETURNABLE; 404 EQUIPMENT_LOAN_NOT_FOUND.
+}

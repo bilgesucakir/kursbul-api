@@ -1,0 +1,25 @@
+meta {
+  name: Adjust quantity
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}/adjustments
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"delta":-2,"reason":"LOST","note":"Kayıp"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Signed delta with a reason: LOST and DAMAGED must be negative, COUNT_CORRECTION goes either way. The total never goes below the quantity on loan. Errors: 400 EQUIPMENT_REASON_INVALID, EQUIPMENT_DELTA_INVALID; 409 EQUIPMENT_BELOW_OUT.
+}

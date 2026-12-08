@@ -1,0 +1,21 @@
+meta {
+  name: Template csv
+  type: http
+  seq: 17
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/import/template?format=csv&lang=tr
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The same as .csv (UTF-8 with BOM, ; separator in Turkish).
+}

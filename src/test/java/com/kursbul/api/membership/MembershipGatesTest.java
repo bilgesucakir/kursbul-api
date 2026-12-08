@@ -73,7 +73,7 @@ class MembershipGatesTest extends MembershipTestBase {
         assertThat(ent(json, "MAX_LOCATIONS", "used")).isEqualTo(1);
         assertThat(ent(json, "STATS_FUNNEL", "enabled")).isEqualTo(true);
         assertThat(ent(json, "FEATURED_PLACEMENT", "key")).isEqualTo("FEATURED_PLACEMENT");
-        assertThat((List<?>) JsonPath.read(json, "$.entitlements")).hasSize(13);
+        assertThat((List<?>) JsonPath.read(json, "$.entitlements")).hasSize(14);
     }
 
     @Test

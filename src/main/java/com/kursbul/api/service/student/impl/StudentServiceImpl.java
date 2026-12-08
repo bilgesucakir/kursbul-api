@@ -85,10 +85,12 @@ public class StudentServiceImpl implements StudentService {
     private final EntityManager em;
     private final Clock clock;
     private final DuesPaymentRepository dues;
+    private final com.kursbul.api.repository.equipment.EquipmentLoanRepository equipmentLoans;
 
     public StudentServiceImpl(StudentRepository students, CourseEnrolmentRepository enrolments, CourseRepository courses,
                               DuesPaymentRepository dues, AccountRepository accounts, ProviderAccess access, EntitlementService entitlements, StudentMapper mapper,
-                              ActivityLogService activity, EntityManager em, Clock clock) {
+                              ActivityLogService activity, EntityManager em, Clock clock,
+                              com.kursbul.api.repository.equipment.EquipmentLoanRepository equipmentLoans) {
         this.students = students;
         this.enrolments = enrolments;
         this.courses = courses;
@@ -100,6 +102,7 @@ public class StudentServiceImpl implements StudentService {
         this.em = em;
         this.clock = clock;
         this.dues = dues;
+        this.equipmentLoans = equipmentLoans;
     }
 
     // ---------------------------------------------------------------- read (never gated)
@@ -279,11 +282,19 @@ public class StudentServiceImpl implements StudentService {
             throw new ApiException(HttpStatus.CONFLICT, "STUDENT_NOT_MANUAL", "Only a student the kurum added by hand can be deleted. Make the student passive instead.");
         }
         UUID subject = s.getLinkedAccount() == null ? null : s.getLinkedAccount().getId();
+        // Equipment out on loan cannot vanish with the student: it has to be taken back first (doc 34). Given-away and returned loans go with the student.
+        if (equipmentLoans.countOpenOfStudent(studentId) > 0) {
+            throw new ApiException(HttpStatus.CONFLICT, "STUDENT_HAS_EQUIPMENT_OUT", "This student still holds equipment. Take it back first.");
+        }
+        long equipmentLoanRows = equipmentLoans.countByStudent_Id(studentId);
         long duesRecords = dues.countByStudent_Id(studentId); // the aidat records go with the student (cascade); the log says how many
         students.delete(s);
         students.flush();
         Map<String, Object> deleted = new LinkedHashMap<>();
         deleted.put("source", StudentSource.MANUAL.name());
+        if (equipmentLoanRows > 0) {
+            deleted.put("equipmentLoans", equipmentLoanRows);
+        }
         if (duesRecords > 0) {
             deleted.put("duesRecords", duesRecords);
         }

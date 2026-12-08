@@ -16,6 +16,7 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 | `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&acknowledgeKvkk=true` | `kursbul-<course-slug>-basvurular-<today>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
 | `GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true` | `kursbul-<course-slug>-yoklama-<from>[-<to>].xlsx` | `EXPORT_ATTENDANCE`, target COURSE (see section 10, [doc 32](32-api-attendance.md)) |
 | `GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` | `kursbul-aidat-<from>[-<to>].xlsx`, `kursbul-<course-slug>-aidat-<from>[-<to>].xlsx` | `EXPORT_DUES`, target provider or COURSE (see section 11, [doc 33](33-api-dues.md)) |
+| `GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` | `kursbul-malzeme-<day>.xlsx` | `EXPORT_EQUIPMENT`, target provider (see section 12) |
 | `GET /api/v1/providers/{providerId}/exports/stats.xlsx?from=&to=` | `kursbul-istatistikler-<from>-<to>.xlsx` | `EXPORT_STATS`, target PROVIDER |
 | `GET /api/v1/providers/{providerId}/exports/summary.pdf?from=&to=` | `kursbul-ozet-rapor-<from>-<to>.pdf` | `EXPORT_SUMMARY`, target PROVIDER |
 
@@ -126,3 +127,9 @@ The summary PDF of the **previous calendar month** is emailed to each provider's
 ## 11. Dues export (club management M4, [doc 33](33-api-dues.md))
 
 `GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` (all courses) and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` (one course): the aidat records **paid in the date range** (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`, more than 50 000 rows 400 `EXPORT_TOO_LARGE`) as `.xlsx`. Sheet `Aidat`: `Dönem`, `Öğrenci`, `Kurs`, `Tutar` (number), `Farklı tutar` (`Evet` / `Hayır`), `Ödeme tarihi`, `Not`, `Durum` (`Kayıtlı` / `İptal edildi`), `İptal nedeni`; cancelled records are marked and not counted in the total of sheet `Bilgi`. `acknowledgeKvkk=true` is required (400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`), the same formula guard (leading apostrophe) and rate limit as the other exports, plan `EXPORT_EXCEL` (not `DUES`). Log: `EXPORT_DUES` with `{from, to, rowCount}`, no names.
+
+## 12. Equipment export and the upload (club management M5 + M2, [doc 34](34-api-equipment.md))
+
+`GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` (`EXPORT_EXCEL`, `ExportLimiter`, KVKK flag required, log `EXPORT_EQUIPMENT`): `kursbul-malzeme-<day>.xlsx` with sheets `Öğrencilerde` (who holds what, one row per open returnable loan, at most 50 000 rows), `Stok` (total, out, in store per type) and `Bilgi` (the KVKK warning). Text cells go through the formula guard.
+
+**This is the first place where the API reads an uploaded spreadsheet** (it was write only before). Only the Malzeme upload: `POST /equipment/import/check` (multipart, `.xlsx` or `.csv`, at most 1 MB and 500 rows, `.xlsx` is read with a streaming SAX parser under the POI `ZipSecureFile` limits, formulas are never evaluated, the file is never stored). Details: [doc 34](34-api-equipment.md) section 4.

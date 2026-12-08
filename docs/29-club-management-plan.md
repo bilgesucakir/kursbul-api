@@ -1,6 +1,6 @@
 # 29: Club management (plan; M1, M3, M4, M6 API parts built)
 
-> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); M4 (Aidat takibi, API part) built 2026-12-07, see [doc 33](33-api-dues.md); M3 (Yoklama, API part) built 2026-12-07, see [doc 32](32-api-attendance.md); M6 (course join codes, API part) built 2026-12-07, see [doc 31](31-api-course-joins.md); the other steps are plans (2026-12-07). All open questions answered (Q-A to Q-S, Q-D on 2026-12-08; section 10). Nothing open. PRO plan features (section 9).** A new requirement from outside the
+> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); M4 (Aidat takibi, API part) built 2026-12-07, see [doc 33](33-api-dues.md); M3 (Yoklama, API part) built 2026-12-07, see [doc 32](32-api-attendance.md); M5 + M2 (Malzeme takibi and the Excel / CSV upload, API part) built 2026-12-08, see [doc 34](34-api-equipment.md); M6 (course join codes, API part) built 2026-12-07, see [doc 31](31-api-course-joins.md); the other steps are plans (2026-12-07). All open questions answered (Q-A to Q-S, Q-D on 2026-12-08; section 10). Nothing open. PRO plan features (section 9).** A new requirement from outside the
 > owner: kurums should be able to run their day-to-day student work in Kursbul, not only find students. Four features:
 > **Öğrenci listesi** (all students, also those who did not apply through Kursbul), **Aidat takibi** (who paid this
 > month), **Yoklama** (attendance) and **Malzeme takibi** (equipment given out and taken back). Plus: telling the veli
@@ -427,10 +427,10 @@ then UI 5–7); these fit **after UI 7 (applications)** because app students com
 | Step | What | Depends on |
 |---|---|---|
 | M1 | ✅ **Built 2026-12-07** ([doc 30](30-api-students.md), V29): student + enrolment model; app students from acceptance; the student list; hand entry | UI 7 |
-| M2 | Malzeme listesi Excel / CSV import with preview, templates (no Excel for students, Q-P) | M5 |
+| M2 | ✅ **API part built 2026-12-08** ([doc 34](34-api-equipment.md), V34; the screens are not): Malzeme listesi Excel / CSV import: template (xlsx with sheet Açıklama, csv, Turkish or English), check (saves nothing, per row NEW / EXISTS / ERROR, summary, check token, duplicate names merged), confirm (one transaction, 409 `EQUIPMENT_STOCK_CHANGED` with a fresh summary when the stock moved), 1 MB, 500 rows, SAX reading, per-kurum rate limit | M5 |
 | M3 | ✅ **API part built 2026-12-07** ([doc 32](32-api-attendance.md), V31; the screens are not): Yoklama (create by date and time, tick who came, notes for absents, corrections, delete, Excel export by date range, entitlement `ATTENDANCE`). Not built: the veli side, a provider-wide export | M1 |
 | M4 | ✅ **API part built 2026-12-07** ([doc 33](33-api-dues.md), V33; the screens are not): Aidat takibi (records per billing period, personal amount, keepDiscountedPrice, bulk "seçilenler ödedi", several periods, correct and cancel, history, totals, Excel export, entitlement `DUES`). Not built: the veli side, push | M1 |
-| M5 | Malzeme takibi (types typed by the kurum, quantities, give / take back to students, stock changes, hand entry) | M1 |
+| M5 | ✅ **API part built 2026-12-08** ([doc 34](34-api-equipment.md), V34; the screens are not): Malzeme takibi (types matched by a Turkish lower-case key, quantities, increase, adjustments with reasons, give out to students and to a whole course, returnable or not (Q-G), partial and lost returns, history, overdue list, a student's equipment, Excel export, entitlement `EQUIPMENT`) | M1 |
 | M6 | ✅ **API part built 2026-12-07** ([doc 31](31-api-course-joins.md), V30; the "Çocuklarım" screens and the apps / web are not). Course join codes, pending joins (accepted by a kurum member, matched to a student), "Çocuklarım" area, course space by enrolment | M1; the user side needs the iOS / Android apps (or the web) |
 | M7 | Push notifications for aidat, yoklama, equipment | M6, push (device tokens) |
 | M8 | KVKK texts (processor terms, Aydınlatma Metni), plan entitlements | lawyer; before M1 goes live |

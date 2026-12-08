@@ -1,0 +1,21 @@
+meta {
+  name: Template xlsx
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/import/template?format=xlsx&lang=tr
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Template with sheet Açıklama. lang = tr (default) or en, else Accept-Language. Open on every plan.
+}

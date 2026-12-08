@@ -1,0 +1,29 @@
+meta {
+  name: Give out to students
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}/loans
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"returnable":true,"givenOn":"2026-12-01","expectedBackOn":"2026-12-20","students":[{"studentId":"{{studentId}}","quantity":1}]}
+}
+
+script:post-response {
+  if (res.status === 201) { bru.setVar("loanId", res.body.loans[0].id); }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Gives out to one or more students, all or nothing. returnable=false lowers the total (GIVEN_AWAY). More than available gives 409 EQUIPMENT_NOT_AVAILABLE with details.availableQuantity and requestedQuantity. Errors: 400 EQUIPMENT_DUPLICATE_STUDENT, EQUIPMENT_DATE_INVALID; 404 STUDENT_NOT_FOUND. Sets loanId.
+}

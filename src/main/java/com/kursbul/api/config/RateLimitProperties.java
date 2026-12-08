@@ -50,5 +50,6 @@ public record RateLimitProperties(
         @DefaultValue("60") int joinCodePerIp,
         @DefaultValue("20") int joinCodePerAccount,
         @DefaultValue("15m") Duration joinCodeWindow,
-        @DefaultValue("20") int courseJoinsPerAccountPerDay) {
+        @DefaultValue("20") int courseJoinsPerAccountPerDay,
+        @DefaultValue("30") int equipmentUploadsPerProviderPerHour) {
 }

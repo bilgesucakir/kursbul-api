@@ -479,7 +479,7 @@ Push and email are **sent** from these (an outbox-style job), with retries. Old 
 | Table | Columns |
 |---|---|
 | `plan` | id, code (`DEFAULT`, `STARTER`, `PRO`, `FREE_PERIOD`; V25), name, active |
-| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`, `STUDENT_MANAGEMENT`, `ATTENDANCE`, `DUES`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`, V29 added `STUDENT_MANAGEMENT`, V31 added `ATTENDANCE`, V33 added `DUES`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
+| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`, `STUDENT_MANAGEMENT`, `ATTENDANCE`, `DUES`, `EQUIPMENT`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`, V29 added `STUDENT_MANAGEMENT`, V31 added `ATTENDANCE`, V33 added `DUES`, V34 added `EQUIPMENT`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
 
 - One `EntitlementService.check(providerId, feature)` used by every gated endpoint.
 - V1 seeded one `DEFAULT` plan with everything enabled. V25 seeds `STARTER`, `PRO` and `FREE_PERIOD` (numbers: [27-api-membership.md](27-api-membership.md); open points are placeholders until Q54 is closed).
@@ -506,6 +506,15 @@ One student of a yoklama. session_id (FK, cascade), student_id (FK, cascade), pr
 
 ### `dues_payment` (V33, doc 33)
 One aidat record: "this student paid this period of this course" (Kursbul only records). id, course_id (FK, cascade), student_id (FK, cascade), billing_period (snapshot of the course billing period: `ONE_TIME` / `MONTHLY` / `PER_TERM` / `YEARLY` / `PER_SESSION`), period_start (date; month start, 12 month start, term start or lesson date; `2000-01-01` for `ONE_TIME`, shown as no period), period_label (varchar 60, terms only), amount and prefill_amount (numeric 10,2, above 0, at most 1 000 000), different_amount_entered (computed by the server), paid_on, note (varchar 500, the kurum's own text), status (`RECORDED` / `CANCELLED`), cancel_reason, cancelled_at, cancelled_by, recorded_by, updated_by (FK account, SET NULL), created_at, updated_at, version. Check: cancelled = reason and time set. **Unique partial index (student_id, course_id, billing_period, period_start) where status = 'RECORDED'**. Indexes on (course_id, billing_period, period_start), (course_id, paid_on), (student_id, period_start desc). A record is never deleted by the kurum (cancelled instead); student, course and provider deletes cascade.
+
+### `equipment_item` (V34, doc 34)
+One Malzeme tipi of a kurum. id, provider_id (FK, cascade), name (varchar 100, as typed, trimmed), name_key (varchar 100: trimmed, NFC, Turkish lower-case; the only match rule), total_quantity (int, check 0 to 10 000 000), note (varchar 500, nullable), created_by, updated_by (FK account, SET NULL), created_at, updated_at, version. **Unique index (provider_id, name_key).** Rows are locked (`PESSIMISTIC_WRITE`) while the stock changes.
+
+### `equipment_loan` (V34, doc 34)
+Pieces of one item given to one student. id, item_id (FK, cascade), student_id (FK, cascade; the student must belong to the provider of the item, checked by the service), quantity (above 0), returnable (boolean, Q-G), given_on, expected_back_on (null for not-returnable; check not before given_on), returned_quantity, lost_quantity, damaged_quantity (checks: returned between 0 and quantity, lost and damaged not above returned; all 0 for a not-returnable loan), returned_on and return_condition (`SAGLAM` / `HASARLI` / `KAYIP`; the latest return, set together), note (varchar 500), recorded_by, returned_by (FK account, SET NULL), created_at, updated_at, version. Open = returnable and returned_quantity below quantity. Partial indexes for open loans per item and per student and for the overdue list.
+
+### `equipment_adjustment` (V34, doc 34)
+Why a total changed. id, item_id (FK, cascade), delta (int, not 0), total_after (int), reason (`PURCHASED`, `EXCEL_IMPORT`, `LOST`, `DAMAGED`, `COUNT_CORRECTION`, `GIVEN_AWAY`, `LOST_ON_RETURN`), adjusted_on, note (varchar 500), loan_id (FK, SET NULL: a deleted student's loan goes, the adjustment stays), created_by (FK account, SET NULL), created_at.
 
 ### `admin_two_factor`, `admin_recovery_code` (V28)
 
