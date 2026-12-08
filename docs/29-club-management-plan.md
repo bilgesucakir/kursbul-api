@@ -1,6 +1,6 @@
 # 29: Club management (plan; M1, M3, M4, M6 API parts built)
 
-> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); M4 (Aidat takibi, API part) built 2026-12-07, see [doc 33](33-api-dues.md); M3 (Yoklama, API part) built 2026-12-07, see [doc 32](32-api-attendance.md); M6 (course join codes, API part) built 2026-12-07, see [doc 31](31-api-course-joins.md); the other steps are plans (2026-12-07). All open questions answered the same day, Q-R included (section 10). PRO plan features (section 9).** A new requirement from outside the
+> **Status: M1 (students and enrolments) built 2026-12-07, see [doc 30](30-api-students.md); M4 (Aidat takibi, API part) built 2026-12-07, see [doc 33](33-api-dues.md); M3 (Yoklama, API part) built 2026-12-07, see [doc 32](32-api-attendance.md); M6 (course join codes, API part) built 2026-12-07, see [doc 31](31-api-course-joins.md); the other steps are plans (2026-12-07). All open questions answered (Q-A to Q-S, Q-D on 2026-12-08; section 10). Nothing open. PRO plan features (section 9).** A new requirement from outside the
 > owner: kurums should be able to run their day-to-day student work in Kursbul, not only find students. Four features:
 > **Öğrenci listesi** (all students, also those who did not apply through Kursbul), **Aidat takibi** (who paid this
 > month), **Yoklama** (attendance) and **Malzeme takibi** (equipment given out and taken back). Plus: telling the veli
@@ -194,6 +194,8 @@ and attendance rates.
 
 > **Owner decisions 2026-12-07:** **no Excel upload for students** (Q-P: students join with the course code, section 7.2;
 > hand entry "Öğrenci ekle" stays for single cases). **The Malzeme listesi needs both: hand entry and Excel upload.**
+> **Q-D decided 2026-12-08:** the upload accepts **`.xlsx` and `.csv`** with the same columns; a row
+> whose Malzeme tipi already exists is pre-set to **add its Adet to the stock** (the kurum can switch the row to skip).
 
 1. **Download the template** (`.xlsx`, also `.csv`) from the Malzeme page. Row 1 = the column headings (Turkish, or
    English in the English template), row 2 = an example row, a second sheet "Açıklama" explaining the columns.
@@ -206,11 +208,51 @@ and attendance rates.
 | Not | | metin | Siyah, logolu |
 
 3. **Upload → check → preview.** The API reads the file and answers row by row: ✅ ready (new type), ⚠️ the type already
-   exists (choose: **add to its quantity** or skip), ❌ error with the reason ("Satır 7: adet bir sayı değil"). Nothing is
+   exists (pre-set to **add to its quantity**, e.g. 50 + 20 = 70; the kurum can switch it to skip; types match only
+   when the name is the same, ignoring upper and lower case only, Turkish-aware: "Çanta" = "çanta", "İp" = "ip";
+   spaces at the start and end of a cell are dropped, nothing else is changed, so "Antrenman çantası" and "Antrenman
+   çantaları" are two types), ❌ error with the reason ("Satır 7: adet bir sayı değil"). Nothing is
    saved yet.
-4. The kurum fixes the file or unticks rows and presses **İçe aktar**. All ready rows are saved in one transaction (each
-   new type or added quantity is a stock change with the reason "Excel'den yüklendi", section 8).
-- **Hand entry**: "Malzeme ekle" with the same fields and checks.
+4. **Confirm with a summary** (owner decision 2026-12-08). Before anything is saved, the page states in plain words
+   what will happen, then asks:
+
+   ```
+   Dosyada 12 satır bulundu.
+
+   3 yeni malzeme tipi eklenecek:
+     Antrenman çantası (50), Kaval çorap (100), Su matarası (40)
+   2 malzemenin adedi artacak:
+     Forma: 30 → 50
+     Top: 12 → 20
+   1 satır atlanacak (siz atladınız): Krampon
+   1 satırda hata var, içe aktarılmayacak:
+     Satır 7: Adet bir sayı değil.
+
+   Bu değişiklikleri onaylıyor musunuz?
+   [Evet, içe aktar]   [Hayır, vazgeç]
+
+   Malzemeleri elle girmeyi mi tercih edersiniz? Elle ekleyin
+   ```
+
+   - **Evet, içe aktar** saves all ready rows in one transaction (each new type or added quantity is a stock change with
+     the reason "Excel'den yüklendi", section 8) and shows the same summary as done ("3 malzeme tipi eklendi, 2 malzemenin
+     adedi artırıldı").
+   - **Hayır, vazgeç** saves nothing and goes back to the upload page.
+   - **Elle ekleyin** is a link to the hand-entry form ("Malzeme ekle"). It is shown on the upload page and on this
+     summary, so a kurum that prefers typing never has to use a file.
+   - Rows with errors never block the others; the summary lists them so the kurum can fix the file and upload it again.
+     If every row has an error, there is no "Evet" button, only the error list, "Dosyayı düzeltip yeniden yükleyin" and the
+     hand-entry link.
+   - The summary is computed from the stock at the moment of the check. If the stock changed before "Evet" (someone
+     gave out or added equipment meanwhile), the API recalculates and asks again rather than saving numbers the kurum
+     did not see.
+- **Hand entry** (owner decision 2026-12-08), two cases with the same fields and checks:
+  1. **Malzeme ekle** (new type): Malzeme tipi, Adet, Not. If the typed name already exists (same matching as the upload),
+     the form says "Bu malzeme zaten var (Forma, 30 adet). Adedini artırmak ister misiniz?" and switches to case 2
+     instead of creating a second type.
+  2. **Adet artır** (existing type): on each row of the Malzeme list. The form shows the current count and asks how many
+     to add: "Forma: 30 adet. Kaç adet eklensin? [20] → Yeni toplam: 50". Optional note; saved as a stock change with the
+     reason "Satın alındı" (section 8.1), so the history explains every increase.
 - **Limits:** e.g. 500 rows and 1 MB per file, a rate limit per kurum.
 - **Security (new attack surface):** parsing uploaded `.xlsx` with Apache POI (already a dependency, doc 24, but only for
   writing): streaming reader, POI's zip-bomb limits (`ZipSecureFile`), no formulas evaluated (cached values only), no
@@ -318,10 +360,12 @@ Kursbul does not know what a kurum's equipment is, so there is **no fixed list o
 Malzeme                                                    [Malzeme ekle] [Excel'den yükle]
 ──────────────────────────────────────────────────────────────────────────────────────────
 Malzeme tipi            Toplam   Öğrencilerde   Depoda
-Antrenman çantası          50          32          18      [Ver] [Geri al]
-Krampon 38 numara          12           4           8      [Ver] [Geri al]
+Antrenman çantası          50          32          18      [Ver] [Geri al] [Adet artır]
+Krampon 38 numara          12           4           8      [Ver] [Geri al] [Adet artır]
 ──────────────────────────────────────────────────────────────────────────────────────────
 ```
+
+- **Adet artır**: add to an existing type by hand (section 6 "Hand entry", case 2), e.g. new bags bought: 50 → 70.
 
 - **Ver** (give): pick one or more students (or a whole course) and the quantity each. Recorded as "verildi: Ece Yılmaz,
   1 adet, 7 Aralık 2026".
@@ -357,7 +401,7 @@ Krampon 38 numara          12           4           8      [Ver] [Geri al]
 | Q-A | ✅ **Decided 2026-12-07:** full birth date required | – |
 | Q-B | ✅ **Decided 2026-12-07:** hand-entered and code-joined students count toward course capacity | – |
 | Q-C | ✅ **Decided 2026-12-07:** period follows the course billing period (aylık / yıllık / dönemlik / ders başı / tek seferlik); "paid" only when recorded; optional first aidat period per student; amount pre-filled with the course amount, "Farklı tutar gir" (decimal) sets `differentAmountEntered` (section 4.1) | – |
-| Q-D | Open, only for the Malzeme Excel: `.xlsx` and `.csv` both (suggested) | – |
+| Q-D | ✅ **Decided 2026-12-08:** the Malzeme upload accepts `.xlsx` and `.csv` (same template and columns); an existing Malzeme tipi is pre-set to add the Adet to the stock, the kurum can switch the row to skip (section 6) | – |
 | Q-E | ✅ **Decided 2026-12-07:** giving the code to the veli is the kurum's job; Kursbul sends no email or SMS invitations; notifications only to linked accounts | – |
 | Q-F | ✅ **Decided 2026-12-07:** no health information on students | – |
 | Q-G | ✅ **Decided 2026-12-07:** each give-out is "Geri alınacak" or "Geri alınmayacak" | – |
