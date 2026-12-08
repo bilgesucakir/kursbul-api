@@ -97,6 +97,7 @@ Use one for `JWT_SECRET`, one for `TOKEN_PEPPER`, one for `ENCRYPTION_KEY` (this
 
 ## 8. Good to know
 
+- **Memory (2026-12-08):** the Starter instance has 512 MB. `JAVA_OPTS` (render.yaml and Dockerfile) caps the heap at 160 MB and the other JVM areas so the process stays near 410 MB. If Render ever mails "exceeded its memory limits", check Metrics → Memory first; raise `-Xmx` only together with a bigger plan. A value typed for `JAVA_OPTS` in the dashboard overrides render.yaml.
 - Rate limits are kept in memory, so run **one instance only** (do not scale out) until they move to a shared store.
 - Swagger is off; only `/actuator/health` is exposed (no details).
 - To roll back a bad deploy: service → **Events/Deploys** → pick an earlier deploy → **Rollback** **(check)**. Database migrations are not rolled back.
