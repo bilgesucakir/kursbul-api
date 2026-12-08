@@ -40,6 +40,11 @@ public final class ExportNames {
         return "kursbul-" + (courseName == null ? "" : slug(courseName) + "-") + "aidat-" + from + (to.equals(from) ? "" : "-" + to) + ".xlsx";
     }
 
+    /** The equipment file of a provider (who holds what and the stock list). */
+    public static String equipment(LocalDate day) {
+        return "kursbul-malzeme-" + day + ".xlsx";
+    }
+
     public static String stats(LocalDate from, LocalDate to) {
         return "kursbul-istatistikler-" + from + "-" + to + ".xlsx";
     }

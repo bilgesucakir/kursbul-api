@@ -1,0 +1,21 @@
+meta {
+  name: Delete item
+  type: http
+  seq: 14
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Only when nothing was ever given out. Errors: 409 EQUIPMENT_HAS_LOANS. Needs EQUIPMENT.
+}

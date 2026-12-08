@@ -33,7 +33,7 @@ public class GlobalExceptionHandler {
         if (ex.getRetryAfterSeconds() != null) {
             builder.header(HttpHeaders.RETRY_AFTER, String.valueOf(ex.getRetryAfterSeconds()));
         }
-        return builder.body(new ApiError(ex.getCode(), ex.getMessage()));
+        return builder.body(new ApiError(ex.getCode(), ex.getMessage(), ex.getDetails()));
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HandlerMethodValidationException.class, ConstraintViolationException.class})

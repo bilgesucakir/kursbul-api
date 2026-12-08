@@ -1,0 +1,25 @@
+meta {
+  name: Increase quantity
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}/increase
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"quantity":20,"note":"Yeni sipariş"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Adet artır (reason PURCHASED). Answers oldTotal, newTotal and the item. Errors: 400 EQUIPMENT_TOTAL_TOO_LARGE.
+}

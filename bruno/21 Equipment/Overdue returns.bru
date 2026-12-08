@@ -1,0 +1,21 @@
+meta {
+  name: Overdue returns
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/overdue
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Open returnable loans whose expectedBackOn has passed.
+}

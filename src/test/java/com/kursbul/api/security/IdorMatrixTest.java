@@ -45,6 +45,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * students (M1, doc 30)  providers/{p}/students GET,POST . ?courseId= GET . /{student} GET,PUT,DELETE . /{student}/status POST . /{student}/enrolments POST . /{student}/enrolments/{enrolment}/end POST . /{student}/enrolments/{enrolment} PUT
  * attendance (M3, doc 32)  providers/{p}/courses/{course}/attendance/roster GET . /attendance GET,POST . /attendance/{session} GET,PUT,DELETE . /attendance/export GET
  * dues (M4, doc 33)  providers/{p}/courses/{course}/dues GET,POST . /dues/bulk POST . /dues/multi-period POST . /dues/{dues} GET,PUT . /dues/{dues}/cancel POST . /dues/export GET . providers/{p}/dues/export GET . /dues/totals GET . /students/{student}/dues GET
+ * equipment (M5 + M2, doc 34)  providers/{p}/equipment GET,POST . /{item} GET,PUT,DELETE . /{item}/increase,adjustments POST . /{item}/history GET . /{item}/loans GET,POST . /{item}/loans/course POST . /{item}/loans/{loan}/return POST . /overdue GET . /export GET . /import/template GET . /import/check POST (multipart) . /import/confirm POST . providers/{p}/students/{student}/equipment GET
  * course joins (M6, doc 31)  providers/{p}/courses/{course}/join-code GET,PUT . /join-code/renew POST . providers/{p}/course-joins GET . ?courseId= GET . /count GET . /{join} GET . /{join}/accept,reject POST .
  *                        accounts/{a}/course-joins POST,GET . /lookup POST . /{join} GET . /{join}/withdraw POST
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
@@ -1699,6 +1700,195 @@ class IdorMatrixTest extends ProviderTestBase {
         assertThat(send(staff1.token(), "GET", base + "/courses/" + duesCourseP1 + "/dues/" + duesP1, null).getResponse().getStatus()).isEqualTo(200);
         assertThat(send(staff1.token(), "GET", base + "/students/" + studentP1 + "/dues", null).getResponse().getStatus()).isEqualTo(200);
         assertThat(send(staff1.token(), "GET", base + "/dues/totals", null).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    // ---------------------------------------------------------------- equipment (M5 + M2, doc 34)
+
+    private static final String EQUIPMENT_NOTE = "EquipSecretNote";
+    private String equipItemP1;
+    private String equipItemP1Other;
+    private String equipLoanP1;
+    private String equipLoanP1Other;
+    private String equipItemP2;
+    private String equipLoanP2;
+
+    private String equipItem(Prov p, String name) throws Exception {
+        return read(created(p.owner(), "/api/v1/providers/" + p.id() + "/equipment",
+                "{\"name\":\"" + name + "\",\"quantity\":10,\"note\":\"" + EQUIPMENT_NOTE + "\"}"), "$.id");
+    }
+
+    private String equipLoan(Prov p, String item, String student) throws Exception {
+        return read(created(p.owner(), "/api/v1/providers/" + p.id() + "/equipment/" + item + "/loans",
+                "{\"returnable\":true,\"note\":\"" + EQUIPMENT_NOTE + "\",\"students\":[{\"studentId\":\"" + student + "\",\"quantity\":1}]}"), "$.loans[0].id");
+    }
+
+    private void ensureEquipment() throws Exception {
+        if (equipItemP1 != null) {
+            return;
+        }
+        ensureStudents();
+        equipItemP1 = equipItem(p1, "EquipOne");
+        equipItemP1Other = equipItem(p1, "EquipOneOther");
+        equipItemP2 = equipItem(p2, "EquipTwo");
+        equipLoanP1 = equipLoan(p1, equipItemP1, studentP1);
+        equipLoanP1Other = equipLoan(p1, equipItemP1Other, studentP1);
+        equipLoanP2 = equipLoan(p2, equipItemP2, studentP2);
+    }
+
+    private List<Route> equipmentRoutes() {
+        String e = "/api/v1/providers/{p}/equipment";
+        return List.of(
+                new Route("GET equipment list", "GET", e, null),
+                new Route("POST equipment", "POST", e, "{\"name\":\"IdorNew\",\"quantity\":1}"),
+                new Route("GET equipment", "GET", e + "/{item}", null, true),
+                new Route("PUT equipment", "PUT", e + "/{item}", "{\"version\":0,\"name\":\"Hacked\"}", true),
+                new Route("DELETE equipment", "DELETE", e + "/{item}", null, true),
+                new Route("POST equipment increase", "POST", e + "/{item}/increase", "{\"quantity\":1}", true),
+                new Route("POST equipment adjustments", "POST", e + "/{item}/adjustments", "{\"delta\":-1,\"reason\":\"LOST\"}", true),
+                new Route("GET equipment history", "GET", e + "/{item}/history", null, true),
+                new Route("GET equipment loans", "GET", e + "/{item}/loans", null, true),
+                new Route("POST equipment give", "POST", e + "/{item}/loans",
+                        "{\"returnable\":true,\"students\":[{\"studentId\":\"{student}\",\"quantity\":1}]}", true),
+                new Route("POST equipment give course", "POST", e + "/{item}/loans/course",
+                        "{\"courseId\":\"" + UUID.randomUUID() + "\",\"quantity\":1,\"returnable\":true}", true),
+                new Route("POST equipment return", "POST", e + "/{item}/loans/{loan}/return", "{\"quantity\":1,\"condition\":\"SAGLAM\"}", true),
+                new Route("GET equipment overdue", "GET", e + "/overdue", null),
+                new Route("GET student equipment", "GET", "/api/v1/providers/{p}/students/{student}/equipment", null, true),
+                new Route("GET equipment export", "GET", e + "/export?acknowledgeKvkk=true", null),
+                new Route("GET equipment template", "GET", e + "/import/template", null),
+                new Route("POST equipment import confirm", "POST", e + "/import/confirm",
+                        "{\"checkToken\":\"x\",\"rows\":[{\"line\":2,\"name\":\"IdorNew\",\"quantity\":1,\"skip\":false}]}"));
+    }
+
+    private static String equipUrl(String path, String provider, String item, String loan, String student) {
+        return path.replace("{p}", provider).replace("{item}", item).replace("{loan}", loan).replace("{student}", student);
+    }
+
+    private static Route equipRoute(Route r, String provider, String item, String loan, String student) {
+        return new Route(r.name(), r.method(), r.path(), r.body() == null ? null : equipUrl(r.body(), provider, item, loan, student), r.child());
+    }
+
+    private String equipmentSnapshot(Prov p) {
+        return agg("select string_agg(to_jsonb(i)::text, '|' order by i.id) from equipment_item i where i.provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(l)::text, '|' order by l.id) from equipment_loan l join equipment_item i on i.id = l.item_id where i.provider_id = ?::uuid", p.id())
+                + agg("select string_agg(to_jsonb(a)::text, '|' order by a.id) from equipment_adjustment a join equipment_item i on i.id = a.item_id where i.provider_id = ?::uuid", p.id());
+    }
+
+    private MvcResult sendCheck(String token, Prov p) throws Exception {
+        org.springframework.mock.web.MockMultipartFile file = new org.springframework.mock.web.MockMultipartFile("file", "a.csv", "text/csv",
+                "Malzeme tipi;Adet\nIdorNew;1\n".getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        var b = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart("/api/v1/providers/" + p.id() + "/equipment/import/check").file(file);
+        if (token != null) {
+            b.header("Authorization", "Bearer " + token);
+        }
+        return mvc.perform(b).andReturn();
+    }
+
+    @Test
+    void equipmentRoutesOnAForeignProviderIdAreRefusedForEveryoneButTheOwnTeam() throws Exception {
+        ensureEquipment();
+        String before1 = equipmentSnapshot(p1);
+        String before2 = equipmentSnapshot(p2);
+        Set<String> secrets2 = Set.of(STUDENT_SECRET + "Two", "Twofirst", EQUIPMENT_NOTE, "EquipTwo");
+        Set<String> secrets1 = Set.of(STUDENT_SECRET + "One", "Onefirst", EQUIPMENT_NOTE, "EquipOne");
+        List<String> problems = new ArrayList<>();
+        for (Route r0 : equipmentRoutes()) {
+            Route r2 = equipRoute(r0, p2.id(), equipItemP2, equipLoanP2, studentP2);
+            String u2 = equipUrl(r0.path(), p2.id(), equipItemP2, equipLoanP2, studentP2);
+            expect(problems, "owner1", r2, u2, p1.owner().token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "staff1", r2, u2, staff1.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "userA", r2, u2, userA.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "admin", r2, u2, admin.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "owner2", equipRoute(r0, p1.id(), equipItemP1, equipLoanP1, studentP1), equipUrl(r0.path(), p1.id(), equipItemP1, equipLoanP1, studentP1),
+                    p2.owner().token(), 403, "FORBIDDEN", secrets1);
+        }
+        // The upload check (multipart) is refused the same way.
+        for (String[] who : List.of(new String[] {"owner1", p1.owner().token()}, new String[] {"staff1", staff1.token()}, new String[] {"userA", userA.token()},
+                new String[] {"admin", admin.token()})) {
+            int status = sendCheck(who[1], p2).getResponse().getStatus();
+            if (status != 403) {
+                problems.add(who[0] + " -> POST equipment import check: expected 403 but got " + status);
+            }
+        }
+        if (sendCheck(p2.owner().token(), p1).getResponse().getStatus() != 403) {
+            problems.add("owner2 -> POST equipment import check on P1: expected 403");
+        }
+        assertThat(problems).isEmpty();
+        assertThat(equipmentSnapshot(p1)).isEqualTo(before1);
+        assertThat(equipmentSnapshot(p2)).isEqualTo(before2);
+    }
+
+    @Test
+    void myProviderIdWithAForeignItemLoanOrStudentIsA404AndTheOtherSideIsUntouched() throws Exception {
+        ensureEquipment();
+        String before1 = equipmentSnapshot(p1);
+        String before2 = equipmentSnapshot(p2);
+        Set<String> secrets2 = Set.of(STUDENT_SECRET + "Two", "Twofirst", EQUIPMENT_NOTE, "EquipTwo");
+        String courseP2 = jdbc.queryForObject("select id::text from course where provider_id = ?::uuid limit 1", String.class, p2.id());
+        List<String> problems = new ArrayList<>();
+        int itemRoutes = 0;
+        for (Route r0 : equipmentRoutes()) {
+            if (r0.path().contains("{item}")) {
+                itemRoutes++;
+                // P1's path with P2's item, and with an unknown id.
+                for (String item : List.of(equipItemP2, UUID.randomUUID().toString())) {
+                    Route r = equipRoute(r0, p1.id(), item, equipLoanP2, studentP1);
+                    String url = equipUrl(r0.path(), p1.id(), item, equipLoanP2, studentP1);
+                    expect(problems, "owner1 (foreign item)", r, url, p1.owner().token(), 404, "EQUIPMENT_NOT_FOUND", secrets2);
+                    expect(problems, "staff1 (foreign item)", r, url, staff1.token(), 404, "EQUIPMENT_NOT_FOUND", secrets2);
+                }
+            }
+            if (r0.path().contains("{loan}")) {
+                // My item with the other provider's loan, with the loan of my other item, and with an unknown id.
+                for (String loan : List.of(equipLoanP2, equipLoanP1Other, UUID.randomUUID().toString())) {
+                    Route r = equipRoute(r0, p1.id(), equipItemP1, loan, studentP1);
+                    String url = equipUrl(r0.path(), p1.id(), equipItemP1, loan, studentP1);
+                    expect(problems, "owner1 (foreign loan)", r, url, p1.owner().token(), 404, "EQUIPMENT_LOAN_NOT_FOUND", secrets2);
+                    expect(problems, "staff1 (foreign loan)", r, url, staff1.token(), 404, "EQUIPMENT_LOAN_NOT_FOUND", secrets2);
+                }
+            }
+            if (r0.name().equals("GET student equipment")) {
+                Route r = equipRoute(r0, p1.id(), equipItemP1, equipLoanP1, studentP2);
+                String url = equipUrl(r0.path(), p1.id(), equipItemP1, equipLoanP1, studentP2);
+                expect(problems, "owner1 (foreign student)", r, url, p1.owner().token(), 404, "STUDENT_NOT_FOUND", secrets2);
+                expect(problems, "staff1 (foreign student)", r, url, staff1.token(), 404, "STUDENT_NOT_FOUND", secrets2);
+            }
+            if (r0.name().equals("POST equipment give")) {
+                // My item, another provider's student in the body: the same answer as an unknown student.
+                Route r = equipRoute(r0, p1.id(), equipItemP1, equipLoanP1, studentP2);
+                String url = equipUrl(r0.path(), p1.id(), equipItemP1, equipLoanP1, studentP2);
+                expect(problems, "owner1 (foreign student in body)", r, url, p1.owner().token(), 404, "STUDENT_NOT_FOUND", secrets2);
+            }
+            if (r0.name().equals("POST equipment give course")) {
+                // The course of another provider.
+                Route r = new Route(r0.name(), r0.method(), r0.path(), "{\"courseId\":\"" + courseP2 + "\",\"quantity\":1,\"returnable\":true}", true);
+                String url = equipUrl(r0.path(), p1.id(), equipItemP1, equipLoanP1, studentP1);
+                expect(problems, "owner1 (foreign course)", r, url, p1.owner().token(), 404, "COURSE_NOT_FOUND", secrets2);
+            }
+        }
+        assertThat(itemRoutes).isEqualTo(10);
+        assertThat(problems).isEmpty();
+        assertThat(equipmentSnapshot(p1)).isEqualTo(before1);
+        assertThat(equipmentSnapshot(p2)).isEqualTo(before2);
+    }
+
+    @Test
+    void staffReadsAndAnonymousIs401OnEveryEquipmentRoute() throws Exception {
+        ensureEquipment();
+        List<String> problems = new ArrayList<>();
+        for (Route r0 : equipmentRoutes()) {
+            expect(problems, "anonymous", equipRoute(r0, p2.id(), equipItemP2, equipLoanP2, studentP2), equipUrl(r0.path(), p2.id(), equipItemP2, equipLoanP2, studentP2), null,
+                    401, "UNAUTHENTICATED", Set.of(EQUIPMENT_NOTE, "EquipTwo"));
+        }
+        assertThat(sendCheck(null, p2).getResponse().getStatus()).isEqualTo(401);
+        assertThat(problems).isEmpty();
+        // Not vacuous: STAFF of P1 reads the list, one item, the loans, the student's equipment and downloads the template and the export.
+        String base = "/api/v1/providers/" + p1.id();
+        for (String url : List.of(base + "/equipment", base + "/equipment/" + equipItemP1, base + "/equipment/" + equipItemP1 + "/loans", base + "/equipment/overdue",
+                base + "/equipment/" + equipItemP1 + "/history", base + "/students/" + studentP1 + "/equipment", base + "/equipment/import/template",
+                base + "/equipment/export?acknowledgeKvkk=true")) {
+            assertThat(send(staff1.token(), "GET", url, null).getResponse().getStatus()).as(url).isEqualTo(200);
+        }
     }
 
     // ---------------------------------------------------------------- course joins (M6, doc 31)

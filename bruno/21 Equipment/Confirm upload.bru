@@ -1,0 +1,25 @@
+meta {
+  name: Confirm upload
+  type: http
+  seq: 19
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/import/confirm
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"checkToken":"{{checkToken}}","rows":[{"line":2,"name":"Forma","quantity":20,"note":"Yeni sipariş","skip":false},{"line":3,"name":"Antrenman çantası","quantity":50,"note":"Siyah, logolu","skip":false},{"line":4,"name":"Top","quantity":12,"note":null,"skip":true}]}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Saves the rows of the check (rows with skip=true are left out) in one transaction: new types and EXCEL_IMPORT adjustments. Answers createdCount, increasedCount, skippedCount, unchangedCount, addedQuantity. 409 EQUIPMENT_STOCK_CHANGED with details.check (a fresh summary and token) when the stock changed since the check. Errors: 400 EQUIPMENT_NOTHING_TO_IMPORT; 403 PLAN_FEATURE_NOT_INCLUDED.
+}

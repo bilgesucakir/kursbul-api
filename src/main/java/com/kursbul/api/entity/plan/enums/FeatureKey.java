@@ -20,7 +20,9 @@ public enum FeatureKey {
     /** Attendance, Yoklama (doc 32): creating, correcting and deleting a yoklama. Reads and the Excel export (EXPORT_EXCEL) stay open after a downgrade. */
     ATTENDANCE,
     /** Dues, Aidat takibi (doc 33): recording, correcting and cancelling a dues record. Reads and the Excel export (EXPORT_EXCEL) stay open after a downgrade. */
-    DUES;
+    DUES,
+    /** Equipment, Malzeme takibi (doc 34): creating, changing and deleting types, stock changes, giving out, taking back and the upload. Reads, the templates and the Excel export (EXPORT_EXCEL) stay open after a downgrade. */
+    EQUIPMENT;
 
     /** A numeric limit (the others are on / off). */
     public boolean isLimit() {

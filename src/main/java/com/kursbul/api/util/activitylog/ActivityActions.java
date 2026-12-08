@@ -56,6 +56,17 @@ public final class ActivityActions {
     public static final String DUES_CORRECTED = "DUES_CORRECTED";
     public static final String DUES_CANCELLED = "DUES_CANCELLED";
 
+    // Equipment, Malzeme takibi (docs 29 and 34). Target EQUIPMENT_ITEM (PROVIDER for an import). Ids, counts, numbers, enum values and field names only:
+    // never an item name, a student name or a note.
+    public static final String EQUIPMENT_CREATED = "EQUIPMENT_CREATED";
+    public static final String EQUIPMENT_UPDATED = "EQUIPMENT_UPDATED";
+    public static final String EQUIPMENT_DELETED = "EQUIPMENT_DELETED";
+    public static final String EQUIPMENT_QUANTITY_INCREASED = "EQUIPMENT_QUANTITY_INCREASED";
+    public static final String EQUIPMENT_ADJUSTED = "EQUIPMENT_ADJUSTED";
+    public static final String EQUIPMENT_GIVEN = "EQUIPMENT_GIVEN";
+    public static final String EQUIPMENT_RETURNED = "EQUIPMENT_RETURNED";
+    public static final String EQUIPMENT_IMPORTED = "EQUIPMENT_IMPORTED";
+
     // Course join codes and pending joins (docs 29 and 31). Ids, enum values and field names only: never a code, a name, a phone or a reason text.
     public static final String COURSE_JOIN_CODE_CREATED = "COURSE_JOIN_CODE_CREATED";
     public static final String COURSE_JOIN_CODE_UPDATED = "COURSE_JOIN_CODE_UPDATED";
@@ -87,6 +98,8 @@ public final class ActivityActions {
     public static final String EXPORT_ATTENDANCE = "EXPORT_ATTENDANCE";
     /** The aidat Excel of a provider or one course and a date range (doc 33). Target COURSE (one course) or PROVIDER; details: from, to, rowCount. */
     public static final String EXPORT_DUES = "EXPORT_DUES";
+    /** The equipment Excel (who holds what, stock list; doc 34). Target PROVIDER; details: openLoans, items. */
+    public static final String EXPORT_EQUIPMENT = "EXPORT_EQUIPMENT";
     /** The monthly summary email job (doc 24). Actor role SYSTEM; the details hold the month and the number of owners mailed. */
     public static final String MONTHLY_SUMMARY_SENT = "MONTHLY_SUMMARY_SENT";
 
@@ -168,6 +181,7 @@ public final class ActivityActions {
     public static final String TARGET_COURSE_JOIN = "COURSE_JOIN";
     public static final String TARGET_ATTENDANCE = "ATTENDANCE_SESSION";
     public static final String TARGET_DUES = "DUES_PAYMENT";
+    public static final String TARGET_EQUIPMENT = "EQUIPMENT_ITEM";
     public static final String TARGET_ANNOUNCEMENT = "ANNOUNCEMENT";
     public static final String TARGET_EVENT = "COURSE_EVENT";
     public static final String TARGET_CONVERSATION = "CONVERSATION";

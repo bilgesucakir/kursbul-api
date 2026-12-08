@@ -1,0 +1,21 @@
+meta {
+  name: Get item
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One item with its numbers and version. Errors: 404 EQUIPMENT_NOT_FOUND.
+}

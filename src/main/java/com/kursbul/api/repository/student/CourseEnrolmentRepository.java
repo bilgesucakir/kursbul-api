@@ -53,4 +53,8 @@ public interface CourseEnrolmentRepository extends JpaRepository<CourseEnrolment
     /** The open enrolments of a page of students, with their courses (no N+1 in the list). */
     @Query("select e from CourseEnrolmentEntity e join fetch e.course where e.student.id in :studentIds and e.endDate is null order by e.startDate, e.id")
     List<CourseEnrolmentEntity> findOpenOf(@Param("studentIds") Collection<UUID> studentIds);
+
+    /** The students with an open enrolment in the course (equipment: "give to a whole course"), each once. */
+    @Query("select distinct e.student from CourseEnrolmentEntity e where e.course.id = :courseId and e.endDate is null")
+    List<com.kursbul.api.entity.student.StudentEntity> findOpenStudents(@Param("courseId") UUID courseId);
 }

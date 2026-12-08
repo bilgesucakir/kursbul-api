@@ -1,0 +1,21 @@
+meta {
+  name: Export equipment xlsx
+  type: http
+  seq: 15
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/export?acknowledgeKvkk=true
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Sheets: Öğrencilerde (who holds what), Stok, Bilgi. acknowledgeKvkk=true is REQUIRED. Needs EXPORT_EXCEL, not EQUIPMENT. Errors: 400 KVKK_ACKNOWLEDGEMENT_REQUIRED.
+}

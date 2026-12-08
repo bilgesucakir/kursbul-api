@@ -254,6 +254,19 @@ public class DataExportServiceImpl implements DataExportService {
                     oneTime ? null : rs.getObject("period_start", java.time.LocalDate.class), rs.getString("period_label"), rs.getBigDecimal("amount"),
                     rs.getBoolean("different_amount_entered"), rs.getObject("paid_on", java.time.LocalDate.class), rs.getString("status")));
         }, accountId);
+        Map<UUID, List<DataExportResponse.StudentEquipment>> equipmentOf = new LinkedHashMap<>();
+        jdbc.query("""
+                select l.id, l.student_id, i.name as item_name, l.quantity, l.returnable, l.given_on, l.expected_back_on, l.returned_quantity,
+                       l.lost_quantity, l.damaged_quantity, l.returned_on, l.return_condition
+                from equipment_loan l join equipment_item i on i.id = l.item_id join student s on s.id = l.student_id
+                where s.linked_account_id = ? order by l.given_on, l.id
+                """, rs -> {
+            equipmentOf.computeIfAbsent(rs.getObject("student_id", UUID.class), k -> new ArrayList<>()).add(new DataExportResponse.StudentEquipment(
+                    rs.getObject("id", UUID.class), rs.getString("item_name"), rs.getInt("quantity"), rs.getBoolean("returnable"),
+                    rs.getObject("given_on", java.time.LocalDate.class), rs.getObject("expected_back_on", java.time.LocalDate.class),
+                    rs.getInt("returned_quantity"), rs.getInt("lost_quantity"), rs.getInt("damaged_quantity"),
+                    rs.getObject("returned_on", java.time.LocalDate.class), rs.getString("return_condition")));
+        }, accountId);
         return jdbc.query("""
                 select s.*, p.name as provider_name from student s join provider p on p.id = s.provider_id
                 where s.linked_account_id = ? order by s.created_at, s.id
@@ -263,7 +276,7 @@ public class DataExportServiceImpl implements DataExportService {
                 rs.getString("guardian_email"), rs.getString("guardian_relationship"), rs.getString("student_phone"), rs.getString("student_email"),
                 rs.getString("status"), rs.getString("source"), rs.getBoolean("applied_via_app"), instant(rs, "created_at"),
                 byStudent.getOrDefault(rs.getObject("id", UUID.class), List.of()), attendanceOf.getOrDefault(rs.getObject("id", UUID.class), List.of()),
-                duesOf.getOrDefault(rs.getObject("id", UUID.class), List.of())),
+                duesOf.getOrDefault(rs.getObject("id", UUID.class), List.of()), equipmentOf.getOrDefault(rs.getObject("id", UUID.class), List.of())),
                 accountId);
     }
 

@@ -1,0 +1,25 @@
+meta {
+  name: Give out to a course
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/{{itemId}}/loans/course
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"courseId":"{{courseId}}","quantity":1,"returnable":true}
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  The same quantity to every student with an open enrolment in the course. Errors: 400 EQUIPMENT_COURSE_HAS_NO_STUDENTS; 404 COURSE_NOT_FOUND; 409 EQUIPMENT_NOT_AVAILABLE.
+}

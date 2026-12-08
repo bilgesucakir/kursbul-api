@@ -1,0 +1,29 @@
+meta {
+  name: Create item
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"name":"Forma","quantity":30,"note":"Kırmızı"}
+}
+
+script:post-response {
+  if (res.status === 201) { bru.setVar("itemId", res.body.id); }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Creates a Malzeme tipi. The name matches by trimmed, Turkish lower-case key (Forma = forma = " FORMA "). A duplicate gives 409 EQUIPMENT_ALREADY_EXISTS with details.existing {id, name, totalQuantity}. Needs EQUIPMENT. Errors: 400 EQUIPMENT_NAME_INVALID, EQUIPMENT_NOTE_INVALID, VALIDATION_FAILED; 403 PLAN_FEATURE_NOT_INCLUDED. Sets itemId.
+}
