@@ -1,0 +1,25 @@
+meta {
+  name: Record several periods
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/multi-period
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"studentId":"{{studentId}}","periods":["2026-10-01","2026-11-01","2026-12-01"],"paidOn":"2026-10-01","note":"peşin"}
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  One student paid several periods at once: one record per period, a shared paid-on date and note, each with its own pre-fill (or the shared amount). All or nothing, at most 36 periods. Needs DUES. Errors: 400 DUES_DUPLICATE_PERIOD, STUDENT_NOT_ENROLLED, DUES_PERIOD_INVALID; 403 PLAN_FEATURE_NOT_INCLUDED; 409 DUES_ALREADY_RECORDED.
+}

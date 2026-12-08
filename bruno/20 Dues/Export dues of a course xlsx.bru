@@ -1,0 +1,27 @@
+meta {
+  name: Export dues of a course xlsx
+  type: http
+  seq: 11
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/export
+  body: none
+  auth: inherit
+}
+
+params:query {
+  from: 2026-11-01
+  to: 2026-11-30
+  acknowledgeKvkk: true
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The same file for one course. Errors: as the provider-wide export, plus 404 COURSE_NOT_FOUND.
+}

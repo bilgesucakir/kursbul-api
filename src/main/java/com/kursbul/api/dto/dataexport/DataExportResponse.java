@@ -124,7 +124,7 @@ public record DataExportResponse(
     public record LinkedStudent(UUID id, UUID providerId, String providerName, String firstName, String lastName, LocalDate birthDate, String gender,
                                 Short schoolGrade, String guardianFirstName, String guardianLastName, String guardianPhone, String guardianEmail,
                                 String guardianRelationship, String studentPhone, String studentEmail, String status, String source,
-                                boolean appliedViaApp, Instant createdAt, List<StudentEnrolment> enrolments, List<StudentAttendance> attendance) {
+                                boolean appliedViaApp, Instant createdAt, List<StudentEnrolment> enrolments, List<StudentAttendance> attendance, List<StudentDues> dues) {
     }
 
     /**
@@ -132,6 +132,15 @@ public record DataExportResponse(
      * row is left out, like the private student note (the kurum is the data controller; ask the kurum).
      */
     public record StudentAttendance(UUID sessionId, UUID courseId, String courseName, Instant heldAt, boolean present) {
+    }
+
+    /**
+     * One aidat record of a {@link LinkedStudent} (doc 33): which course, which period (null start for a one-time course), the amount, whether it differs
+     * from the pre-fill, the payment date and the status (RECORDED or CANCELLED). The kurum's note and the cancel reason are left out, like the other
+     * private kurum notes (the kurum is the data controller; ask the kurum).
+     */
+    public record StudentDues(UUID id, UUID courseId, String courseName, String billingPeriod, LocalDate periodStart, String periodLabel,
+                              java.math.BigDecimal amount, boolean differentAmountEntered, LocalDate paidOn, String status) {
     }
 
     /** One course of a {@link LinkedStudent}; {@code endDate} null = still enrolled. */

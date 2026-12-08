@@ -12,6 +12,7 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import org.hibernate.annotations.CreationTimestamp;
@@ -53,6 +54,10 @@ public class CourseEnrolmentEntity extends UuidEntity {
 
     @Column(name = "first_dues_period_start")
     private LocalDate firstDuesPeriodStart;
+
+    /** The student's own aidat amount (doc 33, Q-R); null = the course's regular price. Set and removed by the kurum, never by a request of the student. */
+    @Column(name = "personal_amount", precision = 10, scale = 2)
+    private BigDecimal personalAmount;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -116,6 +121,14 @@ public class CourseEnrolmentEntity extends UuidEntity {
 
     public void setFirstDuesPeriodStart(LocalDate firstDuesPeriodStart) {
         this.firstDuesPeriodStart = firstDuesPeriodStart;
+    }
+
+    public BigDecimal getPersonalAmount() {
+        return personalAmount;
+    }
+
+    public void setPersonalAmount(BigDecimal personalAmount) {
+        this.personalAmount = personalAmount;
     }
 
     public Instant getCreatedAt() {

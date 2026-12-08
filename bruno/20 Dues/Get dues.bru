@@ -1,0 +1,21 @@
+meta {
+  name: Get dues
+  type: http
+  seq: 5
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/{{duesId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  One record, also a cancelled one. Errors: 404 COURSE_NOT_FOUND, DUES_NOT_FOUND.
+}

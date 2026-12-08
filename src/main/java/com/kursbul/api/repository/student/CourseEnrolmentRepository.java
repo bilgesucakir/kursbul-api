@@ -40,6 +40,16 @@ public interface CourseEnrolmentRepository extends JpaRepository<CourseEnrolment
             + "and e.student.linkedAccount.status = com.kursbul.api.entity.account.enums.AccountStatus.ACTIVE")
     List<UUID> findOpenLinkedAccountIds(@Param("courseId") UUID courseId);
 
+    /** The enrolments of a course whose start is on or before {@code startBefore} and that have no end or end on or after {@code endAfter}, with their students (dues: a superset, the service narrows it per period). */
+    @EntityGraph(attributePaths = {"student"})
+    @Query("select e from CourseEnrolmentEntity e where e.course.id = :courseId and e.startDate <= :startBefore and (e.endDate is null or e.endDate >= :endAfter) order by e.startDate, e.id")
+    List<CourseEnrolmentEntity> findOverlapping(@Param("courseId") UUID courseId, @Param("startBefore") java.time.LocalDate startBefore, @Param("endAfter") java.time.LocalDate endAfter);
+
+    /** All enrolments of some students in one course (dues), newest start first, with the students. */
+    @EntityGraph(attributePaths = {"student"})
+    @Query("select e from CourseEnrolmentEntity e where e.course.id = :courseId and e.student.id in :studentIds order by e.startDate desc, e.id desc")
+    List<CourseEnrolmentEntity> findOfStudents(@Param("courseId") UUID courseId, @Param("studentIds") Collection<UUID> studentIds);
+
     /** The open enrolments of a page of students, with their courses (no N+1 in the list). */
     @Query("select e from CourseEnrolmentEntity e join fetch e.course where e.student.id in :studentIds and e.endDate is null order by e.startDate, e.id")
     List<CourseEnrolmentEntity> findOpenOf(@Param("studentIds") Collection<UUID> studentIds);

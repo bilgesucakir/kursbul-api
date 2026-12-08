@@ -1,0 +1,25 @@
+meta {
+  name: Cancel dues
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/{{duesId}}/cancel
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"version":1,"reason":"yanlış öğrenci"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Cancels a record with a required reason. It stays visible, is not counted as paid, and the period can be recorded again. Needs DUES. Errors: 400 VALIDATION_FAILED (no reason); 409 STALE_VERSION, DUES_CANCELLED; 403 PLAN_FEATURE_NOT_INCLUDED.
+}

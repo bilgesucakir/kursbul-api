@@ -45,7 +45,7 @@ public class StudentMapper {
 
     public EnrolmentResponse enrolment(CourseEnrolmentEntity e) {
         return new EnrolmentResponse(e.getId(), e.getCourse().getId(), e.getCourse().getName(), e.getStartDate(), e.getEndDate(), e.isOpen(),
-                e.getSource(), e.getApplication() == null ? null : e.getApplication().getId(), e.getFirstDuesPeriodStart(), e.getCreatedAt());
+                e.getSource(), e.getApplication() == null ? null : e.getApplication().getId(), e.getFirstDuesPeriodStart(), e.getPersonalAmount(), e.getCreatedAt());
     }
 
     private int age(StudentEntity s) {

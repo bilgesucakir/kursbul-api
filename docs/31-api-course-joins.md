@@ -25,7 +25,7 @@ Same who and same 404 rule (another provider's join is 404 `JOIN_NOT_FOUND`). Re
 | `GET /` filters `courseId` (foreign course 404), `status` (`PENDING`, `ACCEPTED`, `REJECTED`, `WITHDRAWN`, `EXPIRED`; else 400 `INVALID_REQUEST`), `page`, `size` (max 100); newest first | 200 page of `{id, courseId, courseName, status, requesterName, studentFirstName, studentLastName, studentBirthDate, studentAge, studentGender, studentGrade, guardian{firstName, lastName, phone, relationship}, studentId, rejectReason, createdAt, decidedAt, suggestedMatches[]}`. A PENDING join older than 30 days is left out of the `PENDING` filter (it is expired, only the job has not marked it yet) |
 | `GET /count` | 200 `{pending}` for the menu badge (overdue ones not counted) |
 | `GET /{joinId}` | 200 one join with `suggestedMatches` |
-| `POST /{joinId}/accept` `{studentId?}` (body optional) | 200 the join (ACCEPTED, `studentId` set) |
+| `POST /{joinId}/accept` `{studentId?, keepDiscountedPrice?}` (body optional) | 200 the join (ACCEPTED, `studentId` set). `keepDiscountedPrice: true` stores the course's active discounted price as the enrolment's `personalAmount` ([doc 33](33-api-dues.md) section 10); 409 `NO_ACTIVE_DISCOUNT` (and the join stays PENDING) when the course has no active discount |
 | `POST /{joinId}/reject` `{reason?}` (body optional, reason max 500) | 200 the join (REJECTED) |
 
 **Suggested matches** (only for open PENDING joins, at most 10, never a decision): students of the same provider with the same folded first and last name and birth date (`NAME_AND_BIRTH_DATE`), or the same guardian phone (`GUARDIAN_PHONE`), or the requester's email as the student's or guardian's email (`ACCOUNT_EMAIL`). Each: `{studentId, firstName, lastName, birthDate, status, matchedBy[], linkedToAccount, matchable}`. `matchable` is false for a student linked to another account or a PASSIVE one.
@@ -79,7 +79,7 @@ A user is a member of a course space when an **application of the account is ACC
 | 400 | `INVALID_REQUEST` (unknown field, bad status filter), `VALIDATION_FAILED`, `JOIN_CODE_EXPIRY_INVALID`, `JOIN_CODE_EXPIRY_TOO_FAR`, `INVALID_BIRTH_DATE`, `GUARDIAN_REQUIRED`, `GUARDIAN_NOT_ALLOWED`, `GUARDIAN_CONSENT_REQUIRED`, `VERSION_REQUIRED`, `LEGAL_VERSION_OUTDATED`, `AGE_OUT_OF_RANGE`, `GENDER_REQUIRED`, `GENDER_MISMATCH`, `GRADE_REQUIRED`, `GRADE_OUT_OF_RANGE`, `GRADE_EDUCATION_ONLY` |
 | 403 | `FORBIDDEN` (not a manager of the provider, not your own account; admins too), `PLAN_FEATURE_NOT_INCLUDED` (writes of the code, accept, reject; enforcement on) |
 | 404 | `JOIN_CODE_NOT_FOUND` (the generic answer, and a course without a code), `JOIN_NOT_FOUND`, `COURSE_NOT_FOUND`, `STUDENT_NOT_FOUND`, `PROVIDER_NOT_FOUND` |
-| 409 | `DUPLICATE_JOIN`, `ALREADY_ENROLLED`, `ALREADY_APPLIED`, `JOIN_NOT_PENDING`, `COURSE_FULL`, `COURSE_ARCHIVED`, `STUDENT_PASSIVE`, `STUDENT_LINKED_TO_OTHER_ACCOUNT` |
+| 409 | `DUPLICATE_JOIN`, `ALREADY_ENROLLED`, `ALREADY_APPLIED`, `JOIN_NOT_PENDING`, `COURSE_FULL`, `COURSE_ARCHIVED`, `STUDENT_PASSIVE`, `STUDENT_LINKED_TO_OTHER_ACCOUNT`, `NO_ACTIVE_DISCOUNT` (accept with `keepDiscountedPrice`) |
 | 429 | `TOO_MANY_REQUESTS` (code lookups and joins), `JOIN_LIMIT_REACHED` (daily limit) |
 | 503 | `JOIN_CODE_UNAVAILABLE` (no free code found after 20 tries; practically never) |
 

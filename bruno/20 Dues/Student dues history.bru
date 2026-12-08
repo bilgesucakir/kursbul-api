@@ -1,0 +1,26 @@
+meta {
+  name: Student dues history
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}/dues
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 0
+  size: 20
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  A student's records across all courses of the kurum (cancelled ones too), newest period first. Errors: 404 STUDENT_NOT_FOUND.
+}

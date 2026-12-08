@@ -25,6 +25,7 @@ import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.mapper.student.StudentMapper;
 import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.course.CourseRepository;
+import com.kursbul.api.repository.dues.DuesPaymentRepository;
 import com.kursbul.api.repository.student.CourseEnrolmentRepository;
 import com.kursbul.api.repository.student.StudentRepository;
 import com.kursbul.api.security.Caller;
@@ -35,6 +36,7 @@ import com.kursbul.api.service.student.StudentService;
 import com.kursbul.api.util.SortSupport;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.activitylog.ActivityActions;
+import com.kursbul.api.util.dues.DuesRules;
 import com.kursbul.api.util.provider.ProviderSupport;
 import com.kursbul.api.util.student.StudentRules;
 import jakarta.persistence.EntityManager;
@@ -82,9 +84,10 @@ public class StudentServiceImpl implements StudentService {
     private final ActivityLogService activity;
     private final EntityManager em;
     private final Clock clock;
+    private final DuesPaymentRepository dues;
 
     public StudentServiceImpl(StudentRepository students, CourseEnrolmentRepository enrolments, CourseRepository courses,
-                              AccountRepository accounts, ProviderAccess access, EntitlementService entitlements, StudentMapper mapper,
+                              DuesPaymentRepository dues, AccountRepository accounts, ProviderAccess access, EntitlementService entitlements, StudentMapper mapper,
                               ActivityLogService activity, EntityManager em, Clock clock) {
         this.students = students;
         this.enrolments = enrolments;
@@ -96,6 +99,7 @@ public class StudentServiceImpl implements StudentService {
         this.activity = activity;
         this.em = em;
         this.clock = clock;
+        this.dues = dues;
     }
 
     // ---------------------------------------------------------------- read (never gated)
@@ -200,7 +204,7 @@ public class StudentServiceImpl implements StudentService {
         log(providerId, s, ActivityActions.STUDENT_CREATED, created);
         List<CourseEnrolmentEntity> rows = new ArrayList<>();
         for (CourseEntity c : chosen) {
-            rows.add(open(s, c, today, null));
+            rows.add(open(s, c, today, null, null));
             log(providerId, s, ActivityActions.STUDENT_ENROLLED, enrolledDetails(c));
         }
         return mapper.detail(s, rows);
@@ -275,10 +279,16 @@ public class StudentServiceImpl implements StudentService {
             throw new ApiException(HttpStatus.CONFLICT, "STUDENT_NOT_MANUAL", "Only a student the kurum added by hand can be deleted. Make the student passive instead.");
         }
         UUID subject = s.getLinkedAccount() == null ? null : s.getLinkedAccount().getId();
+        long duesRecords = dues.countByStudent_Id(studentId); // the aidat records go with the student (cascade); the log says how many
         students.delete(s);
         students.flush();
+        Map<String, Object> deleted = new LinkedHashMap<>();
+        deleted.put("source", StudentSource.MANUAL.name());
+        if (duesRecords > 0) {
+            deleted.put("duesRecords", duesRecords);
+        }
         activity.record(Caller.accountId(), access.actorRole(providerId), providerId, subject, ActivityActions.STUDENT_DELETED,
-                ActivityActions.TARGET_STUDENT, studentId, Map.of("source", StudentSource.MANUAL.name()));
+                ActivityActions.TARGET_STUDENT, studentId, deleted);
     }
 
     // ---------------------------------------------------------------- enrolments
@@ -304,14 +314,21 @@ public class StudentServiceImpl implements StudentService {
             throw alreadyEnrolled();
         }
         StudentRules.checkCourseFit(c, s, today);
+        // "İndirimli fiyat bu öğrenciye kalsın": the discounted price becomes the personal amount; no active discount = 409, nothing saved.
+        boolean keep = Boolean.TRUE.equals(req.keepDiscountedPrice());
+        java.math.BigDecimal personal = keep ? DuesRules.keptDiscountedPrice(c, today) : null;
         requireRoom(c);
         CourseEnrolmentEntity e;
         try {
-            e = open(s, c, start, req.firstDuesPeriodStart());
+            e = open(s, c, start, req.firstDuesPeriodStart(), personal);
         } catch (DataIntegrityViolationException ex) {
             throw alreadyEnrolled(); // two requests racing past the check: the partial unique index is the last guard
         }
-        log(providerId, s, ActivityActions.STUDENT_ENROLLED, enrolledDetails(c));
+        Map<String, Object> enrolled = enrolledDetails(c);
+        if (keep) {
+            enrolled.put("keptDiscountedPrice", true);
+        }
+        log(providerId, s, ActivityActions.STUDENT_ENROLLED, enrolled);
         return mapper.enrolment(e);
     }
 
@@ -356,6 +373,9 @@ public class StudentServiceImpl implements StudentService {
             throw bad("INVALID_START_DATE", "The start date is not valid.");
         }
         checkFirstDues(req.firstDuesPeriodStart());
+        if (req.personalAmount() != null && Boolean.TRUE.equals(e.getCourse().getFree())) {
+            throw bad("PERSONAL_AMOUNT_ON_FREE_COURSE", "A free course has no aidat, so a student cannot have a personal amount.");
+        }
         List<String> changed = new ArrayList<>();
         if (!req.startDate().equals(e.getStartDate())) {
             changed.add("startDate");
@@ -363,8 +383,12 @@ public class StudentServiceImpl implements StudentService {
         if (!Objects.equals(req.firstDuesPeriodStart(), e.getFirstDuesPeriodStart())) {
             changed.add("firstDuesPeriodStart");
         }
+        if (!sameAmount(req.personalAmount(), e.getPersonalAmount())) {
+            changed.add("personalAmount"); // the name only; the amounts are in the aidat records
+        }
         e.setStartDate(req.startDate());
         e.setFirstDuesPeriodStart(req.firstDuesPeriodStart());
+        e.setPersonalAmount(req.personalAmount() == null ? null : req.personalAmount().setScale(2, java.math.RoundingMode.HALF_UP));
         enrolments.saveAndFlush(e);
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("courseId", e.getCourse().getId());
@@ -375,13 +399,14 @@ public class StudentServiceImpl implements StudentService {
 
     // ---------------------------------------------------------------- helpers
 
-    private CourseEnrolmentEntity open(StudentEntity s, CourseEntity c, LocalDate start, LocalDate firstDues) {
+    private CourseEnrolmentEntity open(StudentEntity s, CourseEntity c, LocalDate start, LocalDate firstDues, java.math.BigDecimal personalAmount) {
         CourseEnrolmentEntity e = new CourseEnrolmentEntity();
         e.setCourse(c);
         e.setStudent(s);
         e.setStartDate(start);
         e.setSource(StudentSource.MANUAL);
         e.setFirstDuesPeriodStart(firstDues);
+        e.setPersonalAmount(personalAmount);
         return enrolments.saveAndFlush(e);
     }
 
@@ -396,6 +421,10 @@ public class StudentServiceImpl implements StudentService {
         if (firstDues != null && !StudentRules.believable(firstDues)) {
             throw bad("INVALID_FIRST_DUES_PERIOD", "The first dues period is not valid.");
         }
+    }
+
+    private static boolean sameAmount(java.math.BigDecimal a, java.math.BigDecimal b) {
+        return a == null ? b == null : b != null && a.compareTo(b) == 0;
     }
 
     private static ApiException alreadyEnrolled() {

@@ -27,7 +27,9 @@ public interface StudentEnrolmentService {
      * already has an open one there. The places taken are the open enrolments (Q-B): 409 {@code COURSE_FULL} when none is free (the course row is
      * locked while counting). Joins the caller's transaction.
      *
+     * @param keepDiscountedPrice store the course's discounted price (İndirim) as the enrolment's personal aidat amount (doc 33); 409 {@code NO_ACTIVE_DISCOUNT}
+     *                             when the course has no active discount; ignored when the student is already enrolled
      * @return true when an enrolment was opened, false when the student was already enrolled
      */
-    boolean openForAcceptedJoin(CourseEntity course, StudentEntity student, UUID actorAccountId, ActorRole actorRole);
+    boolean openForAcceptedJoin(CourseEntity course, StudentEntity student, UUID actorAccountId, ActorRole actorRole, boolean keepDiscountedPrice);
 }

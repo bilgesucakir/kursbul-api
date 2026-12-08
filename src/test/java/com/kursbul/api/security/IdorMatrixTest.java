@@ -44,6 +44,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
  * students (M1, doc 30)  providers/{p}/students GET,POST . ?courseId= GET . /{student} GET,PUT,DELETE . /{student}/status POST . /{student}/enrolments POST . /{student}/enrolments/{enrolment}/end POST . /{student}/enrolments/{enrolment} PUT
  * attendance (M3, doc 32)  providers/{p}/courses/{course}/attendance/roster GET . /attendance GET,POST . /attendance/{session} GET,PUT,DELETE . /attendance/export GET
+ * dues (M4, doc 33)  providers/{p}/courses/{course}/dues GET,POST . /dues/bulk POST . /dues/multi-period POST . /dues/{dues} GET,PUT . /dues/{dues}/cancel POST . /dues/export GET . providers/{p}/dues/export GET . /dues/totals GET . /students/{student}/dues GET
  * course joins (M6, doc 31)  providers/{p}/courses/{course}/join-code GET,PUT . /join-code/renew POST . providers/{p}/course-joins GET . ?courseId= GET . /count GET . /{join} GET . /{join}/accept,reject POST .
  *                        accounts/{a}/course-joins POST,GET . /lookup POST . /{join} GET . /{join}/withdraw POST
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
@@ -1543,6 +1544,161 @@ class IdorMatrixTest extends ProviderTestBase {
         String base = "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/attendance";
         assertThat(send(staff1.token(), "GET", base, null).getResponse().getStatus()).isEqualTo(200);
         assertThat(send(staff1.token(), "GET", base + "/" + sessionP1, null).getResponse().getStatus()).isEqualTo(200);
+    }
+
+    // ---------------------------------------------------------------- dues (M4, doc 33)
+
+    private static final String DUES_NOTE = "DuesSecretNote";
+    private String duesCourseP1;
+    private String duesCourseP1Other;
+    private String duesCourseP2;
+    private String duesP1;
+    private String duesP1OtherCourse;
+    private String duesP2;
+
+    private String paidCourseBody(String name) {
+        return courseBody(name, null).replace("\"free\":true", "\"free\":false,\"priceAmount\":100,\"billingPeriod\":\"MONTHLY\"");
+    }
+
+    private String duesRecord(Prov p, String course, String student) throws Exception {
+        String body = "{\"studentId\":\"" + student + "\",\"period\":\"" + java.time.LocalDate.now() + "\",\"note\":\"" + DUES_NOTE + "\"}";
+        return read(created(p.owner(), "/api/v1/providers/" + p.id() + "/courses/" + course + "/dues", body), "$.id");
+    }
+
+    private void ensureDues() throws Exception {
+        if (duesP1 != null) {
+            return;
+        }
+        ensureStudents();
+        duesCourseP1 = read(created(p1.owner(), "/api/v1/providers/" + p1.id() + "/courses", paidCourseBody("DUES-ONE-" + UUID.randomUUID().toString().substring(0, 8))), "$.id");
+        duesCourseP1Other = read(created(p1.owner(), "/api/v1/providers/" + p1.id() + "/courses", paidCourseBody("DUES-OTHER-" + UUID.randomUUID().toString().substring(0, 8))), "$.id");
+        duesCourseP2 = read(created(p2.owner(), "/api/v1/providers/" + p2.id() + "/courses", paidCourseBody("DUES-TWO-" + UUID.randomUUID().toString().substring(0, 8))), "$.id");
+        for (String[] e : List.of(new String[] {p1.id(), studentP1, duesCourseP1}, new String[] {p1.id(), studentP1, duesCourseP1Other},
+                new String[] {p2.id(), studentP2, duesCourseP2})) {
+            Login owner = e[0].equals(p1.id()) ? p1.owner() : p2.owner();
+            created(owner, "/api/v1/providers/" + e[0] + "/students/" + e[1] + "/enrolments", "{\"courseId\":\"" + e[2] + "\"}");
+        }
+        duesP1 = duesRecord(p1, duesCourseP1, studentP1);
+        duesP1OtherCourse = duesRecord(p1, duesCourseP1Other, studentP1);
+        duesP2 = duesRecord(p2, duesCourseP2, studentP2);
+    }
+
+    private List<Route> duesRoutes() {
+        String d = "/api/v1/providers/{p}/courses/{course}/dues";
+        String period = java.time.LocalDate.now().toString();
+        return List.of(
+                new Route("GET dues list", "GET", d, null),
+                new Route("POST dues", "POST", d, "{\"studentId\":\"{student}\",\"period\":\"" + period + "\"}"),
+                new Route("POST dues bulk", "POST", d + "/bulk", "{\"studentIds\":[\"{student}\"],\"period\":\"" + period + "\"}"),
+                new Route("POST dues multi-period", "POST", d + "/multi-period", "{\"studentId\":\"{student}\",\"periods\":[\"" + period + "\"]}"),
+                new Route("GET dues", "GET", d + "/{dues}", null, true),
+                new Route("PUT dues", "PUT", d + "/{dues}", "{\"version\":0,\"amount\":10.00,\"paidOn\":\"" + period + "\"}", true),
+                new Route("POST dues cancel", "POST", d + "/{dues}/cancel", "{\"version\":0,\"reason\":\"x\"}", true),
+                new Route("GET dues export (course)", "GET", d + "/export?from=" + period + "&acknowledgeKvkk=true", null),
+                new Route("GET dues export (provider)", "GET", "/api/v1/providers/{p}/dues/export?from=" + period + "&acknowledgeKvkk=true", null),
+                new Route("GET dues totals", "GET", "/api/v1/providers/{p}/dues/totals", null),
+                new Route("GET student dues", "GET", "/api/v1/providers/{p}/students/{student}/dues", null, true));
+    }
+
+    private static String duesUrl(String path, String provider, String course, String dues, String student) {
+        return path.replace("{p}", provider).replace("{course}", course).replace("{dues}", dues).replace("{student}", student);
+    }
+
+    private static Route duesRoute(Route r, String provider, String course, String dues, String student) {
+        return new Route(r.name(), r.method(), r.path(), r.body() == null ? null : duesUrl(r.body(), provider, course, dues, student), r.child());
+    }
+
+    private String duesSnapshot(Prov p) {
+        return agg("select string_agg(to_jsonb(d)::text, '|' order by d.id) from dues_payment d join course c on c.id = d.course_id where c.provider_id = ?::uuid", p.id());
+    }
+
+    @Test
+    void duesRoutesOnAForeignProviderIdAreRefusedForEveryoneButTheOwnTeam() throws Exception {
+        ensureDues();
+        String before1 = duesSnapshot(p1);
+        String before2 = duesSnapshot(p2);
+        Set<String> secrets2 = Set.of(STUDENT_SECRET + "Two", "Twofirst", DUES_NOTE);
+        Set<String> secrets1 = Set.of(STUDENT_SECRET + "One", "Onefirst", DUES_NOTE);
+        List<String> problems = new ArrayList<>();
+        for (Route r0 : duesRoutes()) {
+            Route r2 = duesRoute(r0, p2.id(), duesCourseP2, duesP2, studentP2);
+            String u2 = duesUrl(r0.path(), p2.id(), duesCourseP2, duesP2, studentP2);
+            expect(problems, "owner1", r2, u2, p1.owner().token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "staff1", r2, u2, staff1.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "userA", r2, u2, userA.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "admin", r2, u2, admin.token(), 403, "FORBIDDEN", secrets2);
+            expect(problems, "owner2", duesRoute(r0, p1.id(), duesCourseP1, duesP1, studentP1), duesUrl(r0.path(), p1.id(), duesCourseP1, duesP1, studentP1),
+                    p2.owner().token(), 403, "FORBIDDEN", secrets1);
+        }
+        assertThat(problems).isEmpty();
+        assertThat(duesSnapshot(p1)).isEqualTo(before1);
+        assertThat(duesSnapshot(p2)).isEqualTo(before2);
+    }
+
+    @Test
+    void myProviderIdWithAForeignCourseRecordOrStudentIsA404AndTheOtherSideIsUntouched() throws Exception {
+        ensureDues();
+        String before1 = duesSnapshot(p1);
+        String before2 = duesSnapshot(p2);
+        Set<String> secrets2 = Set.of(STUDENT_SECRET + "Two", "Twofirst", DUES_NOTE);
+        List<String> problems = new ArrayList<>();
+        int recordRoutes = 0;
+        for (Route r0 : duesRoutes()) {
+            if (r0.path().contains("{course}")) {
+                // P1's path with P2's course: the course is not P1's.
+                Route r = duesRoute(r0, p1.id(), duesCourseP2, duesP2, studentP1);
+                String url = duesUrl(r0.path(), p1.id(), duesCourseP2, duesP2, studentP1);
+                expect(problems, "owner1 (foreign course)", r, url, p1.owner().token(), 404, "COURSE_NOT_FOUND", secrets2);
+                expect(problems, "staff1 (foreign course)", r, url, staff1.token(), 404, "COURSE_NOT_FOUND", secrets2);
+            }
+            if (r0.path().contains("{dues}")) {
+                recordRoutes++;
+                // My course with the other provider's record, with my own other course's record, and with an unknown id.
+                for (String dues : List.of(duesP2, duesP1OtherCourse, UUID.randomUUID().toString())) {
+                    Route r = duesRoute(r0, p1.id(), duesCourseP1, dues, studentP1);
+                    String url = duesUrl(r0.path(), p1.id(), duesCourseP1, dues, studentP1);
+                    expect(problems, "owner1 (foreign record)", r, url, p1.owner().token(), 404, "DUES_NOT_FOUND", secrets2);
+                    expect(problems, "staff1 (foreign record)", r, url, staff1.token(), 404, "DUES_NOT_FOUND", secrets2);
+                }
+            }
+            if (r0.name().equals("GET student dues")) {
+                Route r = duesRoute(r0, p1.id(), duesCourseP1, duesP1, studentP2);
+                String url = duesUrl(r0.path(), p1.id(), duesCourseP1, duesP1, studentP2);
+                expect(problems, "owner1 (foreign student)", r, url, p1.owner().token(), 404, "STUDENT_NOT_FOUND", secrets2);
+                expect(problems, "staff1 (foreign student)", r, url, staff1.token(), 404, "STUDENT_NOT_FOUND", secrets2);
+            }
+        }
+        // A foreign student in a body of my own course: the same answer as an unknown one.
+        String own = "/api/v1/providers/" + p1.id() + "/courses/" + duesCourseP1 + "/dues";
+        MvcResult foreignStudent = send(p1.owner().token(), "POST", own,
+                "{\"studentId\":\"" + studentP2 + "\",\"period\":\"" + java.time.LocalDate.now() + "\"}");
+        assertThat(foreignStudent.getResponse().getStatus()).isEqualTo(400);
+        assertThat(foreignStudent.getResponse().getContentAsString()).contains("STUDENT_NOT_ENROLLED").doesNotContain(STUDENT_SECRET + "Two");
+        // The totals of a foreign course.
+        MvcResult totals = send(p1.owner().token(), "GET", "/api/v1/providers/" + p1.id() + "/dues/totals?courseId=" + duesCourseP2, null);
+        assertThat(totals.getResponse().getStatus()).isEqualTo(404);
+        assertThat(totals.getResponse().getContentAsString()).contains("COURSE_NOT_FOUND");
+        assertThat(recordRoutes).isEqualTo(3);
+        assertThat(problems).isEmpty();
+        assertThat(duesSnapshot(p1)).isEqualTo(before1);
+        assertThat(duesSnapshot(p2)).isEqualTo(before2);
+    }
+
+    @Test
+    void staffReadsAndAnonymousIs401OnEveryDuesRoute() throws Exception {
+        ensureDues();
+        List<String> problems = new ArrayList<>();
+        for (Route r0 : duesRoutes()) {
+            expect(problems, "anonymous", duesRoute(r0, p2.id(), duesCourseP2, duesP2, studentP2), duesUrl(r0.path(), p2.id(), duesCourseP2, duesP2, studentP2), null, 401,
+                    "UNAUTHENTICATED", Set.of(DUES_NOTE));
+        }
+        assertThat(problems).isEmpty();
+        // Not vacuous: STAFF of P1 reads the list, one record, the history and the totals of P1.
+        String base = "/api/v1/providers/" + p1.id();
+        assertThat(send(staff1.token(), "GET", base + "/courses/" + duesCourseP1 + "/dues", null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", base + "/courses/" + duesCourseP1 + "/dues/" + duesP1, null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", base + "/students/" + studentP1 + "/dues", null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", base + "/dues/totals", null).getResponse().getStatus()).isEqualTo(200);
     }
 
     // ---------------------------------------------------------------- course joins (M6, doc 31)

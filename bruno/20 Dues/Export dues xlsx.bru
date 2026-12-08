@@ -1,0 +1,27 @@
+meta {
+  name: Export dues xlsx
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/dues/export
+  body: none
+  auth: inherit
+}
+
+params:query {
+  from: 2026-11-01
+  to: 2026-11-30
+  acknowledgeKvkk: true
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  All records paid in the date range as .xlsx (Dönem, Öğrenci, Kurs, Tutar, Farklı tutar, Ödeme tarihi, Not, Durum). at most 366 days. acknowledgeKvkk=true is REQUIRED. Needs EXPORT_EXCEL, not DUES. Errors: 400 EXPORT_RANGE_INVALID, KVKK_ACKNOWLEDGEMENT_REQUIRED.
+}
