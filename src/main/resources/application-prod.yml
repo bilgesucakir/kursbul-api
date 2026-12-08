@@ -13,6 +13,9 @@ server:
   # Cloudflare; if it is ever proxied, CF-Connecting-IP handling must be added (docs/setup/render.md).
   forward-headers-strategy: native
   tomcat:
+    # 40 request threads (default 200): enough for half a CPU, and each thread costs memory.
+    threads:
+      max: 40
     remoteip:
       remote-ip-header: x-forwarded-for
       protocol-header: x-forwarded-proto

@@ -16,7 +16,10 @@ services:
       - key: SPRING_PROFILES_ACTIVE
         value: prod
       - key: JAVA_OPTS
-        value: "-XX:MaxRAMPercentage=75 -XX:+ExitOnOutOfMemoryError"
+        # Sized for the 512 MB Starter instance; see the Dockerfile. Change both together.
+        value: "-Xms64m -Xmx160m -XX:MaxMetaspaceSize=160m -XX:ReservedCodeCacheSize=64m -XX:MaxDirectMemorySize=32m -XX:+UseSerialGC -XX:+ExitOnOutOfMemoryError"
+      - key: MALLOC_ARENA_MAX
+        value: "2"
       # Database (Neon, direct connection string in JDBC form)
       - key: DB_URL
         sync: false
