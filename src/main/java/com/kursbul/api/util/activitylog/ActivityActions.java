@@ -50,6 +50,12 @@ public final class ActivityActions {
     public static final String ATTENDANCE_UPDATED = "ATTENDANCE_UPDATED";
     public static final String ATTENDANCE_DELETED = "ATTENDANCE_DELETED";
 
+    // Dues, Aidat takibi (docs 29 and 33). Target DUES_PAYMENT. Ids, enum values, dates and the money values of a correction (old and new amount
+    // and paid-on date, so a dispute can be followed): never a student name, a note or a cancel reason.
+    public static final String DUES_RECORDED = "DUES_RECORDED";
+    public static final String DUES_CORRECTED = "DUES_CORRECTED";
+    public static final String DUES_CANCELLED = "DUES_CANCELLED";
+
     // Course join codes and pending joins (docs 29 and 31). Ids, enum values and field names only: never a code, a name, a phone or a reason text.
     public static final String COURSE_JOIN_CODE_CREATED = "COURSE_JOIN_CODE_CREATED";
     public static final String COURSE_JOIN_CODE_UPDATED = "COURSE_JOIN_CODE_UPDATED";
@@ -79,6 +85,8 @@ public final class ActivityActions {
     public static final String EXPORT_SUMMARY = "EXPORT_SUMMARY";
     /** The yoklama Excel of one course and a date range (doc 32). Target COURSE; details: from, to, sessions, rowCount. */
     public static final String EXPORT_ATTENDANCE = "EXPORT_ATTENDANCE";
+    /** The aidat Excel of a provider or one course and a date range (doc 33). Target COURSE (one course) or PROVIDER; details: from, to, rowCount. */
+    public static final String EXPORT_DUES = "EXPORT_DUES";
     /** The monthly summary email job (doc 24). Actor role SYSTEM; the details hold the month and the number of owners mailed. */
     public static final String MONTHLY_SUMMARY_SENT = "MONTHLY_SUMMARY_SENT";
 
@@ -159,6 +167,7 @@ public final class ActivityActions {
     public static final String TARGET_STUDENT = "STUDENT";
     public static final String TARGET_COURSE_JOIN = "COURSE_JOIN";
     public static final String TARGET_ATTENDANCE = "ATTENDANCE_SESSION";
+    public static final String TARGET_DUES = "DUES_PAYMENT";
     public static final String TARGET_ANNOUNCEMENT = "ANNOUNCEMENT";
     public static final String TARGET_EVENT = "COURSE_EVENT";
     public static final String TARGET_CONVERSATION = "CONVERSATION";

@@ -1,0 +1,29 @@
+meta {
+  name: Record dues
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"studentId":"{{studentId}}","period":"2026-10-01","amount":100.00,"paidOn":"2026-11-02","note":"elden"}
+}
+
+script:post-response {
+  if (res.status === 201) { bru.setVar("duesId", res.body.id); }
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Records that a student paid a period (kayıt only, no payment is made). amount is optional: it defaults to the pre-fill; differentAmountEntered is computed by the server. period is optional for YEARLY (default: the month of the first aidat period) and ONE_TIME (no period). Needs DUES. Errors: 400 DUES_COURSE_FREE, DUES_PERIOD_REQUIRED, DUES_PERIOD_INVALID, DUES_PAID_ON_INVALID, STUDENT_NOT_ENROLLED; 403 PLAN_FEATURE_NOT_INCLUDED; 409 DUES_ALREADY_RECORDED. Sets the runtime variable duesId.
+}

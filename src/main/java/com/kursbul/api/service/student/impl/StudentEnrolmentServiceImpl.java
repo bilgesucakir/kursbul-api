@@ -16,6 +16,7 @@ import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.student.StudentEnrolmentService;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.activitylog.ActivityActions;
+import com.kursbul.api.util.dues.DuesRules;
 import com.kursbul.api.util.student.StudentRules;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -98,20 +99,26 @@ public class StudentEnrolmentServiceImpl implements StudentEnrolmentService {
 
     @Override
     @Transactional
-    public boolean openForAcceptedJoin(CourseEntity course, StudentEntity s, UUID actorAccountId, ActorRole actorRole) {
+    public boolean openForAcceptedJoin(CourseEntity course, StudentEntity s, UUID actorAccountId, ActorRole actorRole, boolean keepDiscountedPrice) {
         if (enrolments.findByCourse_IdAndStudent_IdAndEndDateIsNull(course.getId(), s.getId()).isPresent()) {
             return false;
         }
+        LocalDate today = StudentRules.today(clock);
+        java.math.BigDecimal personal = keepDiscountedPrice ? DuesRules.keptDiscountedPrice(course, today) : null; // 409 NO_ACTIVE_DISCOUNT, nothing saved
         requireRoom(course);
         CourseEnrolmentEntity e = new CourseEnrolmentEntity();
         e.setCourse(course);
         e.setStudent(s);
-        e.setStartDate(StudentRules.today(clock));
+        e.setStartDate(today);
         e.setSource(StudentSource.JOIN_CODE);
+        e.setPersonalAmount(personal);
         enrolments.saveAndFlush(e);
         Map<String, Object> details = new LinkedHashMap<>();
         details.put("courseId", course.getId());
         details.put("source", StudentSource.JOIN_CODE.name());
+        if (keepDiscountedPrice) {
+            details.put("keptDiscountedPrice", true);
+        }
         record(actorAccountId, actorRole, course.getProvider().getId(), s, ActivityActions.STUDENT_ENROLLED, details);
         return true;
     }

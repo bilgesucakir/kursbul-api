@@ -11,14 +11,14 @@ All under `/api/v1/providers/{providerId}/students`. Who: **OWNER and STAFF of t
 | Route | Answer |
 |---|---|
 | `GET /` filters `courseId` (open enrolment in that course; a foreign course is 404), `status`, `source`, `appliedViaApp`, `q` (name, Turkish letters folded, max 100), `sort` `NAME_ASC` (default) / `NAME_DESC` / `NEWEST` (else 400), `page`, `size` (max 100) | 200 page of rows: `id, firstName, lastName, birthDate, age, status, source, appliedViaApp, linkedToAccount, openCourses[{id, name}], createdAt` |
-| `GET /{studentId}` | 200 all fields + `version`, `enrolments[]` (open first, then ended; `id, courseId, courseName, startDate, endDate, open, source, applicationId, firstDuesPeriodStart, createdAt`) |
+| `GET /{studentId}` | 200 all fields + `version`, `enrolments[]` (open first, then ended; `id, courseId, courseName, startDate, endDate, open, source, applicationId, firstDuesPeriodStart, personalAmount, createdAt`) |
 | `POST /` | 201 a MANUAL student. Body: `firstName, lastName, birthDate` (required), `gender, schoolGrade (1-13), guardianFirstName, guardianLastName, guardianPhone, guardianEmail, guardianRelationship, studentPhone, studentEmail, note (max 1000), courseIds (max 20)`. `appliedViaApp` and `source` are not fields (400 `INVALID_REQUEST`, unknown field) |
 | `PUT /{studentId}` | 200. The same fields plus `version` (required; 409 `STALE_VERSION`). A full replace of the editable form |
 | `POST /{studentId}/status` `{status}` | 200. `ACTIVE` / `PASSIVE` |
 | `DELETE /{studentId}` | 204, MANUAL students only |
-| `POST /{studentId}/enrolments` `{courseId, startDate?, firstDuesPeriodStart?}` | 201 enrolment. `startDate` default today |
+| `POST /{studentId}/enrolments` `{courseId, startDate?, firstDuesPeriodStart?, keepDiscountedPrice?}` | 201 enrolment. `startDate` default today. `keepDiscountedPrice: true` stores the active discounted price as `personalAmount` (409 `NO_ACTIVE_DISCOUNT` when the course has none, [doc 33](33-api-dues.md) section 10) |
 | `POST /{studentId}/enrolments/{enrolmentId}/end` `{endDate?}` (body optional) | 200 enrolment. `endDate` default today |
-| `PUT /{studentId}/enrolments/{enrolmentId}` `{startDate, firstDuesPeriodStart?}` | 200 enrolment (`null` clears the first dues period) |
+| `PUT /{studentId}/enrolments/{enrolmentId}` `{startDate, firstDuesPeriodStart?, personalAmount?}` | 200 enrolment (`null` clears the first dues period and the personal amount; `personalAmount` above 0, at most 1 000 000, 2 decimals, 400 `VALIDATION_FAILED`; 400 `PERSONAL_AMOUNT_ON_FREE_COURSE` on a free course; logged by field name) |
 
 ## 2. Rules
 
@@ -45,10 +45,10 @@ Entitlement `STUDENT_MANAGEMENT` (V29): on for `PRO`, `FREE_PERIOD`, `DEFAULT`; 
 ## 5. Error codes
 | Status | Code |
 |---|---|
-| 400 | `INVALID_REQUEST` (unknown field, bad sort), `VALIDATION_FAILED`, `INVALID_BIRTH_DATE`, `GUARDIAN_REQUIRED`, `STUDENT_CONTACT_ADULT_ONLY`, `INVALID_PHONE`, `AGE_OUT_OF_RANGE`, `GENDER_REQUIRED`, `GENDER_MISMATCH`, `GRADE_REQUIRED`, `GRADE_OUT_OF_RANGE`, `INVALID_START_DATE`, `INVALID_END_DATE`, `INVALID_FIRST_DUES_PERIOD` |
+| 400 | `INVALID_REQUEST` (unknown field, bad sort), `VALIDATION_FAILED`, `INVALID_BIRTH_DATE`, `GUARDIAN_REQUIRED`, `STUDENT_CONTACT_ADULT_ONLY`, `INVALID_PHONE`, `AGE_OUT_OF_RANGE`, `GENDER_REQUIRED`, `GENDER_MISMATCH`, `GRADE_REQUIRED`, `GRADE_OUT_OF_RANGE`, `INVALID_START_DATE`, `INVALID_END_DATE`, `INVALID_FIRST_DUES_PERIOD`, `PERSONAL_AMOUNT_ON_FREE_COURSE` |
 | 403 | `FORBIDDEN` (not a manager of the provider; admins too), `PLAN_FEATURE_NOT_INCLUDED` (writes, enforcement on, plan lacks it) |
 | 404 | `STUDENT_NOT_FOUND`, `ENROLMENT_NOT_FOUND`, `COURSE_NOT_FOUND`, `PROVIDER_NOT_FOUND` |
-| 409 | `STALE_VERSION`, `COURSE_FULL`, `ALREADY_ENROLLED`, `COURSE_ARCHIVED`, `STUDENT_PASSIVE`, `ENROLMENT_ALREADY_ENDED`, `ENROLMENT_FROM_APPLICATION`, `STUDENT_HAS_APPLICATION_ENROLMENTS`, `STUDENT_FROM_APPLICATION`, `STUDENT_NOT_MANUAL`, `COURSE_HAS_STUDENTS` (course delete) |
+| 409 | `STALE_VERSION`, `COURSE_FULL`, `NO_ACTIVE_DISCOUNT` (enrol with `keepDiscountedPrice`), `ALREADY_ENROLLED`, `COURSE_ARCHIVED`, `STUDENT_PASSIVE`, `ENROLMENT_ALREADY_ENDED`, `ENROLMENT_FROM_APPLICATION`, `STUDENT_HAS_APPLICATION_ENROLMENTS`, `STUDENT_FROM_APPLICATION`, `STUDENT_NOT_MANUAL`, `COURSE_HAS_STUDENTS` (course delete) |
 
 ## 6. Activity log (doc 11)
 Target `STUDENT`; actions `STUDENT_CREATED {source, courses?}`, `STUDENT_UPDATED {fields}` (names of changed fields), `STUDENT_STATUS_CHANGED {from, to}`, `STUDENT_DELETED {source}`, `STUDENT_ENROLLED {courseId, source}`, `STUDENT_ENROLMENT_ENDED {courseId, reason}` (`KURUM`, `STUDENT_PASSIVE`, `APPLICATION_ENDED`), `STUDENT_ENROLMENT_UPDATED {courseId, fields}`. Never a name, phone, email or note. For students linked to an account the entry's subject is that account, so it is deleted with the account.
@@ -70,4 +70,4 @@ Tables `student`, `course_enrolment`; entitlement key `STUDENT_MANAGEMENT` (cons
 - Gender is optional on a student (needed only for a SPORTS course with a gender rule); school grade is optional (needed for EDUCATION).
 - The status route takes no `version` (the status flip is idempotent).
 - Two accepts of the same child racing in different courses could create two students (no unique index on the folded key, because kurum edits would collide with it); rare, noted.
-- Not done: Excel import (dropped, Q-P), per-student personal price (Q-R decided 2026-12-07, built with M4 aidat, doc 29 section 4.1), course join codes (M6), duplicate warnings for same-name students.
+- Not done: Excel import (dropped, Q-P), per-student personal price was built with M4 (V33: `personal_amount`, [doc 33](33-api-dues.md)), course join codes (M6), duplicate warnings for same-name students.

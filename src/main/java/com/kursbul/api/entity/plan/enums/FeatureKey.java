@@ -18,7 +18,9 @@ public enum FeatureKey {
     /** Student management (doc 30): the student list and the enrolments. Writes are gated; reads stay open after a downgrade. */
     STUDENT_MANAGEMENT,
     /** Attendance, Yoklama (doc 32): creating, correcting and deleting a yoklama. Reads and the Excel export (EXPORT_EXCEL) stay open after a downgrade. */
-    ATTENDANCE;
+    ATTENDANCE,
+    /** Dues, Aidat takibi (doc 33): recording, correcting and cancelling a dues record. Reads and the Excel export (EXPORT_EXCEL) stay open after a downgrade. */
+    DUES;
 
     /** A numeric limit (the others are on / off). */
     public boolean isLimit() {

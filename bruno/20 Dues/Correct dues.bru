@@ -1,0 +1,25 @@
+meta {
+  name: Correct dues
+  type: http
+  seq: 6
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/{{duesId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"version":0,"amount":90.00,"paidOn":"2026-11-03","note":"düzeltildi"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Corrects amount, paid-on date and note with the version that was read. The flag is recomputed against the stored pre-fill. The log keeps the money values and field names, not the note. Needs DUES. Errors: 409 STALE_VERSION, DUES_CANCELLED; 400 DUES_PAID_ON_INVALID; 403 PLAN_FEATURE_NOT_INCLUDED.
+}

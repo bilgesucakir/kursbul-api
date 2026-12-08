@@ -241,6 +241,19 @@ public class DataExportServiceImpl implements DataExportService {
                     rs.getObject("session_id", UUID.class), rs.getObject("course_id", UUID.class), rs.getString("course_name"),
                     instant(rs, "held_at"), rs.getBoolean("present")));
         }, accountId);
+        Map<UUID, List<DataExportResponse.StudentDues>> duesOf = new LinkedHashMap<>();
+        jdbc.query("""
+                select d.id, d.student_id, c.id as course_id, c.name as course_name, d.billing_period, d.period_start, d.period_label, d.amount,
+                       d.different_amount_entered, d.paid_on, d.status
+                from dues_payment d join course c on c.id = d.course_id join student s on s.id = d.student_id
+                where s.linked_account_id = ? order by d.paid_on, d.period_start, d.id
+                """, rs -> {
+            boolean oneTime = "ONE_TIME".equals(rs.getString("billing_period"));
+            duesOf.computeIfAbsent(rs.getObject("student_id", UUID.class), k -> new ArrayList<>()).add(new DataExportResponse.StudentDues(
+                    rs.getObject("id", UUID.class), rs.getObject("course_id", UUID.class), rs.getString("course_name"), rs.getString("billing_period"),
+                    oneTime ? null : rs.getObject("period_start", java.time.LocalDate.class), rs.getString("period_label"), rs.getBigDecimal("amount"),
+                    rs.getBoolean("different_amount_entered"), rs.getObject("paid_on", java.time.LocalDate.class), rs.getString("status")));
+        }, accountId);
         return jdbc.query("""
                 select s.*, p.name as provider_name from student s join provider p on p.id = s.provider_id
                 where s.linked_account_id = ? order by s.created_at, s.id
@@ -249,7 +262,8 @@ public class DataExportServiceImpl implements DataExportService {
                 shortOrNull(rs, "school_grade"), rs.getString("guardian_first_name"), rs.getString("guardian_last_name"), rs.getString("guardian_phone"),
                 rs.getString("guardian_email"), rs.getString("guardian_relationship"), rs.getString("student_phone"), rs.getString("student_email"),
                 rs.getString("status"), rs.getString("source"), rs.getBoolean("applied_via_app"), instant(rs, "created_at"),
-                byStudent.getOrDefault(rs.getObject("id", UUID.class), List.of()), attendanceOf.getOrDefault(rs.getObject("id", UUID.class), List.of())),
+                byStudent.getOrDefault(rs.getObject("id", UUID.class), List.of()), attendanceOf.getOrDefault(rs.getObject("id", UUID.class), List.of()),
+                duesOf.getOrDefault(rs.getObject("id", UUID.class), List.of())),
                 accountId);
     }
 

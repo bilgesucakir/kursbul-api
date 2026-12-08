@@ -177,7 +177,7 @@ public class ProviderCourseJoinServiceImpl implements ProviderCourseJoinService 
                 studentLog(actor, role, providerId, s, ActivityActions.STUDENT_CREATED, Map.of("source", StudentSource.JOIN_CODE.name()));
             }
         }
-        boolean enrolled = enrolments.openForAcceptedJoin(course, s, actor, role); // 409 COURSE_FULL rolls everything back
+        boolean enrolled = enrolments.openForAcceptedJoin(course, s, actor, role, req != null && Boolean.TRUE.equals(req.keepDiscountedPrice())); // 409 COURSE_FULL rolls everything back
 
         j.setStatus(CourseJoinStatus.ACCEPTED);
         j.setStudent(s);

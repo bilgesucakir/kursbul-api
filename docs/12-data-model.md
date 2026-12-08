@@ -479,7 +479,7 @@ Push and email are **sent** from these (an outbox-style job), with retries. Old 
 | Table | Columns |
 |---|---|
 | `plan` | id, code (`DEFAULT`, `STARTER`, `PRO`, `FREE_PERIOD`; V25), name, active |
-| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`, `STUDENT_MANAGEMENT`, `ATTENDANCE`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`, V29 added `STUDENT_MANAGEMENT`, V31 added `ATTENDANCE`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
+| `plan_entitlement` | plan_id, feature_key (`MAX_COURSES`, `MAX_MANAGERS`, `STATS_FUNNEL`, `STATS_DEMAND_INSIGHTS`, `EXPORT_EXCEL`, `REPORT_PDF`, `MAX_LOCATIONS`, `COURSE_SPACE_EVENTS`, `FEATURED_PLACEMENT`, `CHAT`, `STUDENT_MANAGEMENT`, `ATTENDANCE`, `DUES`; V25 added `MAX_LOCATIONS` and `FEATURED_PLACEMENT`, V29 added `STUDENT_MANAGEMENT`, V31 added `ATTENDANCE`, V33 added `DUES`), enabled boolean, limit_value int (null = unlimited). PK (plan_id, feature_key) |
 
 - One `EntitlementService.check(providerId, feature)` used by every gated endpoint.
 - V1 seeded one `DEFAULT` plan with everything enabled. V25 seeds `STARTER`, `PRO` and `FREE_PERIOD` (numbers: [27-api-membership.md](27-api-membership.md); open points are placeholders until Q54 is closed).
@@ -490,7 +490,7 @@ One person of one provider. id, version (optimistic lock), provider_id (FK, casc
 
 ### `course_enrolment` (V29, doc 30)
 
-A student in a course. id, course_id (FK, cascade), student_id (FK, cascade), start_date, end_date (null = enrolled; check end >= start), source (`APPLICATION` / `MANUAL` / `JOIN_CODE`), application_id (FK, SET NULL), first_dues_period_start (nullable, for the dues step M4), created_at. Partial unique index `(course_id, student_id) where end_date is null` = one open enrolment per course and student. The open enrolments are the places taken in a course (capacity).
+A student in a course. id, course_id (FK, cascade), student_id (FK, cascade), start_date, end_date (null = enrolled; check end >= start), source (`APPLICATION` / `MANUAL` / `JOIN_CODE`), application_id (FK, SET NULL), first_dues_period_start (nullable, for the dues step M4), created_at. Partial unique index `(course_id, student_id) where end_date is null` = one open enrolment per course and student. The open enrolments are the places taken in a course (capacity). **V33 (doc 33):** `personal_amount` numeric(10,2), null = follow the course's regular price (above 0, at most 1 000 000); it is the pre-fill of the aidat form and is never the İndirim unless the kurum kept it with `keepDiscountedPrice`.
 
 ### `course_join_code` (V30, doc 31)
 The join code of a course (one per course). id, course_id (FK, cascade, **unique**), code (varchar 8, **unique**, check `^[A-HJKMNP-Z2-9]{8}$`: no 0, O, 1, I, L; kept as plain text on purpose, the kurum sees it again), expires_at (not null; the kurum sets it, at most 180 days ahead), enabled (default true), created_by (FK account, SET NULL), created_at, updated_at. A renewal replaces `code` in the same row.
@@ -503,6 +503,9 @@ One yoklama: a course at a date and time. id, course_id (FK, cascade), held_at (
 
 ### `attendance_entry` (V31, doc 32)
 One student of a yoklama. session_id (FK, cascade), student_id (FK, cascade), present (boolean, unticked = false), note (varchar 500, nullable, the kurum's own text, mainly for absent students; no health data). PK (session_id, student_id). Index on student_id. A yoklama holds the whole roster of its day (students not ticked are saved with `present = false`). Deleted with the yoklama, the student, the course or the provider.
+
+### `dues_payment` (V33, doc 33)
+One aidat record: "this student paid this period of this course" (Kursbul only records). id, course_id (FK, cascade), student_id (FK, cascade), billing_period (snapshot of the course billing period: `ONE_TIME` / `MONTHLY` / `PER_TERM` / `YEARLY` / `PER_SESSION`), period_start (date; month start, 12 month start, term start or lesson date; `2000-01-01` for `ONE_TIME`, shown as no period), period_label (varchar 60, terms only), amount and prefill_amount (numeric 10,2, above 0, at most 1 000 000), different_amount_entered (computed by the server), paid_on, note (varchar 500, the kurum's own text), status (`RECORDED` / `CANCELLED`), cancel_reason, cancelled_at, cancelled_by, recorded_by, updated_by (FK account, SET NULL), created_at, updated_at, version. Check: cancelled = reason and time set. **Unique partial index (student_id, course_id, billing_period, period_start) where status = 'RECORDED'**. Indexes on (course_id, billing_period, period_start), (course_id, paid_on), (student_id, period_start desc). A record is never deleted by the kurum (cancelled instead); student, course and provider deletes cascade.
 
 ### `admin_two_factor`, `admin_recovery_code` (V28)
 

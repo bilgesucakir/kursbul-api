@@ -1,0 +1,25 @@
+meta {
+  name: Record dues for selected students
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/bulk
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"studentIds":["{{studentId}}"],"period":"2026-10-01","paidOn":"2026-11-02","note":"toplu"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Seçilenler ödedi: the same period for many students of one course, each with its own pre-fill. Students that already have a record for the period are skipped and listed in skipped (reason ALREADY_RECORDED). At most 200 students. Needs DUES. Errors: 400 STUDENT_NOT_ENROLLED (nothing is saved), DUES_DUPLICATE_STUDENT; 403 PLAN_FEATURE_NOT_INCLUDED.
+}

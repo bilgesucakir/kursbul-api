@@ -15,6 +15,7 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 |---|---|---|
 | `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&acknowledgeKvkk=true` | `kursbul-<course-slug>-basvurular-<today>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
 | `GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true` | `kursbul-<course-slug>-yoklama-<from>[-<to>].xlsx` | `EXPORT_ATTENDANCE`, target COURSE (see section 10, [doc 32](32-api-attendance.md)) |
+| `GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` | `kursbul-aidat-<from>[-<to>].xlsx`, `kursbul-<course-slug>-aidat-<from>[-<to>].xlsx` | `EXPORT_DUES`, target provider or COURSE (see section 11, [doc 33](33-api-dues.md)) |
 | `GET /api/v1/providers/{providerId}/exports/stats.xlsx?from=&to=` | `kursbul-istatistikler-<from>-<to>.xlsx` | `EXPORT_STATS`, target PROVIDER |
 | `GET /api/v1/providers/{providerId}/exports/summary.pdf?from=&to=` | `kursbul-ozet-rapor-<from>-<to>.pdf` | `EXPORT_SUMMARY`, target PROVIDER |
 
@@ -121,3 +122,7 @@ The summary PDF of the **previous calendar month** is emailed to each provider's
 ## 10. Attendance export (club management M3, [doc 32](32-api-attendance.md))
 
 `GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true`: the yoklama of one course for a date range (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`) as `.xlsx`, sheet `Yoklama` with `Tarih`, `Saat`, `Öğrenci`, `Durum` (`Geldi` / `Gelmedi`), `Not`, one row per student per yoklama, sorted by date-time then name, and a `Bilgi` sheet. Same rules as the applicant list: OWNER or STAFF, `acknowledgeKvkk=true` required (the file has the names of children and the kurum's notes), string cells and the apostrophe guard against formulas, ASCII file name, `no-store`, the shared 30 exports an hour, plan `EXPORT_EXCEL` (not `ATTENDANCE`: it is a read), an `EXPORT_ATTENDANCE` entry with dates and counts. Turkish only, like the other exports; at most 50 000 rows (400 `EXPORT_TOO_LARGE`).
+
+## 11. Dues export (club management M4, [doc 33](33-api-dues.md))
+
+`GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` (all courses) and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` (one course): the aidat records **paid in the date range** (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`, more than 50 000 rows 400 `EXPORT_TOO_LARGE`) as `.xlsx`. Sheet `Aidat`: `Dönem`, `Öğrenci`, `Kurs`, `Tutar` (number), `Farklı tutar` (`Evet` / `Hayır`), `Ödeme tarihi`, `Not`, `Durum` (`Kayıtlı` / `İptal edildi`), `İptal nedeni`; cancelled records are marked and not counted in the total of sheet `Bilgi`. `acknowledgeKvkk=true` is required (400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`), the same formula guard (leading apostrophe) and rate limit as the other exports, plan `EXPORT_EXCEL` (not `DUES`). Log: `EXPORT_DUES` with `{from, to, rowCount}`, no names.

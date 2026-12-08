@@ -148,7 +148,7 @@ public abstract class MembershipTestBase extends ApplicationTestBase {
         String code = "T_" + id.toString().substring(0, 8).toUpperCase();
         jdbc.update("insert into plan (id, code, name) values (?, ?, 'Test plan')", id, code);
         for (String key : new String[] {"MAX_COURSES", "MAX_MANAGERS", "MAX_LOCATIONS", "STATS_FUNNEL", "STATS_DEMAND_INSIGHTS", "EXPORT_EXCEL",
-                "REPORT_PDF", "COURSE_SPACE_EVENTS", "CHAT", "FEATURED_PLACEMENT", "STUDENT_MANAGEMENT", "ATTENDANCE"}) {
+                "REPORT_PDF", "COURSE_SPACE_EVENTS", "CHAT", "FEATURED_PLACEMENT", "STUDENT_MANAGEMENT", "ATTENDANCE", "DUES"}) {
             boolean on = java.util.Arrays.asList(enabledKeys).contains(key);
             jdbc.update("insert into plan_entitlement (plan_id, feature_key, enabled, limit_value) values (?, ?, ?, null)", id, key, on);
         }

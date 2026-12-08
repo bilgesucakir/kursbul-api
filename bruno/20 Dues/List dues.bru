@@ -1,0 +1,25 @@
+meta {
+  name: List dues
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues
+  body: none
+  auth: inherit
+}
+
+params:query {
+  period: 2026-10-01
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The records of the course for one period plus the students who have no record for it (computed, never stored): enrolment covering the period, from the first aidat period on. period is any date of the period (default: the current one). Each not-recorded row has prefillAmount (personal amount, else the regular price, never the İndirim). Reads stay open after a downgrade. Errors: 400 DUES_COURSE_FREE, DUES_PERIOD_INVALID; 404 COURSE_NOT_FOUND.
+}

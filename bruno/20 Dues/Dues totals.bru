@@ -1,0 +1,26 @@
+meta {
+  name: Dues totals
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/dues/totals
+  body: none
+  auth: inherit
+}
+
+params:query {
+  from: 2026-11-01
+  to: 2026-11-30
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Count and sum of the records per period, by the day they were paid (default: 1 January of the current year to today), cancelled ones excluded. Optional courseId. Range at most 5 years. Errors: 400 INVALID_PERIOD; 404 COURSE_NOT_FOUND.
+}
