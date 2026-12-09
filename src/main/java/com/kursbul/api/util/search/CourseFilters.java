@@ -249,7 +249,8 @@ public final class CourseFilters {
     }
 
     /**
-     * Location (doc 04). {@code online=true} alone means "only online courses" and replaces every place condition.
+     * Location (doc 04). {@code online=true} alone means "only online courses" and replaces every place condition;
+     * {@code online=false} leaves online courses out ("in person") and keeps the place conditions.
      * Otherwise, with a place condition, a course matches by its venue (near me: within the radius; chosen place:
      * district / city / neighbourhood), or, for "at the client's home" and "outdoors" courses of a provider that
      * lists service areas, by those districts (chosen place only). Online and "to be agreed" courses are left out
@@ -259,6 +260,10 @@ public final class CourseFilters {
         if (on(r.online())) {
             w.add("c.location_mode = 'ONLINE'");
             return;
+        }
+        if (Boolean.FALSE.equals(r.online())) {
+            // "In person": online courses are left out (also when includeOnline asks for them); place conditions still apply.
+            w.add("c.location_mode <> 'ONLINE'");
         }
         boolean chosenPlace = r.cityId() != null || r.districtId() != null || r.neighborhoodId() != null;
         if (!hasOrigin && !chosenPlace) {

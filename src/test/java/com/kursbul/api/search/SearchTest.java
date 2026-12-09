@@ -531,6 +531,13 @@ class SearchTest extends SearchTestBase {
     }
 
     @Test
+    void inPersonLeavesOnlineCoursesOut() throws Exception {
+        assertThat(found("online", "false")).isEqualTo(allExcept(C4));
+        // With a place, includeOnline cannot bring online courses back; "to be agreed" ones still can.
+        assertThat(found("online", "false", "lat", "40.99", "lng", "29.03", "includeOnline", "true")).doesNotContain(C4).contains(C6);
+    }
+
+    @Test
     void chosenPlaceByNeighbourhoodDistrictAndCity() throws Exception {
         assertThat(found("districtId", String.valueOf(districtA))).isEqualTo(set(C1, C3, C10));
         assertThat(found("neighborhoodId", String.valueOf(neighborhoodA))).isEqualTo(set(C1, C3, C10));

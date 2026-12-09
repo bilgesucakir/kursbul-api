@@ -49,7 +49,7 @@ All optional. Lists are repeated (`types=ART&types=MUSIC`) or comma separated (`
 | `accessibilityFeatures` | `STEP_FREE_ACCESS, LIFT_OR_SINGLE_FLOOR, ACCESSIBLE_TOILET, ACCESSIBLE_CHANGING_ROOM, ACCESSIBLE_PARKING`. **AND**: the venue must have every one chosen (someone who ticks lift and toilet needs both) |
 | `equipment` | `NONE_NEEDED`, `PROVIDED` (needed and provided by the course), `RENTAL` (rental available) |
 | `noExtraFees` | `true`: courses with no fees besides the price |
-| `online` | `true`: **only** online courses. Replaces every place condition below |
+| `online` | `true`: **only** online courses. Replaces every place condition below. `false` ("in person", 2026-12-09): online courses are left out, also when `includeOnline=true`; place conditions still apply |
 | `lat`, `lng`, `radiusKm` | Near me (below) |
 | `cityId`, `districtId`, `neighborhoodId` | Chosen place (below) |
 | `includeOnline` | Default false, see "Location" |
