@@ -90,7 +90,7 @@ public class AccountApplicationController {
         applications.withdrawHealthConsent(accountId, applicationId);
     }
 
-    @Operation(summary = "Kurslarım: my accepted courses")
+    @Operation(summary = "Kurslarım: my courses (accepted applications and open enrolments of students linked to the account; source APPLICATION or ENROLMENT; newest first)")
     @GetMapping("/courses")
     @PreAuthorize(SELF)
     public PageResponse<MyCourseResponse> myCourses(@PathVariable UUID accountId,

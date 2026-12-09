@@ -15,7 +15,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 | `GET /api/v1/accounts/{accountId}/applications/{applicationId}` | 200 the application. Tryout details only while `TRYOUT_PENDING` |
 | `POST .../applications/{applicationId}/withdraw` | 200. Only from `SUBMITTED`, `IN_REVIEW`, `TRYOUT_PENDING` |
 | `POST .../applications/{applicationId}/leave` | 200. Only from `ACCEPTED` (to `LEFT`) |
-| `GET /api/v1/accounts/{accountId}/courses?page=&size=` | 200 page of `MyCourseResponse` (**Kurslarım**: the `ACCEPTED` applications, with course id, type, names, applicant name). The combined "upcoming events" list is `GET /accounts/{accountId}/events` ([doc 20](20-api-course-space.md)) |
+| `GET /api/v1/accounts/{accountId}/courses?page=&size=` | 200 page of `MyCourseResponse` (**Kurslarım**: the `ACCEPTED` applications **and** the open enrolments of students linked to the account, see [doc 31](31-api-course-joins.md) section 4, with the response fields; course id, type, names, applicant name). The combined "upcoming events" list is `GET /accounts/{accountId}/events` ([doc 20](20-api-course-space.md)) |
 
 ### Provider side (OWNER and STAFF of the provider; an admin gets 403)
 

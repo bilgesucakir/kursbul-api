@@ -35,6 +35,10 @@ public interface CourseEnrolmentRepository extends JpaRepository<CourseEnrolment
     @Query("select count(e) > 0 from CourseEnrolmentEntity e where e.course.id = :courseId and e.endDate is null and e.student.linkedAccount.id = :accountId")
     boolean existsOpenOfLinkedAccount(@Param("courseId") UUID courseId, @Param("accountId") UUID accountId);
 
+    /** Kurslarım (doc 19, doc 31): the open enrolments of the students linked to the account, with course, provider and student. The same rule as {@link #existsOpenOfLinkedAccount}. */
+    @Query("select e from CourseEnrolmentEntity e join fetch e.course c join fetch c.provider join fetch e.student s where e.endDate is null and s.linkedAccount.id = :accountId")
+    List<CourseEnrolmentEntity> findOpenOfLinkedAccount(@Param("accountId") UUID accountId);
+
     /** The active accounts linked to a student with an open enrolment in the course (to notify them, each once). */
     @Query("select distinct e.student.linkedAccount.id from CourseEnrolmentEntity e where e.course.id = :courseId and e.endDate is null "
             + "and e.student.linkedAccount.status = com.kursbul.api.entity.account.enums.AccountStatus.ACTIVE")
