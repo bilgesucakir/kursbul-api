@@ -13,6 +13,7 @@ import com.kursbul.api.dto.application.ConsentsRequest;
 import com.kursbul.api.dto.application.GuardianRequest;
 import com.kursbul.api.dto.application.HealthRequest;
 import com.kursbul.api.dto.application.MyCourseResponse;
+import com.kursbul.api.dto.application.MyCourseSource;
 import com.kursbul.api.dto.common.PageResponse;
 import com.kursbul.api.entity.account.AccountEntity;
 import com.kursbul.api.entity.account.ConsentRecordEntity;
@@ -23,6 +24,8 @@ import com.kursbul.api.entity.application.ApplicationHealthEntity;
 import com.kursbul.api.entity.application.enums.ApplicantRelationship;
 import com.kursbul.api.entity.application.enums.ApplicationStatus;
 import com.kursbul.api.entity.course.CourseEntity;
+import com.kursbul.api.entity.student.CourseEnrolmentEntity;
+import com.kursbul.api.entity.student.StudentEntity;
 import com.kursbul.api.entity.course.enums.CourseGender;
 import com.kursbul.api.entity.reference.enums.CourseType;
 import com.kursbul.api.exception.ApiException;
@@ -32,6 +35,7 @@ import com.kursbul.api.repository.account.ConsentRecordRepository;
 import com.kursbul.api.repository.application.ApplicationHealthRepository;
 import com.kursbul.api.repository.application.ApplicationRepository;
 import com.kursbul.api.repository.course.CourseRepository;
+import com.kursbul.api.repository.student.CourseEnrolmentRepository;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.application.ApplicationService;
 import com.kursbul.api.service.application.support.ApplicationNotifier;
@@ -50,7 +54,9 @@ import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -90,6 +96,7 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final ApplicationNotifier notifier;
     private final ActivityLogService activity;
     private final StudentEnrolmentService studentEnrolments;
+    private final CourseEnrolmentRepository enrolments;
     private final FieldEncryptor encryptor;
     private final RateLimitProperties limits;
     private final Clock clock;
@@ -100,7 +107,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                                   AccountRepository accounts, CourseRepository courses, EntityManager em, ApplicationMapper mapper,
                                   ApplicationNotifier notifier, ActivityLogService activity, FieldEncryptor encryptor,
                                   RateLimitProperties limits, Clock clock, LegalService legal, PublicVisibilitySql publicSql,
-                                  StudentEnrolmentService studentEnrolments) {
+                                  StudentEnrolmentService studentEnrolments, CourseEnrolmentRepository enrolments) {
         this.applications = applications;
         this.healthRows = healthRows;
         this.consents = consents;
@@ -116,6 +123,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         this.legal = legal;
         this.publicSql = publicSql;
         this.studentEnrolments = studentEnrolments;
+        this.enrolments = enrolments;
     }
 
     // ---------------------------------------------------------------- submit
@@ -251,15 +259,51 @@ public class ApplicationServiceImpl implements ApplicationService {
         return mapper.detail(find(accountId, applicationId), false);
     }
 
-    /** Kurslarım: the ACCEPTED applications whose course still exists. */
+    /**
+     * Kurslarım: the union of (a) the ACCEPTED applications whose course still exists and (b) the open enrolments of students
+     * linked to the account (accepted join codes, students the kurum matched, students enrolled by hand; the same rule as the
+     * course space, doc 31). An enrolment that an application of (a) opened is skipped, and so is one for the same person (same
+     * course, names and birth date) as an accepted application, so nobody is listed twice. Newest first (accepted time of an
+     * application, creation time of an enrolment). The merged list is paged in memory: an account has few courses.
+     */
     @Override
     @Transactional(readOnly = true)
     public PageResponse<MyCourseResponse> myCourses(UUID accountId, int page, int size) {
-        Page<ApplicationEntity> result = applications.findAll(ofAccount(accountId, ApplicationStatus.ACCEPTED)
-                .and((root, q, cb) -> cb.isNotNull(root.get("course"))), newestFirst(page, size));
-        return PageResponse.of(result, a -> new MyCourseResponse(a.getId(), a.getCourse().getId(), a.getCourse().getType(),
-                a.getCourse().getLessonFormat(), a.getCourseNameSnapshot(), a.getProviderNameSnapshot(), a.getApplicantFirstName(),
-                a.getApplicantLastName()));
+        List<ApplicationEntity> accepted = applications.findAll(ofAccount(accountId, ApplicationStatus.ACCEPTED)
+                .and((root, q, cb) -> cb.isNotNull(root.get("course"))));
+        Set<UUID> listedApplications = new HashSet<>();
+        Set<String> listedPeople = new HashSet<>();
+        List<Row> rows = new ArrayList<>();
+        for (ApplicationEntity a : accepted) {
+            listedApplications.add(a.getId());
+            listedPeople.add(personKey(a.getCourse().getId(), a.getApplicantFirstName(), a.getApplicantLastName(), a.getApplicantBirthDate()));
+            rows.add(new Row(a.getAcceptedAt() != null ? a.getAcceptedAt() : a.getSubmittedAt(), a.getId(), new MyCourseResponse(a.getId(),
+                    a.getCourse().getId(), a.getCourse().getType(), a.getCourse().getLessonFormat(), a.getCourseNameSnapshot(),
+                    a.getProviderNameSnapshot(), a.getApplicantFirstName(), a.getApplicantLastName(), MyCourseSource.APPLICATION, null, null)));
+        }
+        for (CourseEnrolmentEntity e : enrolments.findOpenOfLinkedAccount(accountId)) {
+            StudentEntity s = e.getStudent();
+            CourseEntity c = e.getCourse();
+            if (e.getApplication() != null && listedApplications.contains(e.getApplication().getId())
+                    || listedPeople.contains(personKey(c.getId(), s.getFirstName(), s.getLastName(), s.getBirthDate()))) {
+                continue;
+            }
+            rows.add(new Row(e.getCreatedAt(), e.getId(), new MyCourseResponse(null, c.getId(), c.getType(), c.getLessonFormat(), c.getName(),
+                    c.getProvider().getName(), s.getFirstName(), s.getLastName(), MyCourseSource.ENROLMENT, s.getId(), e.getStartDate())));
+        }
+        rows.sort(Comparator.comparing(Row::at, Comparator.nullsLast(Comparator.<Instant>reverseOrder()))
+                .thenComparing(Row::id, Comparator.reverseOrder()));
+        int from = (int) Math.min((long) page * size, rows.size());
+        int to = Math.min(from + size, rows.size());
+        List<MyCourseResponse> items = rows.subList(from, to).stream().map(Row::response).toList();
+        return new PageResponse<>(items, page, size, rows.size(), (rows.size() + size - 1) / size);
+    }
+
+    private record Row(Instant at, UUID id, MyCourseResponse response) {
+    }
+
+    private static String personKey(UUID courseId, String first, String last, LocalDate birthDate) {
+        return courseId + "|" + Text.fold(first) + "|" + Text.fold(last) + "|" + birthDate;
     }
 
     // ---------------------------------------------------------------- withdraw / leave

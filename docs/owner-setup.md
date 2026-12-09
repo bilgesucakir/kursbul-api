@@ -31,8 +31,8 @@ The design system was merged on 2026-12-06 (web PR #18). Cloudflare should rebui
 4. On a computer: https://play.google.com/console → **Account details** (gear icon / Settings) → **Contact details** → phone number → **Verify**. Enter the SMS code.
 5. Both warnings on the Play Console home page should be gone. Google may take a few days to confirm.
 
-- [ ] Device verified
-- [ ] Phone number verified
+- [x] Device verified (owner confirmed 2026-12-09)
+- [x] Phone number verified (owner confirmed 2026-12-09)
 
 ### 2.2 Payments profile: bank and tax
 Needed before anything can be sold.
@@ -48,16 +48,16 @@ Needed before anything can be sold.
 Lets our API check Google Play purchases later. The key itself is already in Render.
 1. Play Console → **Users and permissions** → **Invite new users**.
 2. Email: `kursbul-play@kursbul.iam.gserviceaccount.com`
-3. **Account permissions:** tick **View financial data** and **Manage orders and subscriptions**. Nothing else.
+3. **Account permissions** (Turkish console: Hesabı yönetme → Kullanıcılar ve izinler → Yeni kullanıcı davet et): tick **View app information and download bulk reports (read only)** ("Uygulama bilgilerini görüntüleme ve toplu raporları indirme"), **View financial data, orders and cancellation survey responses** ("Finansal verileri ... görüntüleme") and **Manage orders and subscriptions** ("Siparişleri ve abonelikleri yönetme"). Nothing else: not Admin ("Yönetici"), no account-admin switch, no access end date.
 4. **Invite user.** Service accounts don't need to accept; it shows as active.
 
-- [ ] Service account invited
+- [x] Service account invited (owner, 2026-12-09)
 
 ### 2.4 Create the app entry (optional now)
 1. Play Console → **Create app**: name `Kursbul`, default language **Turkish**, **App**, **Free**. Accept the declarations.
 2. Stop there. **Subscriptions can't be created yet:** Google only allows them after a first Android build with billing has been uploaded (internal testing). That comes with the Android app.
 
-- [ ] App entry created
+- [x] App entry created (owner, 2026-12-09): name Kursbul, package **`com.kursbul.app`** (same as the iOS bundle id; permanent), default language Turkish, app, free
 
 ---
 
