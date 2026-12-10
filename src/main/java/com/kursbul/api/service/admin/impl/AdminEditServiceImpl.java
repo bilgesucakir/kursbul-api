@@ -6,6 +6,8 @@ import com.kursbul.api.dto.admin.AdminAccountResponse;
 import com.kursbul.api.dto.admin.AdminEditRequest;
 import com.kursbul.api.dto.admin.AdminPlanRequest;
 import com.kursbul.api.dto.admin.AdminProviderResponse;
+import com.kursbul.api.dto.admin.AdminTransitStopsRequest;
+import com.kursbul.api.dto.location.TransitStopResponse;
 import com.kursbul.api.dto.course.CourseRequest;
 import com.kursbul.api.dto.course.CourseResponse;
 import com.kursbul.api.dto.course.NamedRefResponse;
@@ -140,6 +142,17 @@ public class AdminEditServiceImpl implements AdminEditService {
         LocationResponse saved = locations.update(providerId, locationId, merged.request());
         audit.record(ActivityActions.ADMIN_EDITED, ActivityActions.TARGET_LOCATION, locationId, providerId, null,
                 AdminAudit.details(AdminAudit.note(request.note()), "fields", merged.changedFields()));
+        return saved;
+    }
+
+    @Override
+    @Transactional
+    public List<TransitStopResponse> replaceTransitStops(UUID providerId, UUID locationId, AdminTransitStopsRequest request) {
+        views.loadProvider(providerId);
+        List<TransitStopResponse> saved = locations.replaceStops(providerId, locationId, request.stops());
+        // Scoped to the provider like the other location edits; the note is written for the team, no stop names or values in the entry.
+        audit.record(ActivityActions.ADMIN_EDITED, ActivityActions.TARGET_LOCATION, locationId, providerId, null,
+                AdminAudit.details(AdminAudit.note(request.note()), "fields", List.of("transitStops"), "stopCount", saved.size()));
         return saved;
     }
 

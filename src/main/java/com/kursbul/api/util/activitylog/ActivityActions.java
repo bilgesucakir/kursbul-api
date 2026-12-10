@@ -149,6 +149,12 @@ public final class ActivityActions {
     public static final String ADMIN_COURSE_DELETED = "ADMIN_COURSE_DELETED";
     /** An admin switched the plan of a running membership by hand (admin panel A3). The details hold the two plan codes and the note. */
     public static final String ADMIN_PLAN_CHANGED = "ADMIN_PLAN_CHANGED";
+    /**
+     * An admin turned a "Diğer" name into a branch or sub-branch of the fixed list (or mapped it onto an existing branch) and moved the
+     * matching courses. Target BRANCH or SUB_BRANCH without a target id (their ids are integers); the details hold the ids, the type,
+     * movedCourses and the admin's note, never the custom name.
+     */
+    public static final String ADMIN_BRANCH_ADDED = "ADMIN_BRANCH_ADDED";
     /** A page of the admin account list (A1) or the application list was served. The details hold the page and the non-text filters. */
     public static final String ADMIN_ACCOUNTS_LISTED = "ADMIN_ACCOUNTS_LISTED";
     public static final String ADMIN_APPLICATIONS_LISTED = "ADMIN_APPLICATIONS_LISTED";
@@ -191,4 +197,6 @@ public final class ActivityActions {
     public static final String TARGET_IMAGE = "IMAGE";
     public static final String TARGET_MEMBERSHIP = "PROVIDER_MEMBERSHIP";
     public static final String TARGET_PROMOTION = "PROMOTION";
+    public static final String TARGET_BRANCH = "BRANCH";
+    public static final String TARGET_SUB_BRANCH = "SUB_BRANCH";
 }

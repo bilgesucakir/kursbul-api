@@ -30,12 +30,12 @@ All filters are optional and combine with AND. `type` is a `CourseType` name.
 
 ## Caching
 
-Reference data only changes through migrations, so it is cached in memory:
+Reference data changes through migrations (and, for branches, the admin route below), so it is cached in memory:
 
 - `ReferenceDataService` builds each list on first use and keeps it in a `ConcurrentHashMap` until the app restarts (a deploy with a new migration restarts it). No cache library, no `@EnableCaching`, no expiry logic. Branches (with sub-branches and aliases) are one snapshot built from three queries and grouped in memory (no N+1); filters are applied to that snapshot. Unknown ids throw before anything is stored.
 - Lists are sorted with a `java.text.Collator` for `tr-TR`, so Ç, Ğ, İ, Ö, Ş, Ü sort the Turkish way.
 - Every response carries `Cache-Control: max-age=3600, public`: the lists are the same for everyone, so browsers and shared caches (Cloudflare) may keep them for an hour.
-- If reference data is ever edited at runtime (an admin tool), the cache needs an eviction step; today there is none by design.
+- Since 2026-12-10 the list also grows at runtime: `POST /api/v1/admin/custom-branches/promote` (doc 23 section 11) creates a branch or sub-branch from a "Diğer" name (Q13b: popular names used to be added by migration, now also by this route). `ReferenceDataService.evictBranches()` drops the `branches` and `branchCategories` snapshots after the commit, so the next read rebuilds them. The cities, districts and other lists never change at runtime. Browsers and Cloudflare may still serve the old list for up to the `max-age` hour.
 
 ## Tests
 
