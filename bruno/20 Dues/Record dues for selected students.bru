@@ -21,5 +21,5 @@ tests {
 }
 
 docs {
-  Seçilenler ödedi: the same period for many students of one course, each with its own pre-fill. Students that already have a record for the period are skipped and listed in skipped (reason ALREADY_RECORDED). At most 200 students. Needs DUES. Errors: 400 STUDENT_NOT_ENROLLED (nothing is saved), DUES_DUPLICATE_STUDENT; 403 PLAN_FEATURE_NOT_INCLUDED.
+  Seçilenler ödedi: the same period for many students of one course, each with its own pre-fill. Students that already have a record for the period are skipped and listed in skipped. reason is the enum DuesSkipReason; its only value is ALREADY_RECORDED (the student already has a recorded, not cancelled, record for the period). At most 200 students. Needs DUES. Errors: 400 STUDENT_NOT_ENROLLED (nothing is saved), DUES_DUPLICATE_STUDENT; 403 PLAN_FEATURE_NOT_INCLUDED.
 }

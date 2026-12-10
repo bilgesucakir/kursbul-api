@@ -4,8 +4,10 @@ import com.kursbul.api.dto.student.CourseRefResponse;
 import com.kursbul.api.dto.student.EnrolmentResponse;
 import com.kursbul.api.dto.student.StudentResponse;
 import com.kursbul.api.dto.student.StudentSummaryResponse;
+import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.entity.student.CourseEnrolmentEntity;
 import com.kursbul.api.entity.student.StudentEntity;
+import com.kursbul.api.util.course.CourseRules;
 import com.kursbul.api.util.student.StudentRules;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -44,8 +46,12 @@ public class StudentMapper {
     }
 
     public EnrolmentResponse enrolment(CourseEnrolmentEntity e) {
+        CourseEntity c = e.getCourse();
         return new EnrolmentResponse(e.getId(), e.getCourse().getId(), e.getCourse().getName(), e.getStartDate(), e.getEndDate(), e.isOpen(),
-                e.getSource(), e.getApplication() == null ? null : e.getApplication().getId(), e.getFirstDuesPeriodStart(), e.getPersonalAmount(), e.getCreatedAt());
+                e.getSource(), e.getApplication() == null ? null : e.getApplication().getId(), e.getFirstDuesPeriodStart(), e.getPersonalAmount(), e.getCreatedAt(),
+                Boolean.TRUE.equals(c.getFree()), c.getPriceAmount(), c.getCurrency(), c.getBillingPeriod(),
+                CourseRules.discountedPrice(c.getDiscountType(), c.getDiscountValue(), c.getPriceAmount()),
+                CourseRules.isDiscountActive(c.getDiscountType(), c.getDiscountEndsAt(), StudentRules.today(clock)));
     }
 
     private int age(StudentEntity s) {

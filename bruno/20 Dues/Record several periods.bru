@@ -11,7 +11,7 @@ post {
 }
 
 body:json {
-  {"studentId":"{{studentId}}","periods":["2026-10-01","2026-11-01","2026-12-01"],"paidOn":"2026-10-01","note":"peşin"}
+  {"studentId":"{{studentId}}","periods":["2026-10-01","2026-11-01","2026-12-01"],"periodLabels":["Güz dönemi",null,"Bahar dönemi"],"paidOn":"2026-10-01","note":"peşin"}
 }
 
 tests {
@@ -21,5 +21,5 @@ tests {
 }
 
 docs {
-  One student paid several periods at once: one record per period, a shared paid-on date and note, each with its own pre-fill (or the shared amount). All or nothing, at most 36 periods. Needs DUES. Errors: 400 DUES_DUPLICATE_PERIOD, STUDENT_NOT_ENROLLED, DUES_PERIOD_INVALID; 403 PLAN_FEATURE_NOT_INCLUDED; 409 DUES_ALREADY_RECORDED.
+  One student paid several periods at once: one record per period, a shared paid-on date and note, each with its own pre-fill (or the shared amount). periodLabels (optional, same length and order as periods, entries may be null, at most 60 characters) name the terms of a PER_TERM course and are ignored for other billing periods. All or nothing, at most 36 periods. Needs DUES. Errors: 400 DUES_DUPLICATE_PERIOD, STUDENT_NOT_ENROLLED, DUES_PERIOD_INVALID, VALIDATION_FAILED (periodLabels length); 403 PLAN_FEATURE_NOT_INCLUDED; 409 DUES_ALREADY_RECORDED.
 }

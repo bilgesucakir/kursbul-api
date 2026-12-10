@@ -65,6 +65,7 @@ class DuesPlanGateTest extends MembershipTestBase {
         assertThat(status(call(org.staff(), "GET", url + "/" + id, null))).isEqualTo(200);
         assertThat(status(call(org.owner(), "GET", p + "/students/" + student + "/dues", null))).isEqualTo(200);
         assertThat(status(call(org.owner(), "GET", p + "/dues/totals", null))).isEqualTo(200);
+        assertThat(status(call(org.staff(), "GET", p + "/dues/status", null))).isEqualTo(200); // the paid-until view is a read too
         MvcResult export = call(org.owner(), "GET", url + "/export?from=2026-03-10&acknowledgeKvkk=true", null);
         assertThat(status(export)).as(export.getResponse().getContentAsString()).isEqualTo(200);
         assertThat(status(call(org.owner(), "GET", p + "/dues/export?from=2026-03-10&acknowledgeKvkk=true", null))).isEqualTo(200);

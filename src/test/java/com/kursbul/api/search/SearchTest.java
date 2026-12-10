@@ -438,6 +438,53 @@ class SearchTest extends SearchTestBase {
         assertThat(order.get(9)).isEqualTo(C7);
     }
 
+    @Test
+    void sortByPriceDescendingMirrorsPriceAndKeepsUncomparableLast() throws Exception {
+        List<String> order = ordered("sort", "PRICE_DESC");
+        assertThat(order.subList(0, 2)).containsExactlyInAnyOrder(C2, C4);
+        assertThat(order.subList(2, 6)).containsExactly(C3, C5, C6, C8);
+        assertThat(order.subList(6, 9)).containsExactlyInAnyOrder(C1, C9, C10);
+        assertThat(order.get(9)).isEqualTo(C7);
+    }
+
+    @Test
+    void sortByAgeOldestIsTheReverseOfNewest() throws Exception {
+        List<String> order = ordered("sort", "OLDEST");
+        assertThat(order).hasSize(10);
+        assertThat(order.get(0)).isEqualTo(C1);
+        assertThat(order.get(9)).isEqualTo(C10);
+    }
+
+    @Test
+    void sortByNameFoldsTurkishLetters() throws Exception {
+        List<String> asc = List.of(C8, C3, C2, C5, C6, C4, C10, C7, C9, C1);
+        assertThat(ordered("sort", "NAME_ASC")).containsExactlyElementsOf(asc);
+        assertThat(ordered("sort", "NAME_DESC")).containsExactlyElementsOf(asc.reversed());
+    }
+
+    @Test
+    void lessonFormatAcceptsSeveralValuesRepeatedOrCommaSeparated() throws Exception {
+        assertThat(found("lessonFormat", "GROUP")).isEqualTo(allExcept(C2, C6, C10));
+        assertThat(found("lessonFormat", "ONE_TO_ONE,GROUP")).isEqualTo(ALL);
+        assertThat(found("lessonFormat", "ONE_TO_ONE", "lessonFormat", "GROUP")).isEqualTo(ALL);
+        assertThat(found("lessonFormat", "GROUP", "lessonFormat", "GROUP")).isEqualTo(allExcept(C2, C6, C10));
+    }
+
+    @Test
+    void deliveryModesPickInPersonOnlineOrBoth() throws Exception {
+        assertThat(found("deliveryModes", "ONLINE")).isEqualTo(set(C4));
+        assertThat(found("deliveryModes", "IN_PERSON")).isEqualTo(allExcept(C4));
+        assertThat(found("deliveryModes", "IN_PERSON,ONLINE")).isEqualTo(ALL);
+        assertThat(found("deliveryModes", "IN_PERSON", "deliveryModes", "ONLINE")).isEqualTo(ALL);
+        // One mode wins over the older online flag.
+        assertThat(found("deliveryModes", "IN_PERSON", "online", "true")).isEqualTo(allExcept(C4));
+        // Both modes near a place also bring online and "to be agreed" courses.
+        assertThat(found("deliveryModes", "IN_PERSON,ONLINE", "lat", "40.99", "lng", "29.03")).contains(C4, C6).doesNotContain(C7);
+        // Combined with a lesson format (AND between groups).
+        assertThat(found("deliveryModes", "IN_PERSON", "lessonFormat", "ONE_TO_ONE")).isEqualTo(set(C2, C6, C10));
+        assertThat(errorStatus("deliveryModes", "HYBRID")).isEqualTo(400);
+    }
+
     // ---------------------------------------------------------------- period
 
     @Test

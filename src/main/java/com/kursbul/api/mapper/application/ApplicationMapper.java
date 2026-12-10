@@ -101,7 +101,7 @@ public class ApplicationMapper {
         ApplicationResponse.Tryout tryout = showTryout ? new ApplicationResponse.Tryout(a.getTryoutAt(), a.getTryoutPlace(), a.getTryoutNotes()) : null;
         return new ApplicationResponse(a.getId(), a.getVersion(), a.getStatus(),
                 a.getCourse() == null ? null : a.getCourse().getId(), a.getCourse() == null ? null : a.getCourse().getType(),
-                a.getCourseNameSnapshot(), a.getProviderNameSnapshot(),
+                a.getCourseNameSnapshot(), a.getCourse() == null ? null : a.getCourse().getProvider().getId(), a.getProviderNameSnapshot(),
                 new ApplicationResponse.Applicant(a.getApplicantFirstName(), a.getApplicantLastName(), a.getApplicantBirthDate(),
                         ageOn(a.getApplicantBirthDate(), today()), a.getApplicantGender(), a.getApplicantPhone(), a.getApplicantGrade()),
                 a.getRelationship(), guardian, a.getNotes(), a.getHealthWarningsAcknowledgedAt() != null, health, tryout,

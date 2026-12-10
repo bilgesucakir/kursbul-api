@@ -42,11 +42,11 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * accounts/{accountId}/applications   POST . GET . GET /{applicationId} . POST /{applicationId}/withdraw,leave . DELETE /{applicationId}/health-consent
  * accounts/{accountId}/consents       POST (new terms and privacy versions, docs/26)
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
- * students (M1, doc 30)  providers/{p}/students GET,POST . ?courseId= GET . /{student} GET,PUT,DELETE . /{student}/status POST . /{student}/enrolments POST . /{student}/enrolments/{enrolment}/end POST . /{student}/enrolments/{enrolment} PUT
- * attendance (M3, doc 32)  providers/{p}/courses/{course}/attendance/roster GET . /attendance GET,POST . /attendance/{session} GET,PUT,DELETE . /attendance/export GET
- * dues (M4, doc 33)  providers/{p}/courses/{course}/dues GET,POST . /dues/bulk POST . /dues/multi-period POST . /dues/{dues} GET,PUT . /dues/{dues}/cancel POST . /dues/export GET . providers/{p}/dues/export GET . /dues/totals GET . /students/{student}/dues GET
+ * students (M1, doc 30)  providers/{p}/students GET,POST . ?courseId= GET . /counts GET . /{student} GET,PUT,DELETE . /{student}/status POST . /{student}/enrolments POST . /{student}/enrolments/{enrolment}/end POST . /{student}/enrolments/{enrolment} PUT
+ * attendance (M3, doc 32)  providers/{p}/courses/{course}/attendance/roster GET . /attendance GET,POST . /attendance/{session} GET,PUT,DELETE . /attendance/export GET . /attendance/summary GET . providers/{p}/students/{student}/attendance GET . providers/{p}/attendance/export GET
+ * dues (M4, doc 33)  providers/{p}/courses/{course}/dues GET,POST . /dues/bulk POST . /dues/multi-period POST . /dues/{dues} GET,PUT . /dues/{dues}/cancel POST . /dues/export GET . providers/{p}/dues/export GET . /dues/totals GET . /dues/status GET . /students/{student}/dues GET
  * equipment (M5 + M2, doc 34)  providers/{p}/equipment GET,POST . /{item} GET,PUT,DELETE . /{item}/increase,adjustments POST . /{item}/history GET . /{item}/loans GET,POST . /{item}/loans/course POST . /{item}/loans/{loan}/return POST . /overdue GET . /export GET . /import/template GET . /import/check POST (multipart) . /import/confirm POST . providers/{p}/students/{student}/equipment GET
- * course joins (M6, doc 31)  providers/{p}/courses/{course}/join-code GET,PUT . /join-code/renew POST . providers/{p}/course-joins GET . ?courseId= GET . /count GET . /{join} GET . /{join}/accept,reject POST .
+ * course joins (M6, doc 31)  providers/{p}/courses/{course}/join-code GET,PUT . /join-code/renew POST . providers/{p}/course-joins GET . ?courseId= GET . /count GET (+ ?courseId=) . /{join} GET . /{join}/accept,reject POST .
  *                        accounts/{a}/course-joins POST,GET . /lookup POST . /{join} GET . /{join}/withdraw POST
  * course space (step 7)  providers/{p}/courses/{course}/announcements GET,POST . /{ann} GET,PUT,DELETE . /events GET,POST . /{evt} GET,PUT,DELETE . /members GET
  *                        accounts/{a}/courses/{course}/announcements GET . /{ann} GET . /{ann}/read POST . /events GET . /{evt} GET . /{evt}/read POST . accounts/{a}/events GET .
@@ -278,6 +278,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("POST transit-stop", "POST", p + "/locations/{loc}/transit-stops", "{\"stopName\":\"Intruder stop\",\"mode\":\"BUS\"}", true),
                 new Route("DELETE transit-stop", "DELETE", p + "/locations/{loc}/transit-stops/{stop}", null, true),
                 new Route("GET courses", "GET", p + "/courses", null),
+                new Route("GET courses/counts", "GET", p + "/courses/counts", null),
                 new Route("POST course", "POST", p + "/courses", courseBody("Intruder course", null)),
                 new Route("GET course", "GET", p + "/courses/{course}", null, true),
                 new Route("PUT course", "PUT", p + "/courses/{course}", withVersion(courseBody("Hijacked course", null)), true),
@@ -1341,6 +1342,8 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET students", "GET", s, null),
                 new Route("POST student", "POST", s, "{\"firstName\":\"Intruder\",\"lastName\":\"Person\",\"birthDate\":\"1990-01-01\"}"),
                 new Route("GET students of a course", "GET", s + "?courseId={course}", null, true),
+                new Route("GET students/counts", "GET", s + "/counts", null),
+                new Route("GET students/counts of a course", "GET", s + "/counts?courseId={course}", null, true),
                 new Route("GET student", "GET", s + "/{student}", null, true),
                 new Route("PUT student", "PUT", s + "/{student}",
                         "{\"version\":0,\"firstName\":\"Hijacked\",\"lastName\":\"Person\",\"birthDate\":\"1990-01-01\"}", true),
@@ -1470,11 +1473,20 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET attendance", "GET", a + "/{session}", null, true),
                 new Route("PUT attendance", "PUT", a + "/{session}", "{\"version\":0,\"heldAt\":\"2026-03-10T12:30:15Z\"}", true),
                 new Route("DELETE attendance", "DELETE", a + "/{session}", null, true),
-                new Route("GET attendance export", "GET", a + "/export?from=2026-03-10&acknowledgeKvkk=true", null));
+                new Route("GET attendance export", "GET", a + "/export?from=2026-03-10&acknowledgeKvkk=true", null),
+                new Route("GET attendance summary", "GET", a + "/summary", null),
+                new Route("GET attendance list by student", "GET", a + "?studentId={student}", null),
+                new Route("GET student attendance", "GET", "/api/v1/providers/{p}/students/{student}/attendance", null),
+                new Route("GET attendance export (provider)", "GET", "/api/v1/providers/{p}/attendance/export?from=2026-03-10&acknowledgeKvkk=true", null));
     }
 
-    private static String attFill(String path, String provider, String course, String session) {
-        return path.replace("{p}", provider).replace("{course}", course).replace("{session}", session);
+    /** The ids of the path; {student} is the student of the provider in the path (so the pair is always consistent). */
+    private String attFill(String path, String provider, String course, String session) {
+        return attFill(path, provider, course, session, provider.equals(p1.id()) ? studentP1 : studentP2);
+    }
+
+    private static String attFill(String path, String provider, String course, String session, String student) {
+        return path.replace("{p}", provider).replace("{course}", course).replace("{session}", session).replace("{student}", student);
     }
 
     private String attendanceSnapshot(Prov p) {
@@ -1513,10 +1525,30 @@ class IdorMatrixTest extends ProviderTestBase {
         List<String> problems = new ArrayList<>();
         int sessionRoutes = 0;
         for (Route r : attendanceRoutes()) {
-            // P1's path with P2's course (and P2's session): the course is not P1's.
-            String foreignCourse = attFill(r.path(), p1.id(), p2.courseId(), sessionP2);
-            expect(problems, "owner1 (foreign course)", r, foreignCourse, p1.owner().token(), 404, "COURSE_NOT_FOUND", secrets2);
-            expect(problems, "staff1 (foreign course)", r, foreignCourse, staff1.token(), 404, "COURSE_NOT_FOUND", secrets2);
+            if (r.path().contains("{course}")) {
+                // P1's path with P2's course (and P2's session): the course is not P1's.
+                String foreignCourse = attFill(r.path(), p1.id(), p2.courseId(), sessionP2);
+                expect(problems, "owner1 (foreign course)", r, foreignCourse, p1.owner().token(), 404, "COURSE_NOT_FOUND", secrets2);
+                expect(problems, "staff1 (foreign course)", r, foreignCourse, staff1.token(), 404, "COURSE_NOT_FOUND", secrets2);
+            }
+            if (r.path().contains("{student}") && r.path().contains("{course}")) {
+                // My provider and course with the other provider's student: the student is not mine.
+                String foreignStudent = attFill(r.path(), p1.id(), p1.courseId(), sessionP1, studentP2);
+                expect(problems, "owner1 (foreign student)", r, foreignStudent, p1.owner().token(), 404, "STUDENT_NOT_FOUND", secrets2);
+                expect(problems, "staff1 (foreign student)", r, foreignStudent, staff1.token(), 404, "STUDENT_NOT_FOUND", secrets2);
+            }
+            if (r.name().equals("GET student attendance")) {
+                String foreignStudent = attFill(r.path(), p1.id(), p1.courseId(), sessionP1, studentP2);
+                expect(problems, "owner1 (foreign student)", r, foreignStudent, p1.owner().token(), 404, "STUDENT_NOT_FOUND", secrets2);
+                expect(problems, "staff1 (foreign student)", r, foreignStudent, staff1.token(), 404, "STUDENT_NOT_FOUND", secrets2);
+                // My student with the other provider's course in the query.
+                String foreignCourse = attFill(r.path(), p1.id(), p1.courseId(), sessionP1) + "?courseId=" + p2.courseId();
+                expect(problems, "owner1 (foreign course filter)", r, foreignCourse, p1.owner().token(), 404, "COURSE_NOT_FOUND", secrets2);
+            }
+            if (r.name().equals("GET attendance export (provider)")) {
+                String foreignCourse = attFill(r.path(), p1.id(), p1.courseId(), sessionP1) + "&courseId=" + p2.courseId();
+                expect(problems, "owner1 (foreign course filter)", r, foreignCourse, p1.owner().token(), 404, "COURSE_NOT_FOUND", secrets2);
+            }
             if (r.path().contains("{session}")) {
                 sessionRoutes++;
                 // My course with the other provider's session, and with my own other course's session.
@@ -1548,6 +1580,11 @@ class IdorMatrixTest extends ProviderTestBase {
         String base = "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/attendance";
         assertThat(send(staff1.token(), "GET", base, null).getResponse().getStatus()).isEqualTo(200);
         assertThat(send(staff1.token(), "GET", base + "/" + sessionP1, null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", base + "/summary", null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", base + "?studentId=" + studentP1, null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/students/" + studentP1 + "/attendance", null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", "/api/v1/providers/" + p1.id() + "/attendance/export?from=2026-03-10&acknowledgeKvkk=true", null).getResponse().getStatus())
+                .isEqualTo(200);
     }
 
     // ---------------------------------------------------------------- dues (M4, doc 33)
@@ -1601,6 +1638,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET dues export (course)", "GET", d + "/export?from=" + period + "&acknowledgeKvkk=true", null),
                 new Route("GET dues export (provider)", "GET", "/api/v1/providers/{p}/dues/export?from=" + period + "&acknowledgeKvkk=true", null),
                 new Route("GET dues totals", "GET", "/api/v1/providers/{p}/dues/totals", null),
+                new Route("GET dues status", "GET", "/api/v1/providers/{p}/dues/status", null),
                 new Route("GET student dues", "GET", "/api/v1/providers/{p}/students/{student}/dues", null, true));
     }
 
@@ -1682,6 +1720,10 @@ class IdorMatrixTest extends ProviderTestBase {
         MvcResult totals = send(p1.owner().token(), "GET", "/api/v1/providers/" + p1.id() + "/dues/totals?courseId=" + duesCourseP2, null);
         assertThat(totals.getResponse().getStatus()).isEqualTo(404);
         assertThat(totals.getResponse().getContentAsString()).contains("COURSE_NOT_FOUND");
+        // The paid-until view of a foreign course.
+        MvcResult status = send(p1.owner().token(), "GET", "/api/v1/providers/" + p1.id() + "/dues/status?courseId=" + duesCourseP2, null);
+        assertThat(status.getResponse().getStatus()).isEqualTo(404);
+        assertThat(status.getResponse().getContentAsString()).contains("COURSE_NOT_FOUND").doesNotContain(STUDENT_SECRET + "Two");
         assertThat(recordRoutes).isEqualTo(3);
         assertThat(problems).isEmpty();
         assertThat(duesSnapshot(p1)).isEqualTo(before1);
@@ -1703,6 +1745,7 @@ class IdorMatrixTest extends ProviderTestBase {
         assertThat(send(staff1.token(), "GET", base + "/courses/" + duesCourseP1 + "/dues/" + duesP1, null).getResponse().getStatus()).isEqualTo(200);
         assertThat(send(staff1.token(), "GET", base + "/students/" + studentP1 + "/dues", null).getResponse().getStatus()).isEqualTo(200);
         assertThat(send(staff1.token(), "GET", base + "/dues/totals", null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(send(staff1.token(), "GET", base + "/dues/status", null).getResponse().getStatus()).isEqualTo(200);
     }
 
     // ---------------------------------------------------------------- equipment (M5 + M2, doc 34)
@@ -1942,6 +1985,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET course-joins", "GET", p + "/course-joins", null),
                 new Route("GET course-joins of a course", "GET", p + "/course-joins?courseId={course}", null, true),
                 new Route("GET course-joins/count", "GET", p + "/course-joins/count", null),
+                new Route("GET course-joins/count of a course", "GET", p + "/course-joins/count?courseId={course}", null, true),
                 new Route("GET course-join", "GET", p + "/course-joins/{join}", null, true),
                 new Route("POST course-join/accept", "POST", p + "/course-joins/{join}/accept", null, true),
                 new Route("POST course-join/reject", "POST", p + "/course-joins/{join}/reject", "{\"reason\":\"Intruder\"}", true));

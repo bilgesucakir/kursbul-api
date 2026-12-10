@@ -583,7 +583,11 @@ class DuesApiTest extends DuesTestBase {
         String s = student(org.owner(), org, "Ece", "Yilmaz");
         String enrolment = enrol(s, free, "2026-09-15", null);
         assertThat(code(call(org.owner(), "POST", url(org, free), rec(s, "2026-10-01", null)), 400)).isEqualTo("DUES_COURSE_FREE");
-        assertThat(code(call(org.owner(), "GET", url(org, free), null), 400)).isEqualTo("DUES_COURSE_FREE");
+        // Listing is a read: a free course answers 200 with courseFree (its old records stay readable, DuesGapsTest), only new records are refused.
+        String listed = ok(call(org.owner(), "GET", url(org, free), null), 200);
+        assertThat(read(listed, "$.courseFree")).isEqualTo("true");
+        assertThat(list(listed, "$.records")).isEmpty();
+        assertThat(list(listed, "$.notRecorded")).isEmpty();
         assertThat(code(call(org.owner(), "POST", url(org, free) + "/bulk", Map.of("studentIds", List.of(s), "period", "2026-10-01")), 400))
                 .isEqualTo("DUES_COURSE_FREE");
         assertThat(code(call(org.owner(), "POST", url(org, free) + "/multi-period", Map.of("studentId", s, "periods", List.of("2026-10-01"))), 400))

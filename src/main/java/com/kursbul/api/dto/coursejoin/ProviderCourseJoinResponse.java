@@ -10,13 +10,14 @@ import java.util.UUID;
 
 /**
  * One join as the kurum sees it: who asked (the account's display name), the student details entered, and for a PENDING join the suggested
- * matches among the students of the provider. {@code studentId} is the matched or created student once ACCEPTED.
+ * matches among the students of the provider. {@code studentId} is the matched or created student once ACCEPTED. {@code expiresAt} is
+ * {@code createdAt} + the pending time ({@code kursbul.course-joins.pending-ttl}, 30 days) for a PENDING join, else null (as on the user side).
  */
 public record ProviderCourseJoinResponse(UUID id, UUID courseId, String courseName, CourseJoinStatus status,
                                          String requesterName, String studentFirstName, String studentLastName, LocalDate studentBirthDate,
                                          int studentAge, Gender studentGender, Short studentGrade, Guardian guardian,
                                          UUID studentId, String rejectReason, Instant createdAt, Instant decidedAt,
-                                         List<SuggestedMatch> suggestedMatches) {
+                                         Instant expiresAt, List<SuggestedMatch> suggestedMatches) {
 
     public record Guardian(String firstName, String lastName, String phone, GuardianRelationship relationship) {
     }

@@ -5,6 +5,7 @@ import com.kursbul.api.dto.student.EndEnrolmentRequest;
 import com.kursbul.api.dto.student.EnrolRequest;
 import com.kursbul.api.dto.student.EnrolmentResponse;
 import com.kursbul.api.dto.student.EnrolmentUpdateRequest;
+import com.kursbul.api.dto.student.StudentCountsResponse;
 import com.kursbul.api.dto.student.StudentCreateRequest;
 import com.kursbul.api.dto.student.StudentListSort;
 import com.kursbul.api.dto.student.StudentResponse;
@@ -68,6 +69,17 @@ public class StudentController {
         return students.list(providerId, courseId, status, source, appliedViaApp, q, sort, page, size);
     }
 
+    @Operation(summary = "Students per status (ACTIVE, PASSIVE, zeros included) and the total; filters courseId, source, appliedViaApp, q as in the list (no status filter): the numbers of the list tabs")
+    @GetMapping("/counts")
+    @PreAuthorize(MEMBER)
+    public StudentCountsResponse counts(@PathVariable UUID providerId,
+                                        @RequestParam(required = false) UUID courseId,
+                                        @RequestParam(required = false) StudentSource source,
+                                        @RequestParam(required = false) Boolean appliedViaApp,
+                                        @RequestParam(required = false) @Size(max = 100) String q) {
+        return students.counts(providerId, courseId, source, appliedViaApp, q);
+    }
+
     @Operation(summary = "One student with all fields and all enrolments (open first, then ended)")
     @GetMapping("/{studentId}")
     @PreAuthorize(MEMBER)
@@ -75,7 +87,7 @@ public class StudentController {
         return students.get(providerId, studentId);
     }
 
-    @Operation(summary = "Add a student by hand (appliedViaApp false, source MANUAL), optionally enrolled in courseIds. Needs STUDENT_MANAGEMENT")
+    @Operation(summary = "Add a student by hand (appliedViaApp false, source MANUAL), optionally enrolled in courseIds or in courses (per course startDate, firstDuesPeriodStart, keepDiscountedPrice), all or nothing. Needs STUDENT_MANAGEMENT")
     @PostMapping(consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(MEMBER)

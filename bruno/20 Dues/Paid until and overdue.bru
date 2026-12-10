@@ -1,0 +1,28 @@
+meta {
+  name: Paid until and overdue
+  type: http
+  seq: 12
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/dues/status
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 0
+  size: 20
+  ~courseId: {{courseId}}
+  ~overdueOnly: true
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Read-only. Active students with an open enrolment today in the courses that have aidat, one row per student and course: lastPaidPeriodStart, paidUntil (last day of the latest recorded period, null for ONE_TIME), lastPaidOn, the period of today (currentPeriodStart / End) and overdue = the period of today is not recorded (MONTHLY, YEARLY, ONE_TIME; null for PER_TERM and PER_SESSION; false while the first aidat period is ahead). Optional courseId, overdueOnly=true. Sorted by course then name. Never gated. Errors: 404 COURSE_NOT_FOUND.
+}

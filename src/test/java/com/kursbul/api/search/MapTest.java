@@ -234,6 +234,7 @@ class MapTest extends SearchTestBase {
     void onlineCoursesAreNeverOnTheMap() throws Exception {
         assertThat(courseIds(map("districtId=" + districtA + "&includeOnline=true"))).doesNotContain(onlineCourse);
         mapError("districtId=" + districtA + "&online=true", "ONLINE_NOT_ON_MAP");
+        mapError("districtId=" + districtA + "&deliveryModes=ONLINE", "ONLINE_NOT_ON_MAP");
     }
 
     @Test

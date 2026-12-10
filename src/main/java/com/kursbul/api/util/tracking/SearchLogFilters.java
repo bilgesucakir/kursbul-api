@@ -25,9 +25,7 @@ public final class SearchLogFilters {
         names(f, "types", r.types());
         ids(f, "categoryIds", r.categoryIds());
         ids(f, "subBranchIds", r.subBranchIds());
-        if (r.lessonFormat() != null) {
-            f.put("lessonFormat", r.lessonFormat().name());
-        }
+        names(f, "lessonFormat", r.lessonFormat());
         put(f, "grade", r.grade());
         ids(f, "days", r.days());
         put(f, "startAfter", r.startAfter() == null ? null : r.startAfter().toString());
@@ -59,6 +57,7 @@ public final class SearchLogFilters {
         }
         flag(f, "noExtraFees", r.noExtraFees());
         flag(f, "online", r.online());
+        names(f, "deliveryModes", r.deliveryModes());
         flag(f, "includeOnline", r.includeOnline());
         put(f, "radiusKm", r.radiusKm());
         if (r.sort() != null) {

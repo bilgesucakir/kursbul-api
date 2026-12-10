@@ -52,6 +52,16 @@ public interface CourseJoinRepository extends JpaRepository<CourseJoinEntity, UU
             + "and j.createdAt > :cutoff")
     long countPending(@Param("providerId") UUID providerId, @Param("cutoff") Instant cutoff);
 
+    /** The badge per course: pending joins that have not run out, grouped by course (rows of {@code [courseId, count]}; courses with none are absent). */
+    @Query("select j.course.id, count(j) from CourseJoinEntity j where j.course.id in :courseIds and j.status = com.kursbul.api.entity.coursejoin.enums.CourseJoinStatus.PENDING "
+            + "and j.createdAt > :cutoff group by j.course.id")
+    List<Object[]> countPendingByCourse(@Param("courseIds") Collection<UUID> courseIds, @Param("cutoff") Instant cutoff);
+
+    /** The badge of one course of the provider (same rule as {@link #countPending}). */
+    @Query("select count(j) from CourseJoinEntity j where j.course.id = :courseId and j.status = com.kursbul.api.entity.coursejoin.enums.CourseJoinStatus.PENDING "
+            + "and j.createdAt > :cutoff")
+    long countPendingOfCourse(@Param("courseId") UUID courseId, @Param("cutoff") Instant cutoff);
+
     /** The expiry job: the oldest unanswered joins first. */
     @EntityGraph(attributePaths = {"course", "course.provider", "account"})
     @Query("select j from CourseJoinEntity j where j.status = com.kursbul.api.entity.coursejoin.enums.CourseJoinStatus.PENDING and j.createdAt <= :cutoff "

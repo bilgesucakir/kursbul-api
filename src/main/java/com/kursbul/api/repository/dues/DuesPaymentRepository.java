@@ -74,4 +74,48 @@ public interface DuesPaymentRepository extends JpaRepository<DuesPaymentEntity, 
     @Query("select d from DuesPaymentEntity d where d.course.id = :courseId and d.paidOn >= :from and d.paidOn <= :to "
             + "order by d.paidOn, d.periodStart, d.id")
     List<DuesPaymentEntity> exportOfCourse(@Param("courseId") UUID courseId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    // ---------------------------------------------------------------- free course list, per-course totals, paid-until view
+
+    /** All records (any status) of a course, newest period first (the list of a course that became free and was asked without a period). */
+    @EntityGraph(attributePaths = {"student", "course", "recordedBy", "updatedBy", "cancelledBy"})
+    @Query("select d from DuesPaymentEntity d where d.course.id = :courseId order by d.periodStart desc, d.paidOn desc, d.createdAt desc, d.id")
+    List<DuesPaymentEntity> findAllOfCourse(@Param("courseId") UUID courseId);
+
+    /** A superset of the records whose own period may hold a date: period starts in [lo, hi], any billing period and status, newest period first. The service narrows it. */
+    @EntityGraph(attributePaths = {"student", "course", "recordedBy", "updatedBy", "cancelledBy"})
+    @Query("select d from DuesPaymentEntity d where d.course.id = :courseId and d.periodStart >= :lo and d.periodStart <= :hi "
+            + "order by d.periodStart desc, d.paidOn desc, d.createdAt desc, d.id")
+    List<DuesPaymentEntity> findStartingBetween(@Param("courseId") UUID courseId, @Param("lo") LocalDate lo, @Param("hi") LocalDate hi);
+
+    /** The totals of the provider split per course: rows of (course id, course name, count, sum), RECORDED records paid in [from, to], by course name. */
+    @Query("select d.course.id, d.course.name, count(d), sum(d.amount) from DuesPaymentEntity d where d.course.provider.id = :providerId "
+            + "and d.status = com.kursbul.api.entity.dues.enums.DuesStatus.RECORDED and d.paidOn >= :from and d.paidOn <= :to "
+            + "group by d.course.id, d.course.name order by d.course.name, d.course.id")
+    List<Object[]> totalsPerCourse(@Param("providerId") UUID providerId, @Param("from") LocalDate from, @Param("to") LocalDate to);
+
+    /**
+     * The paid-until view: rows of (course id, student id, latest period start, latest payment date) of the RECORDED records of the provider that were
+     * made with the billing period the course has now (a record from before a billing change is ignored).
+     */
+    @Query("select d.course.id, d.student.id, max(d.periodStart), max(d.paidOn) from DuesPaymentEntity d where d.course.provider.id = :providerId "
+            + "and d.status = com.kursbul.api.entity.dues.enums.DuesStatus.RECORDED and d.billingPeriod = d.course.billingPeriod "
+            + "group by d.course.id, d.student.id")
+    List<Object[]> lastPaidOfProvider(@Param("providerId") UUID providerId);
+
+    /**
+     * Rows of (course id, student id) of the courses of the provider that have this billing period now and a RECORDED record made with it whose period start
+     * is in [lo, hi]: the students whose period of today is recorded.
+     */
+    @Query("select distinct d.course.id, d.student.id from DuesPaymentEntity d where d.course.provider.id = :providerId "
+            + "and d.status = com.kursbul.api.entity.dues.enums.DuesStatus.RECORDED and d.billingPeriod = :billing and d.course.billingPeriod = :billing "
+            + "and d.periodStart >= :lo and d.periodStart <= :hi")
+    List<Object[]> recordedPairs(@Param("providerId") UUID providerId, @Param("billing") BillingPeriod billing, @Param("lo") LocalDate lo,
+                                 @Param("hi") LocalDate hi);
+
+    /** The enrolments open on {@code today} of ACTIVE students in the courses of the provider, with student and course (read by the paid-until view, which keeps the dues courses). */
+    @Query("select e from com.kursbul.api.entity.student.CourseEnrolmentEntity e join fetch e.student s join fetch e.course c "
+            + "where c.provider.id = :providerId and s.status = com.kursbul.api.entity.student.enums.StudentStatus.ACTIVE and e.startDate <= :today "
+            + "and (e.endDate is null or e.endDate >= :today)")
+    List<com.kursbul.api.entity.student.CourseEnrolmentEntity> openEnrolmentsOfProvider(@Param("providerId") UUID providerId, @Param("today") LocalDate today);
 }

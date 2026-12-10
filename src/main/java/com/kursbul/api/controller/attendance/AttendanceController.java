@@ -1,5 +1,6 @@
 package com.kursbul.api.controller.attendance;
 
+import com.kursbul.api.dto.attendance.AttendanceCounts;
 import com.kursbul.api.dto.attendance.AttendanceCreateRequest;
 import com.kursbul.api.dto.attendance.AttendanceResponse;
 import com.kursbul.api.dto.attendance.AttendanceSummaryResponse;
@@ -63,15 +64,27 @@ public class AttendanceController {
         return attendance.create(providerId, courseId, request);
     }
 
-    @Operation(summary = "The yoklamas of the course, newest first, with the present and absent counts (optional from / to = Turkish calendar days, both included; page, size up to 100)")
+    @Operation(summary = "The yoklamas of the course, newest first, with the present and absent counts (optional from / to = Turkish calendar days, both included; "
+            + "optional studentId = only the yoklamas that hold a mark of that student, with studentPresent filled; 404 STUDENT_NOT_FOUND for another kurum's student; page, size up to 100)")
     @GetMapping
     @PreAuthorize(MEMBER)
     public PageResponse<AttendanceSummaryResponse> list(@PathVariable UUID providerId, @PathVariable UUID courseId,
+                                                        @RequestParam(required = false) UUID studentId,
                                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
                                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
                                                         @RequestParam(defaultValue = "0") @Min(0) int page,
                                                         @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return attendance.list(providerId, courseId, from, to, page, size);
+        return attendance.list(providerId, courseId, studentId, from, to, page, size);
+    }
+
+    @Operation(summary = "Counts of the course in a range (from / to = Turkish calendar days, both included, both optional): sessionCount, presentCount, absentCount. "
+            + "Optional studentId = that student's marks only (404 STUDENT_NOT_FOUND for another kurum's student). Never gated")
+    @GetMapping("/summary")
+    @PreAuthorize(MEMBER)
+    public AttendanceCounts summary(@PathVariable UUID providerId, @PathVariable UUID courseId, @RequestParam(required = false) UUID studentId,
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to) {
+        return attendance.summary(providerId, courseId, studentId, from, to);
     }
 
     @Operation(summary = "One yoklama with its entries (student, present, note), sorted by name, and the version")

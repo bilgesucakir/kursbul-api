@@ -5,10 +5,10 @@ import java.time.LocalDate;
 import java.util.UUID;
 
 /**
- * The yoklama Excel of one course for a date range (doc 32, doc 24 style). Personal data of children and the kurum's notes are in the file,
- * so the KVKK acknowledgement is required, the course is looked up together with the provider of the path, the plan needs {@code EXPORT_EXCEL}
- * (the same as every Excel export, not {@code ATTENDANCE}: the export is a read), it counts against the export rate limit and one activity log
- * entry records that it happened (ids and counts, never a value from the file).
+ * The yoklama Excel for a date range (doc 32, doc 24 style): of one course, or of all courses of the provider (optionally narrowed to one). Personal
+ * data of children and the kurum's notes are in the file, so the KVKK acknowledgement is required, the course is looked up together with the provider
+ * of the path, the plan needs {@code EXPORT_EXCEL} (the same as every Excel export, not {@code ATTENDANCE}: the export is a read), it counts against
+ * the export rate limit and one activity log entry records that it happened (ids and counts, never a value from the file).
  */
 public interface AttendanceExportService {
 
@@ -18,4 +18,7 @@ public interface AttendanceExportService {
      * @param acknowledged the caller has seen the KVKK warning
      */
     ExportFile export(UUID providerId, UUID courseId, LocalDate from, LocalDate to, boolean acknowledged);
+
+    /** The same for all courses of the provider, with a {@code Kurs} column; {@code courseId} (may be null) narrows it to one course (404 for a foreign one). */
+    ExportFile exportOfProvider(UUID providerId, UUID courseId, LocalDate from, LocalDate to, boolean acknowledged);
 }

@@ -22,6 +22,7 @@ import com.kursbul.api.util.attendance.AttendanceRules;
 import com.kursbul.api.util.export.ExportNames;
 import com.kursbul.api.util.export.XlsxSheet;
 import com.kursbul.api.util.export.XlsxStyles;
+import com.kursbul.api.util.Text;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -36,6 +37,7 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.http.HttpStatus;
@@ -78,6 +80,20 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
     @Override
     @Transactional
     public ExportFile export(UUID providerId, UUID courseId, LocalDate from, LocalDate to, boolean acknowledged) {
+        return build(providerId, Objects.requireNonNull(courseId), false, from, to, acknowledged);
+    }
+
+    @Override
+    @Transactional
+    public ExportFile exportOfProvider(UUID providerId, UUID courseId, LocalDate from, LocalDate to, boolean acknowledged) {
+        return build(providerId, courseId, true, from, to, acknowledged);
+    }
+
+    /**
+     * One builder for both routes. {@code withCourseColumn} (the provider-wide file) adds the {@code Kurs} column; the file of one course keeps its
+     * five columns. A null {@code courseId} (provider-wide only) means every course of the provider.
+     */
+    private ExportFile build(UUID providerId, UUID courseId, boolean withCourseColumn, LocalDate from, LocalDate to, boolean acknowledged) {
         if (!acknowledged) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "KVKK_ACKNOWLEDGEMENT_REQUIRED",
                     "Confirm that you have read the KVKK warning (acknowledgeKvkk=true). The file contains personal data and you become its data controller.");
@@ -94,16 +110,21 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
         }
         access.load(providerId);
         entitlements.requireStats(providerId, StatsFeature.EXPORTS);
-        CourseEntity course = courses.findByIdAndProvider_Id(courseId, providerId)
+        CourseEntity course = courseId == null ? null : courses.findByIdAndProvider_Id(courseId, providerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Course not found."));
         limiter.check();
 
         Instant start = AttendanceRules.startOfDay(from);
         Instant end = AttendanceRules.startOfDay(last.plusDays(1));
-        if (entries.countInRange(courseId, start, end) > MAX_ROWS) {
+        long count = course == null ? entries.countInRangeOfProvider(providerId, start, end) : entries.countInRange(courseId, start, end);
+        if (count > MAX_ROWS) {
             throw new ApiException(HttpStatus.BAD_REQUEST, "EXPORT_TOO_LARGE", "Too many rows for one file. Choose a shorter range.");
         }
-        List<AttendanceSessionEntity> found = sessions.findInRange(courseId, start, end);
+        List<AttendanceSessionEntity> found = course == null ? sessions.findInRangeOfProvider(providerId, start, end) : sessions.findInRange(courseId, start, end);
+        if (course == null) { // oldest first, then by course name, so the file is in a stable order
+            found = found.stream().sorted(Comparator.comparing(AttendanceSessionEntity::getHeldAt)
+                    .thenComparing(s -> Text.fold(s.getCourse().getName())).thenComparing(AttendanceSessionEntity::getId)).toList();
+        }
         Map<UUID, List<AttendanceEntryEntity>> bySession = new LinkedHashMap<>();
         if (!found.isEmpty()) {
             for (AttendanceEntryEntity e : entries.findOfSessions(found.stream().map(AttendanceSessionEntity::getId).toList())) {
@@ -116,14 +137,23 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
         try (XSSFWorkbook book = new XSSFWorkbook()) {
             XlsxStyles styles = XlsxStyles.of(book);
             XlsxSheet sheet = new XlsxSheet(book, "Yoklama", styles);
-            sheet.header("Tarih", "Saat", "Öğrenci", "Durum", "Not").freeze();
+            if (withCourseColumn) {
+                sheet.header("Tarih", "Saat", "Kurs", "Öğrenci", "Durum", "Not").freeze();
+            } else {
+                sheet.header("Tarih", "Saat", "Öğrenci", "Durum", "Not").freeze();
+            }
             for (AttendanceSessionEntity s : found) { // oldest first
                 ZonedDateTime local = s.getHeldAt().atZone(AttendanceRules.ZONE);
                 List<AttendanceEntryEntity> rows = bySession.getOrDefault(s.getId(), List.of()).stream()
                         .sorted(Comparator.comparing(AttendanceEntryEntity::getStudent, AttendanceRules.BY_NAME)).toList();
                 for (AttendanceEntryEntity e : rows) {
-                    sheet.row(local.toLocalDate(), TIME.format(local.toLocalTime()), AttendanceRules.fullName(e.getStudent()),
-                            e.isPresent() ? "Geldi" : "Gelmedi", e.getNote());
+                    if (withCourseColumn) {
+                        sheet.row(local.toLocalDate(), TIME.format(local.toLocalTime()), s.getCourse().getName(), AttendanceRules.fullName(e.getStudent()),
+                                e.isPresent() ? "Geldi" : "Gelmedi", e.getNote());
+                    } else {
+                        sheet.row(local.toLocalDate(), TIME.format(local.toLocalTime()), AttendanceRules.fullName(e.getStudent()),
+                                e.isPresent() ? "Geldi" : "Gelmedi", e.getNote());
+                    }
                     rowCount++;
                 }
             }
@@ -134,7 +164,7 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
                     .row("Dosyayı indirdiğiniz andan itibaren KVKK kapsamında veri sorumlusu sizsiniz.")
                     .row("Dosyayı yalnızca kursun işleyişi için kullanın, yetkisiz kişilerle paylaşmayın ve işiniz bitince silin.")
                     .blank().title("Dosya")
-                    .row("Kurs", course.getName())
+                    .row("Kurs", course == null ? "Tüm kurslar" : course.getName())
                     .row("Başlangıç tarihi", from)
                     .row("Bitiş tarihi", last)
                     .row("Oluşturulma tarihi", today)
@@ -153,8 +183,8 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
             details.put("sessions", found.size());
             details.put("rowCount", rowCount);
             activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.EXPORT_ATTENDANCE,
-                    ActivityActions.TARGET_COURSE, courseId, details);
-            return new ExportFile(out.toByteArray(), ExportNames.attendance(course.getName(), from, last), ExportFile.XLSX);
+                    course == null ? ActivityActions.TARGET_PROVIDER : ActivityActions.TARGET_COURSE, course == null ? providerId : courseId, details);
+            return new ExportFile(out.toByteArray(), ExportNames.attendance(course == null ? null : course.getName(), from, last), ExportFile.XLSX);
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }

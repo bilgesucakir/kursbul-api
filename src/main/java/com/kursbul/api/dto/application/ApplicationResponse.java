@@ -24,6 +24,7 @@ public record ApplicationResponse(
         UUID courseId,
         CourseType courseType,
         String courseName,
+        UUID providerId,
         String providerName,
         Applicant applicant,
         ApplicantRelationship relationship,

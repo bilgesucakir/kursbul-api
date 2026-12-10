@@ -2,12 +2,15 @@ package com.kursbul.api.service.attendance.impl;
 
 import static com.kursbul.api.util.application.ApplicationSupport.bad;
 
+import com.kursbul.api.dto.attendance.AttendanceCounts;
 import com.kursbul.api.dto.attendance.AttendanceCreateRequest;
 import com.kursbul.api.dto.attendance.AttendanceEntryRequest;
+import com.kursbul.api.dto.attendance.AttendanceExistingSession;
 import com.kursbul.api.dto.attendance.AttendanceResponse;
 import com.kursbul.api.dto.attendance.AttendanceSummaryResponse;
 import com.kursbul.api.dto.attendance.AttendanceUpdateRequest;
 import com.kursbul.api.dto.attendance.RosterResponse;
+import com.kursbul.api.dto.attendance.StudentAttendancePage;
 import com.kursbul.api.dto.common.PageResponse;
 import com.kursbul.api.entity.attendance.AttendanceEntryEntity;
 import com.kursbul.api.entity.attendance.AttendanceEntryId;
@@ -21,6 +24,7 @@ import com.kursbul.api.repository.account.AccountRepository;
 import com.kursbul.api.repository.attendance.AttendanceEntryRepository;
 import com.kursbul.api.repository.attendance.AttendanceSessionRepository;
 import com.kursbul.api.repository.course.CourseRepository;
+import com.kursbul.api.repository.student.StudentRepository;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.attendance.AttendanceService;
@@ -33,12 +37,14 @@ import jakarta.persistence.EntityManager;
 import java.time.Clock;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZonedDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.dao.DataIntegrityViolationException;
@@ -62,6 +68,7 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final AttendanceSessionRepository sessions;
     private final AttendanceEntryRepository entries;
     private final CourseRepository courses;
+    private final StudentRepository students;
     private final AccountRepository accounts;
     private final ProviderAccess access;
     private final EntitlementService entitlements;
@@ -70,12 +77,13 @@ public class AttendanceServiceImpl implements AttendanceService {
     private final EntityManager em;
     private final Clock clock;
 
-    public AttendanceServiceImpl(AttendanceSessionRepository sessions, AttendanceEntryRepository entries, CourseRepository courses,
+    public AttendanceServiceImpl(AttendanceSessionRepository sessions, AttendanceEntryRepository entries, CourseRepository courses, StudentRepository students,
                                  AccountRepository accounts, ProviderAccess access, EntitlementService entitlements, AttendanceMapper mapper,
                                  ActivityLogService activity, EntityManager em, Clock clock) {
         this.sessions = sessions;
         this.entries = entries;
         this.courses = courses;
+        this.students = students;
         this.accounts = accounts;
         this.access = access;
         this.entitlements = entitlements;
@@ -99,26 +107,66 @@ public class AttendanceServiceImpl implements AttendanceService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<AttendanceSummaryResponse> list(UUID providerId, UUID courseId, LocalDate from, LocalDate to, int page, int size) {
+    public PageResponse<AttendanceSummaryResponse> list(UUID providerId, UUID courseId, UUID studentId, LocalDate from, LocalDate to, int page, int size) {
         access.load(providerId);
         findCourse(providerId, courseId);
-        if (from != null && to != null && from.isAfter(to)) {
-            throw bad("INVALID_PERIOD", "The start date is after the end date.");
+        if (studentId != null) {
+            findStudent(providerId, studentId);
         }
-        Instant start = from == null ? AttendanceRules.startOfDay(AttendanceRules.EARLIEST_DAY) : AttendanceRules.startOfDay(from);
-        Instant end = to == null ? LATEST : AttendanceRules.startOfDay(to.plusDays(1));
-        Page<AttendanceSessionEntity> result = sessions.findPage(courseId, start, end,
-                PageRequest.of(page, size, Sort.by(Sort.Order.desc("heldAt"), Sort.Order.desc("id"))));
+        Instant[] range = range(from, to);
+        PageRequest paging = PageRequest.of(page, size, Sort.by(Sort.Order.desc("heldAt"), Sort.Order.desc("id")));
+        Page<AttendanceSessionEntity> result = studentId == null ? sessions.findPage(courseId, range[0], range[1], paging)
+                : sessions.findPageOfStudent(courseId, studentId, range[0], range[1], paging);
         Map<UUID, long[]> counts = new HashMap<>();
+        Map<UUID, Boolean> presence = new HashMap<>();
         if (!result.isEmpty()) {
-            for (Object[] row : sessions.countsOf(result.getContent().stream().map(AttendanceSessionEntity::getId).toList())) {
+            List<UUID> ids = result.getContent().stream().map(AttendanceSessionEntity::getId).toList();
+            for (Object[] row : sessions.countsOf(ids)) {
                 counts.put((UUID) row[0], new long[] {((Number) row[1]).longValue(), ((Number) row[2]).longValue()});
+            }
+            if (studentId != null) {
+                for (Object[] row : entries.presenceOfStudent(studentId, ids)) {
+                    presence.put((UUID) row[0], (Boolean) row[1]);
+                }
             }
         }
         return PageResponse.of(result, s -> {
             long[] c = counts.getOrDefault(s.getId(), new long[] {0, 0});
-            return mapper.summary(s, (int) c[0], (int) c[1]);
+            return mapper.summary(s, (int) c[0], (int) c[1], studentId == null ? null : presence.get(s.getId()));
         });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AttendanceCounts summary(UUID providerId, UUID courseId, UUID studentId, LocalDate from, LocalDate to) {
+        access.load(providerId);
+        findCourse(providerId, courseId);
+        if (studentId != null) {
+            findStudent(providerId, studentId);
+        }
+        Instant[] range = range(from, to);
+        if (studentId != null) {
+            return counts(entries.countsOfStudentInCourse(studentId, courseId, range[0], range[1]), null);
+        }
+        return counts(entries.countsOfCourse(courseId, range[0], range[1]), sessions.countInRange(courseId, range[0], range[1]));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StudentAttendancePage studentAttendance(UUID providerId, UUID studentId, UUID courseId, LocalDate from, LocalDate to, int page, int size) {
+        access.load(providerId);
+        findStudent(providerId, studentId);
+        if (courseId != null) {
+            findCourse(providerId, courseId); // a foreign course id is a 404
+        }
+        Instant[] range = range(from, to);
+        PageRequest paging = PageRequest.of(page, size, Sort.by(Sort.Order.desc("session.heldAt"), Sort.Order.desc("session.id")));
+        Page<AttendanceEntryEntity> result = courseId == null ? entries.findPageOfStudent(studentId, providerId, range[0], range[1], paging)
+                : entries.findPageOfStudentInCourse(studentId, courseId, range[0], range[1], paging);
+        AttendanceCounts summary = counts(courseId == null ? entries.countsOfStudent(studentId, providerId, range[0], range[1])
+                : entries.countsOfStudentInCourse(studentId, courseId, range[0], range[1]), null);
+        return new StudentAttendancePage(summary, result.getContent().stream().map(mapper::studentItem).toList(), result.getNumber(), result.getSize(),
+                result.getTotalElements(), result.getTotalPages());
     }
 
     @Override
@@ -139,8 +187,9 @@ public class AttendanceServiceImpl implements AttendanceService {
         entitlements.require(providerId, FeatureKey.ATTENDANCE);
         CourseEntity course = findCourse(providerId, courseId);
         Instant heldAt = AttendanceRules.checkHeldAt(req.heldAt(), clock);
-        if (sessions.existsByCourse_IdAndHeldAt(courseId, heldAt)) {
-            throw alreadyExists();
+        Optional<AttendanceSessionEntity> taken = sessions.findByCourse_IdAndHeldAt(courseId, heldAt);
+        if (taken.isPresent()) {
+            throw alreadyExists(taken.get());
         }
         Map<UUID, StudentEntity> roster = rosterMap(courseId, AttendanceRules.dayOf(heldAt));
         Map<UUID, AttendanceEntryRequest> chosen = chosen(req.entries());
@@ -186,8 +235,11 @@ public class AttendanceServiceImpl implements AttendanceService {
         }
         Instant heldAt = AttendanceRules.checkHeldAt(req.heldAt(), clock);
         boolean timeChanged = !heldAt.equals(s.getHeldAt());
-        if (timeChanged && sessions.existsByCourse_IdAndHeldAt(courseId, heldAt)) {
-            throw alreadyExists();
+        if (timeChanged) {
+            Optional<AttendanceSessionEntity> taken = sessions.findByCourse_IdAndHeldAt(courseId, heldAt);
+            if (taken.isPresent()) {
+                throw alreadyExists(taken.get());
+            }
         }
         Map<UUID, AttendanceEntryEntity> existing = entries.findOfSession(s.getId()).stream()
                 .collect(Collectors.toMap(e -> e.getStudent().getId(), e -> e, (a, b) -> a, LinkedHashMap::new));
@@ -285,6 +337,28 @@ public class AttendanceServiceImpl implements AttendanceService {
         return e;
     }
 
+    /** The [start, end) instants of optional Turkish calendar days (both ends included); 400 {@code INVALID_PERIOD} when from is after to. */
+    private static Instant[] range(LocalDate from, LocalDate to) {
+        if (from != null && to != null && from.isAfter(to)) {
+            throw bad("INVALID_PERIOD", "The start date is after the end date.");
+        }
+        Instant start = from == null ? AttendanceRules.startOfDay(AttendanceRules.EARLIEST_DAY) : AttendanceRules.startOfDay(from);
+        Instant end = to == null ? LATEST : AttendanceRules.startOfDay(to.plusDays(1));
+        return new Instant[] {start, end};
+    }
+
+    /** From a one row aggregate (marks, present marks); {@code sessionCount} null = the number of marks (one student: a mark is a yoklama). */
+    private static AttendanceCounts counts(List<Object[]> rows, Long sessionCount) {
+        long total = rows.isEmpty() ? 0 : ((Number) rows.get(0)[0]).longValue();
+        long present = rows.isEmpty() ? 0 : ((Number) rows.get(0)[1]).longValue();
+        return new AttendanceCounts(sessionCount == null ? total : sessionCount, present, total - present);
+    }
+
+    private StudentEntity findStudent(UUID providerId, UUID studentId) {
+        return students.findByIdAndProvider_Id(studentId, providerId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "STUDENT_NOT_FOUND", "Student not found."));
+    }
+
     private CourseEntity findCourse(UUID providerId, UUID courseId) {
         return courses.findByIdAndProvider_Id(courseId, providerId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Course not found."));
@@ -295,8 +369,16 @@ public class AttendanceServiceImpl implements AttendanceService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "ATTENDANCE_NOT_FOUND", "Yoklama not found."));
     }
 
+    /** The 409 without details: only for two requests racing past the check (no query is possible once the unique index has refused the insert). */
     private static ApiException alreadyExists() {
         return new ApiException(HttpStatus.CONFLICT, "ATTENDANCE_ALREADY_EXISTS", "There is already a yoklama for this course at this date and time.");
+    }
+
+    /** The 409 with {@code details.existing = {id, heldAt, heldDate, heldTime}} of the yoklama that holds the time. */
+    private static ApiException alreadyExists(AttendanceSessionEntity existing) {
+        ZonedDateTime local = existing.getHeldAt().atZone(AttendanceRules.ZONE);
+        return ApiException.withDetails(HttpStatus.CONFLICT, "ATTENDANCE_ALREADY_EXISTS", "There is already a yoklama for this course at this date and time.",
+                Map.of("existing", new AttendanceExistingSession(existing.getId(), existing.getHeldAt(), local.toLocalDate(), local.toLocalTime())));
     }
 
     private static ApiException notEnrolled() {

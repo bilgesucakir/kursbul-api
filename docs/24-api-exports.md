@@ -15,6 +15,7 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 |---|---|---|
 | `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&acknowledgeKvkk=true` | `kursbul-<course-slug>-basvurular-<today>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
 | `GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true` | `kursbul-<course-slug>-yoklama-<from>[-<to>].xlsx` | `EXPORT_ATTENDANCE`, target COURSE (see section 10, [doc 32](32-api-attendance.md)) |
+| `GET /api/v1/providers/{providerId}/attendance/export?courseId=&from=&to=&acknowledgeKvkk=true` | `kursbul-yoklama-<from>[-<to>].xlsx` (with `courseId`: `kursbul-<course-slug>-yoklama-...`) | `EXPORT_ATTENDANCE`, target PROVIDER (COURSE with `courseId`) (see section 10, [doc 32](32-api-attendance.md)) |
 | `GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` | `kursbul-aidat-<from>[-<to>].xlsx`, `kursbul-<course-slug>-aidat-<from>[-<to>].xlsx` | `EXPORT_DUES`, target provider or COURSE (see section 11, [doc 33](33-api-dues.md)) |
 | `GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` | `kursbul-malzeme-<day>.xlsx` | `EXPORT_EQUIPMENT`, target provider (see section 12) |
 | `GET /api/v1/providers/{providerId}/exports/stats.xlsx?from=&to=` | `kursbul-istatistikler-<from>-<to>.xlsx` | `EXPORT_STATS`, target PROVIDER |
@@ -123,6 +124,8 @@ The summary PDF of the **previous calendar month** is emailed to each provider's
 ## 10. Attendance export (club management M3, [doc 32](32-api-attendance.md))
 
 `GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true`: the yoklama of one course for a date range (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`) as `.xlsx`, sheet `Yoklama` with `Tarih`, `Saat`, `Öğrenci`, `Durum` (`Geldi` / `Gelmedi`), `Not`, one row per student per yoklama, sorted by date-time then name, and a `Bilgi` sheet. Same rules as the applicant list: OWNER or STAFF, `acknowledgeKvkk=true` required (the file has the names of children and the kurum's notes), string cells and the apostrophe guard against formulas, ASCII file name, `no-store`, the shared 30 exports an hour, plan `EXPORT_EXCEL` (not `ATTENDANCE`: it is a read), an `EXPORT_ATTENDANCE` entry with dates and counts. Turkish only, like the other exports; at most 50 000 rows (400 `EXPORT_TOO_LARGE`).
+
+**Provider-wide (2026-12-10):** `GET /api/v1/providers/{providerId}/attendance/export?courseId=&from=&to=&acknowledgeKvkk=true` is the same file for all courses of the kurum (optional `courseId` narrows it, 404 `COURSE_NOT_FOUND` for a foreign one) with one more column `Kurs` (`Tarih`, `Saat`, `Kurs`, `Öğrenci`, `Durum`, `Not`), sorted by date-time, course, name. Same rules and limits as the course export; the log entry has target PROVIDER.
 
 ## 11. Dues export (club management M4, [doc 33](33-api-dues.md))
 

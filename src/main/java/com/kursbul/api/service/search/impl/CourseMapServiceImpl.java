@@ -65,7 +65,7 @@ public class CourseMapServiceImpl implements CourseMapService {
     @Override
     @Transactional(readOnly = true)
     public CourseMapResponse map(CourseSearchRequest r, MapBoundsRequest box) {
-        if (Boolean.TRUE.equals(r.online())) {
+        if (Boolean.TRUE.equals(CourseFilters.onlineChoice(r))) {
             throw bad("ONLINE_NOT_ON_MAP", "Online courses have no place on a map.");
         }
         List<String> tokens = CourseFilters.tokens(r.q());

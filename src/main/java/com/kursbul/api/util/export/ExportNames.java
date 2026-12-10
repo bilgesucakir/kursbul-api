@@ -31,8 +31,9 @@ public final class ExportNames {
         return "kursbul-" + slug(courseName) + "-basvurular-" + day + ".xlsx";
     }
 
+    /** {@code courseName} null = the provider-wide file. */
     public static String attendance(String courseName, LocalDate from, LocalDate to) {
-        return "kursbul-" + slug(courseName) + "-yoklama-" + from + (to.equals(from) ? "" : "-" + to) + ".xlsx";
+        return "kursbul-" + (courseName == null ? "" : slug(courseName) + "-") + "yoklama-" + from + (to.equals(from) ? "" : "-" + to) + ".xlsx";
     }
 
     /** {@code courseName} null = the provider-wide file. */

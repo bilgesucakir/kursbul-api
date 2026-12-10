@@ -20,7 +20,8 @@ public interface ProviderCourseJoinService {
     ProviderCourseJoinResponse get(UUID providerId, UUID joinId);
 
     /** The number of joins that wait for an answer (the menu badge). */
-    PendingJoinCountResponse count(UUID providerId);
+    /** Pending joins that have not run out; with a {@code courseId} only that course's (a foreign course is a 404). */
+    PendingJoinCountResponse count(UUID providerId, UUID courseId);
 
     /** PENDING to ACCEPTED: matches or creates the student, opens the enrolment (409 {@code COURSE_FULL}), tells the user. */
     ProviderCourseJoinResponse accept(UUID providerId, UUID joinId, AcceptJoinRequest request);

@@ -1,0 +1,31 @@
+meta {
+  name: Export attendance of all courses xlsx
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/attendance/export
+  body: none
+  auth: inherit
+}
+
+params:query {
+  from: 2026-03-01
+  to: 2026-03-31
+  acknowledgeKvkk: true
+  ~courseId: {{courseId}}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("is an attachment", function () {
+    expect(res.headers.get("content-disposition")).to.contain("attachment");
+  });
+}
+
+docs {
+  The yoklama of all courses of the kurum for a date range as .xlsx (Tarih, Saat, Kurs, Öğrenci, Durum, Not), sorted by date-time, course, name. Optional courseId narrows it to one course. from is required, to defaults to from, at most 366 days. acknowledgeKvkk=true is REQUIRED. Needs EXPORT_EXCEL. Errors: 400 EXPORT_RANGE_INVALID, EXPORT_TOO_LARGE, KVKK_ACKNOWLEDGEMENT_REQUIRED; 404 COURSE_NOT_FOUND; 429 (30 exports an hour). Save the response body to open it.
+}

@@ -13,7 +13,8 @@ get {
 params:query {
   q: kisisel
   ~types: SPORTS,MUSIC
-  ~lessonFormat: ONE_TO_ONE
+  ~lessonFormat: ONE_TO_ONE,GROUP
+  ~deliveryModes: IN_PERSON,ONLINE
   ~age: 10
   ~grade: 10
   ~gender: MALE
@@ -22,7 +23,7 @@ params:query {
   ~free: false
   ~minPrice: 500
   ~maxPrice: 2000
-  ~sort: NEWEST
+  ~sort: PRICE_DESC
   page: 0
   size: 20
 }
@@ -47,7 +48,7 @@ tests {
 
 docs {
   Public: no token needed. All parameters are optional; the ones with ~ in front are switched off, tick them to try them. Several values: comma separated or repeated. Different filters = AND, values inside one list = OR.
-  Text q is Turkish-insensitive ("kisisel" finds "Kişisel"), max 100 characters. Sort: DISTANCE (needs lat and lng), PRICE (monthly equivalent), NEWEST, RELEVANCE (needs q). size 1 to 50.
+  Text q is Turkish-insensitive ("kisisel" finds "Kişisel"), max 100 characters. Sort: DISTANCE (needs lat and lng), PRICE (cheapest first, monthly equivalent), PRICE_DESC, NEWEST, OLDEST, NAME_ASC, NAME_DESC, RELEVANCE (needs q). lessonFormat (ONE_TO_ONE, GROUP) and deliveryModes (IN_PERSON, ONLINE) take several values. size 1 to 50.
   Result: {items, page, size, totalElements, totalPages}. The script stores the first result as "publicCourseId" and "publicProviderId".
   Errors: 400 VALIDATION_FAILED, LOCATION_INCOMPLETE, SORT_NEEDS_LOCATION, SORT_NEEDS_QUERY, INVALID_RANGE; 429 TOO_MANY_REQUESTS (120 per minute per IP).
 }
