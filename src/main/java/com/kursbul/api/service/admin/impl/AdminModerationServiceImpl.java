@@ -180,6 +180,9 @@ public class AdminModerationServiceImpl implements AdminModerationService {
     @Transactional
     public AdminMessageResponse removeMessage(UUID messageId, String rawNote) {
         MessageEntity m = messages.findById(messageId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "MESSAGE_NOT_FOUND", "Message not found."));
+        if (m.getKind() == com.kursbul.api.entity.chat.enums.MessageKind.APPLICATION_EVENT) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "MESSAGE_NOT_FOUND", "Message not found."); // a step line has no text to remove
+        }
         if (REMOVED_MESSAGE_BODY.equals(m.getBody())) {
             throw new ApiException(HttpStatus.CONFLICT, "MESSAGE_ALREADY_REMOVED", "The message is already removed.");
         }

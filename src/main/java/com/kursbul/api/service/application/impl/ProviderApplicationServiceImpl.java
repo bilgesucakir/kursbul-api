@@ -19,6 +19,7 @@ import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.application.ProviderApplicationService;
 import com.kursbul.api.service.application.support.ApplicationNotifier;
+import com.kursbul.api.service.chat.ChatEventService;
 import com.kursbul.api.service.student.StudentEnrolmentService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.SortSupport;
@@ -67,11 +68,12 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
     private final ApplicationNotifier notifier;
     private final ActivityLogService activity;
     private final StudentEnrolmentService studentEnrolments;
+    private final ChatEventService chatEvents;
     private final Clock clock;
 
     public ProviderApplicationServiceImpl(ApplicationRepository applications, CourseRepository courses, ProviderAccess access,
                                           ApplicationMapper mapper, ApplicationNotifier notifier, ActivityLogService activity,
-                                          StudentEnrolmentService studentEnrolments, Clock clock) {
+                                          StudentEnrolmentService studentEnrolments, ChatEventService chatEvents, Clock clock) {
         this.applications = applications;
         this.courses = courses;
         this.access = access;
@@ -79,6 +81,7 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
         this.notifier = notifier;
         this.activity = activity;
         this.studentEnrolments = studentEnrolments;
+        this.chatEvents = chatEvents;
         this.clock = clock;
     }
 
@@ -110,7 +113,8 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
             return cb.and(p.toArray(new Predicate[0]));
         };
         Page<ApplicationEntity> result = applications.findAll(spec, PageRequest.of(page, size));
-        return PageResponse.of(result, mapper::providerSummary);
+        ApplicationMapper.ConversationIds threads = mapper.conversationIds(result.getContent());
+        return PageResponse.of(result, a -> mapper.providerSummary(a, threads.of(a)));
     }
 
     /** The fixed whitelist (doc 19); the last orders are tie breakers so a page never repeats or skips a row. */
@@ -247,6 +251,8 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
         } else {
             notifier.statusChanged(a);
         }
+        // A quiet step line in the thread with the user (doc 21), in the same transaction.
+        chatEvents.recordStep(a, providerId);
         return mapper.detail(a, true);
     }
 

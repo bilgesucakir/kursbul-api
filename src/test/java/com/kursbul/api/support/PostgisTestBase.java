@@ -38,5 +38,10 @@ public abstract class PostgisTestBase {
         registry.add("spring.datasource.url", POSTGIS::getJdbcUrl);
         registry.add("spring.datasource.username", POSTGIS::getUsername);
         registry.add("spring.datasource.password", POSTGIS::getPassword);
+        // Many test classes use their own property set, so many Spring contexts stay cached against the one container. Small pools that
+        // give idle connections back keep the total under Postgres max_connections (100): no "too many clients" while a context starts.
+        registry.add("spring.datasource.hikari.maximum-pool-size", () -> "3");
+        registry.add("spring.datasource.hikari.minimum-idle", () -> "0");
+        registry.add("spring.datasource.hikari.idle-timeout", () -> "10000");
     }
 }

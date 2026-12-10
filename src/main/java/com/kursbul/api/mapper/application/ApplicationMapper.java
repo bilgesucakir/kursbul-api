@@ -7,11 +7,19 @@ import com.kursbul.api.entity.application.ApplicationEntity;
 import com.kursbul.api.entity.application.ApplicationHealthEntity;
 import com.kursbul.api.entity.application.enums.ApplicationStatus;
 import com.kursbul.api.repository.application.ApplicationHealthRepository;
+import com.kursbul.api.repository.chat.ConversationRepository;
 import com.kursbul.api.util.FieldEncryptor;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import org.springframework.stereotype.Component;
 
 /**
@@ -26,11 +34,13 @@ public class ApplicationMapper {
     private final ApplicationHealthRepository healthRows;
     private final FieldEncryptor encryptor;
     private final Clock clock;
+    private final ConversationRepository conversations;
 
-    public ApplicationMapper(ApplicationHealthRepository healthRows, FieldEncryptor encryptor, Clock clock) {
+    public ApplicationMapper(ApplicationHealthRepository healthRows, FieldEncryptor encryptor, Clock clock, ConversationRepository conversations) {
         this.healthRows = healthRows;
         this.encryptor = encryptor;
         this.clock = clock;
+        this.conversations = conversations;
     }
 
     public LocalDate today() {
@@ -41,19 +51,45 @@ public class ApplicationMapper {
         return Period.between(birthDate, day).getYears();
     }
 
-    public ApplicationSummaryResponse summary(ApplicationEntity a) {
+    public ApplicationSummaryResponse summary(ApplicationEntity a, UUID conversationId) {
         return new ApplicationSummaryResponse(a.getId(), a.getVersion(), a.getStatus(),
                 a.getCourse() == null ? null : a.getCourse().getId(), a.getCourse() == null ? null : a.getCourse().getType(),
                 a.getCourseNameSnapshot(), a.getProviderNameSnapshot(), a.getApplicantFirstName(), a.getApplicantLastName(),
-                ageOn(a.getApplicantBirthDate(), today()), a.getApplicantGrade(), a.getRelationship(), a.getSubmittedAt(), a.getUpdatedAt());
+                ageOn(a.getApplicantBirthDate(), today()), a.getApplicantGrade(), a.getRelationship(), a.getSubmittedAt(), a.getUpdatedAt(), conversationId);
+    }
+
+    /** The ids of the threads (provider and user account) of a page of applications, found with ONE query for the whole page. */
+    public ConversationIds conversationIds(Collection<ApplicationEntity> list) {
+        Set<UUID> providerIds = new HashSet<>();
+        Set<UUID> accountIds = new HashSet<>();
+        for (ApplicationEntity a : list) {
+            if (a.getCourse() != null) {
+                providerIds.add(a.getCourse().getProvider().getId());
+                accountIds.add(a.getAccount().getId());
+            }
+        }
+        Map<String, UUID> found = new HashMap<>();
+        if (!providerIds.isEmpty()) {
+            for (Object[] row : conversations.idsOf(providerIds, accountIds)) {
+                found.put(row[0] + "|" + row[1], (UUID) row[2]);
+            }
+        }
+        return new ConversationIds(found);
+    }
+
+    /** Looks up the thread of an application; null when there is none (or the course, and so the provider, is gone). */
+    public record ConversationIds(Map<String, UUID> byPair) {
+        public UUID of(ApplicationEntity a) {
+            return a.getCourse() == null ? null : byPair.get(a.getCourse().getProvider().getId() + "|" + a.getAccount().getId());
+        }
     }
 
     /** A row of the provider's list: the summary plus the shared seen state (doc 19). */
-    public ProviderApplicationSummaryResponse providerSummary(ApplicationEntity a) {
-        ApplicationSummaryResponse s = summary(a);
+    public ProviderApplicationSummaryResponse providerSummary(ApplicationEntity a, UUID conversationId) {
+        ApplicationSummaryResponse s = summary(a, conversationId);
         return new ProviderApplicationSummaryResponse(s.id(), s.version(), s.status(), s.courseId(), s.courseType(), s.courseName(),
                 s.providerName(), s.applicantFirstName(), s.applicantLastName(), s.applicantAge(), s.applicantGrade(), s.relationship(),
-                s.submittedAt(), s.updatedAt(), a.getProviderSeenAt(), a.getProviderSeenAt() == null);
+                s.submittedAt(), s.updatedAt(), a.getProviderSeenAt(), a.getProviderSeenAt() == null, conversationId);
     }
 
     /** @param providerView true for the provider's detail view: tryout details always, and firstResponseAt. */
@@ -70,7 +106,7 @@ public class ApplicationMapper {
                         ageOn(a.getApplicantBirthDate(), today()), a.getApplicantGender(), a.getApplicantPhone(), a.getApplicantGrade()),
                 a.getRelationship(), guardian, a.getNotes(), a.getHealthWarningsAcknowledgedAt() != null, health, tryout,
                 a.getRejectionReason(), a.getRejectionNote(), a.getRemovalReasonNote(), a.getSubmittedAt(), a.getUpdatedAt(),
-                providerView ? a.getFirstResponseAt() : null, a.getAcceptedAt(), a.getFinalStatusAt());
+                providerView ? a.getFirstResponseAt() : null, a.getAcceptedAt(), a.getFinalStatusAt(), conversationIds(List.of(a)).of(a));
     }
 
     private ApplicationResponse.Health health(ApplicationHealthEntity h) {

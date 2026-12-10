@@ -34,13 +34,18 @@ public interface MessageRepository extends JpaRepository<MessageEntity, UUID> {
             + "order by m.createdAt asc, m.id asc")
     List<MessageEntity> newerThan(@Param("cid") UUID conversationId, @Param("at") Instant at, @Param("id") UUID id, Pageable page);
 
-    /** The newest message of each listed conversation. */
-    @Query("select m from MessageEntity m where m.conversation.id in :ids and not exists (select 1 from MessageEntity n where n.conversation.id = m.conversation.id "
+    /** The newest TEXT message of each listed conversation (step lines are not messages). */
+    @Query("select m from MessageEntity m where m.conversation.id in :ids and m.kind = com.kursbul.api.entity.chat.enums.MessageKind.TEXT and not exists (select 1 from MessageEntity n where n.conversation.id = m.conversation.id and n.kind = com.kursbul.api.entity.chat.enums.MessageKind.TEXT "
             + "and (n.createdAt > m.createdAt or (n.createdAt = m.createdAt and n.id > m.id)))")
     List<MessageEntity> lastOf(@Param("ids") Collection<UUID> conversationIds);
 
+    /** The newest item of each listed conversation, of any kind: tells whether the thread ends with a step line ({@code lastEvent}). */
+    @Query("select m from MessageEntity m where m.conversation.id in :ids and not exists (select 1 from MessageEntity n where n.conversation.id = m.conversation.id "
+            + "and (n.createdAt > m.createdAt or (n.createdAt = m.createdAt and n.id > m.id)))")
+    List<MessageEntity> lastItemOf(@Param("ids") Collection<UUID> conversationIds);
+
     /** Unread = messages of the OTHER side that the account has not read (no read state at or after their time). Rows: [conversationId, count]. */
-    @Query("select m.conversation.id, count(m) from MessageEntity m where m.conversation.id in :ids and m.senderSide = :otherSide "
+    @Query("select m.conversation.id, count(m) from MessageEntity m where m.conversation.id in :ids and m.kind = com.kursbul.api.entity.chat.enums.MessageKind.TEXT and m.senderSide = :otherSide "
             + "and not exists (select 1 from ConversationReadStateEntity r where r.conversation.id = m.conversation.id "
             + "and r.account.id = :accountId and r.lastReadAt >= m.createdAt) group by m.conversation.id")
     List<Object[]> unreadCounts(@Param("ids") Collection<UUID> conversationIds, @Param("otherSide") ChatSide otherSide, @Param("accountId") UUID accountId);
@@ -49,12 +54,12 @@ public interface MessageRepository extends JpaRepository<MessageEntity, UUID> {
      * The provider side: unread = messages of the USER side after the one shared read mark of the thread ({@code conversation.provider_read_at},
      * doc 21), the same number for every manager. Rows: [conversationId, count].
      */
-    @Query("select m.conversation.id, count(m) from MessageEntity m where m.conversation.id in :ids and m.senderSide = com.kursbul.api.entity.chat.enums.ChatSide.USER "
+    @Query("select m.conversation.id, count(m) from MessageEntity m where m.conversation.id in :ids and m.kind = com.kursbul.api.entity.chat.enums.MessageKind.TEXT and m.senderSide = com.kursbul.api.entity.chat.enums.ChatSide.USER "
             + "and (m.conversation.providerReadAt is null or m.conversation.providerReadAt < m.createdAt) group by m.conversation.id")
     List<Object[]> unreadCountsForProvider(@Param("ids") Collection<UUID> conversationIds);
 
     /** Who may read a message: its conversation's user, or a member of its conversation's provider. Used to check message reports. */
-    @Query("select count(m) > 0 from MessageEntity m where m.id = :messageId and (m.conversation.userAccount.id = :accountId "
+    @Query("select count(m) > 0 from MessageEntity m where m.id = :messageId and m.kind = com.kursbul.api.entity.chat.enums.MessageKind.TEXT and (m.conversation.userAccount.id = :accountId "
             + "or exists (select 1 from ProviderMemberEntity pm where pm.id.providerId = m.conversation.provider.id and pm.id.accountId = :accountId))")
     boolean isReadableBy(@Param("messageId") UUID messageId, @Param("accountId") UUID accountId);
 }

@@ -151,8 +151,8 @@ public class ApplicationStatsServiceImpl implements ApplicationStatsService {
         // First user message of each conversation of the provider, and the first provider message after it.
         jdbc.query("select count(*) as n, count(r.reply_at) as replied, avg(extract(epoch from (r.reply_at - f.first_at))) as secs "
                 + "from conversation c "
-                + "join lateral (select min(m.created_at) as first_at from message m where m.conversation_id = c.id and m.sender_side = 'USER') f on f.first_at is not null "
-                + "left join lateral (select min(m.created_at) as reply_at from message m where m.conversation_id = c.id and m.sender_side = 'PROVIDER' "
+                + "join lateral (select min(m.created_at) as first_at from message m where m.conversation_id = c.id and m.kind = 'TEXT' and m.sender_side = 'USER') f on f.first_at is not null "
+                + "left join lateral (select min(m.created_at) as reply_at from message m where m.conversation_id = c.id and m.kind = 'TEXT' and m.sender_side = 'PROVIDER' "
                 + "and m.created_at > f.first_at) r on true "
                 + "where c.provider_id = :provider and f.first_at >= :from and f.first_at < :to", p, rs -> {
             chat[0] = rs.getLong("n");

@@ -3,8 +3,10 @@ package com.kursbul.api.service.chat.impl;
 import com.kursbul.api.config.RateLimitProperties;
 import com.kursbul.api.dto.chat.ConversationListSort;
 import com.kursbul.api.dto.chat.ConversationResponse;
+import com.kursbul.api.dto.chat.LastEventResponse;
 import com.kursbul.api.dto.chat.LastMessageResponse;
 import com.kursbul.api.dto.chat.MessageListResponse;
+import com.kursbul.api.dto.chat.MessageEventResponse;
 import com.kursbul.api.dto.chat.MessageResponse;
 import com.kursbul.api.dto.chat.ProviderConversationResponse;
 import com.kursbul.api.dto.chat.SendMessageRequest;
@@ -19,6 +21,7 @@ import com.kursbul.api.entity.application.enums.ApplicationStatus;
 import com.kursbul.api.entity.chat.ConversationEntity;
 import com.kursbul.api.entity.chat.MessageEntity;
 import com.kursbul.api.entity.chat.enums.ChatSide;
+import com.kursbul.api.entity.chat.enums.MessageKind;
 import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.repository.account.AccountRepository;
@@ -497,14 +500,23 @@ public class ChatServiceImpl implements ChatService {
     }
 
     private static MessageResponse message(MessageEntity m, ChatSide viewer, ConversationEntity c) {
+        if (m.getKind() == MessageKind.APPLICATION_EVENT) {
+            // A step line: nobody wrote it, so no sender name and no body; the side is the side that caused the step.
+            boolean tryout = m.getEventStatus() == com.kursbul.api.entity.application.enums.ApplicationStatus.TRYOUT_PENDING;
+            MessageEventResponse event = new MessageEventResponse(m.getApplicationId(), m.getEventStatus(),
+                    m.getCourse() == null ? null : m.getCourse().getId(), m.getEventCourseName(),
+                    tryout ? m.getTryoutAt() : null, tryout ? m.getTryoutPlace() : null);
+            return new MessageResponse(m.getId(), MessageKind.APPLICATION_EVENT, m.getSenderSide(), m.getSenderSide() == viewer, null, null,
+                    m.getCourse() == null ? null : m.getCourse().getId(), m.getCreatedAt(), event);
+        }
         String sender;
         if (m.getSenderSide() == ChatSide.PROVIDER) {
             sender = c.getProvider().getName(); // the provider's name, never the manager's
         } else {
             sender = viewer == ChatSide.PROVIDER ? fullName(c.getUserAccount()) : null;
         }
-        return new MessageResponse(m.getId(), m.getSenderSide(), m.getSenderSide() == viewer, sender, m.getBody(),
-                m.getCourse() == null ? null : m.getCourse().getId(), m.getCreatedAt());
+        return new MessageResponse(m.getId(), MessageKind.TEXT, m.getSenderSide(), m.getSenderSide() == viewer, sender, m.getBody(),
+                m.getCourse() == null ? null : m.getCourse().getId(), m.getCreatedAt(), null);
     }
 
     // ---------------------------------------------------------------- thread responses
@@ -512,11 +524,12 @@ public class ChatServiceImpl implements ChatService {
     private List<ConversationResponse> userResponses(List<ConversationEntity> list, UUID accountId) {
         Map<UUID, Long> unread = unread(list, ChatSide.PROVIDER, accountId);
         Map<UUID, LastMessageResponse> last = lastMessages(list);
+        Map<UUID, LastEventResponse> lastEvents = lastEvents(list);
         List<ConversationResponse> out = new ArrayList<>(list.size());
         for (ConversationEntity c : list) {
             out.add(new ConversationResponse(c.getId(), c.getProvider().getId(), c.getProvider().getName(),
                     c.getCourse() == null ? null : c.getCourse().getId(), c.getCourse() == null ? null : c.getCourse().getName(),
-                    c.getStartedBy(), c.getLastMessageAt(), last.get(c.getId()), unread.getOrDefault(c.getId(), 0L),
+                    c.getStartedBy(), c.getLastMessageAt(), last.get(c.getId()), lastEvents.get(c.getId()), unread.getOrDefault(c.getId(), 0L),
                     c.getUserBlockedAt() != null, canSend(c), c.getCreatedAt()));
         }
         return out;
@@ -525,11 +538,12 @@ public class ChatServiceImpl implements ChatService {
     private List<ProviderConversationResponse> providerResponses(List<ConversationEntity> list) {
         Map<UUID, Long> unread = unreadForProvider(list);
         Map<UUID, LastMessageResponse> last = lastMessages(list);
+        Map<UUID, LastEventResponse> lastEvents = lastEvents(list);
         List<ProviderConversationResponse> out = new ArrayList<>(list.size());
         for (ConversationEntity c : list) {
             out.add(new ProviderConversationResponse(c.getId(), c.getUserAccount().getFirstName(), c.getUserAccount().getLastName(),
                     c.getCourse() == null ? null : c.getCourse().getId(), c.getCourse() == null ? null : c.getCourse().getName(),
-                    c.getStartedBy(), c.getLastMessageAt(), last.get(c.getId()), unread.getOrDefault(c.getId(), 0L),
+                    c.getStartedBy(), c.getLastMessageAt(), last.get(c.getId()), lastEvents.get(c.getId()), unread.getOrDefault(c.getId(), 0L),
                     c.getProviderBlockedAt() != null, canSend(c), c.getCreatedAt()));
         }
         return out;
@@ -569,6 +583,20 @@ public class ChatServiceImpl implements ChatService {
         }
         for (MessageEntity m : messages.lastOf(list.stream().map(ConversationEntity::getId).toList())) {
             out.put(m.getConversation().getId(), new LastMessageResponse(preview(m.getBody()), m.getSenderSide(), m.getCreatedAt()));
+        }
+        return out;
+    }
+
+    /** Threads whose newest item (of any kind) is a step line: the status and the course name of that line. */
+    private Map<UUID, LastEventResponse> lastEvents(List<ConversationEntity> list) {
+        Map<UUID, LastEventResponse> out = new HashMap<>();
+        if (list.isEmpty()) {
+            return out;
+        }
+        for (MessageEntity m : messages.lastItemOf(list.stream().map(ConversationEntity::getId).toList())) {
+            if (m.getKind() == MessageKind.APPLICATION_EVENT) {
+                out.put(m.getConversation().getId(), new LastEventResponse(m.getEventStatus(), m.getEventCourseName()));
+            }
         }
         return out;
     }

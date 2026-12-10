@@ -946,12 +946,15 @@ class IdorMatrixTest extends ProviderTestBase {
     private ChatIds buildChat(Prov p, Login user, String tag) throws Exception {
         String said = tag + "ChatUserSecretText";
         String replied = tag + "ChatReplySecretText";
-        String started = created(user, "/api/v1/accounts/" + user.accountId() + "/conversations",
+        // 201 for a new thread, 200 when the user already applied to this provider (applying creates the thread).
+        MvcResult startedResult = postAs(user, "/api/v1/accounts/" + user.accountId() + "/conversations",
                 "{\"providerId\":\"" + p.id() + "\",\"courseId\":\"" + p.courseId() + "\",\"body\":\"" + said + "\"}");
+        assertThat(startedResult.getResponse().getStatus()).as(startedResult.getResponse().getContentAsString()).isIn(200, 201);
+        String started = startedResult.getResponse().getContentAsString();
         String id = read(started, "$.id");
         String reply = created(p.owner(), "/api/v1/providers/" + p.id() + "/conversations/" + id + "/messages", "{\"body\":\"" + replied + "\"}");
         String first = read(send(user.token(), "GET", "/api/v1/accounts/" + user.accountId() + "/conversations/" + id + "/messages", null)
-                .getResponse().getContentAsString(), "$.items[0].id");
+                .getResponse().getContentAsString(), "$.items[?(@.body=='" + said + "')].id").replaceAll("[\\[\\]\"]", "");
         return new ChatIds(id, first, read(reply, "$.id"), Set.of(said, replied, id, first, read(reply, "$.id")));
     }
 

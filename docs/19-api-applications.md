@@ -105,13 +105,13 @@ The rows are tied to the application: they are deleted with it (cascade).
 
 ## Response (`ApplicationResponse`, applicant detail and provider detail)
 
-`id, version, status, courseId, courseType, courseName, providerName, applicant {firstName, lastName, birthDate, age, gender, phone, grade}, relationship, guardian {…} | null, notes, healthWarningsAcknowledged, health {heightCm, weightKg, hasSupportNeeds, supportNeedsText} | null, tryout {at, place, notes} | null, rejectionReason, rejectionNote, removalNote, submittedAt, updatedAt, firstResponseAt, acceptedAt, finalStatusAt`.
+`id, version, status, courseId, courseType, courseName, providerName, applicant {firstName, lastName, birthDate, age, gender, phone, grade}, relationship, guardian {…} | null, notes, healthWarningsAcknowledged, health {heightCm, weightKg, hasSupportNeeds, supportNeedsText} | null, tryout {at, place, notes} | null, rejectionReason, rejectionNote, removalNote, submittedAt, updatedAt, firstResponseAt, acceptedAt, finalStatusAt, conversationId`. `conversationId` is the id of the chat thread of this provider and this account (`null` if none), so the web can link to it ([doc 21](21-api-chat-and-reports.md), "Application steps in the thread").
 
 - `courseName` and `providerName` are the **snapshots** taken when applying. `courseId` / `courseType` are `null` if the course were gone.
 - `firstResponseAt` is filled in the **provider view only**.
 - `acceptedAt` (**V15**, `application.accepted_at`) is the moment the provider accepted the application: `null` until then, **kept** when the student leaves or is removed, `null` for applications that were never accepted. Both views show it. It is the time the course-space member list shows as `acceptedAt` (doc 20) and what a future review rule ("accepted at least 30 / 60 days", doc 09 Q63) measures.
 - It never holds the account's **email or account id**.
-- `ApplicationSummaryResponse` (lists): `id, version, status, courseId, courseType, courseName, providerName, applicantFirstName, applicantLastName, applicantAge, applicantGrade, relationship, submittedAt, updatedAt`. **No health data, no tryout details, no phone numbers** in a list.
+- `ApplicationSummaryResponse` (lists): `id, version, status, courseId, courseType, courseName, providerName, applicantFirstName, applicantLastName, applicantAge, applicantGrade, relationship, submittedAt, updatedAt, conversationId` (the provider list adds `providerSeenAt`, `unseen`; `conversationId` is looked up with one query per page). **No health data, no tryout details, no phone numbers** in a list.
 
 ## Status machine
 
@@ -129,6 +129,8 @@ All changes go through one method (`ProviderApplicationService.transition`) or `
 | `ACCEPTED` | `LEFT` | applicant | ends the enrolment (doc 30) |
 
 `COURSE_DELETED` (doc 12) is never set: a course with any application cannot be deleted (409 `COURSE_HAS_APPLICATIONS`, unchanged), and provider deletion deletes the applications.
+
+**Every status change (and every new application) also adds a quiet step line to the chat thread of the user with the provider, in the same transaction** (V35): `SUBMITTED` (user), `IN_REVIEW` (provider), `TRYOUT_PENDING` (provider, with time and place, never the notes), `ACCEPTED` (provider), `REJECTED` (provider), `WITHDRAWN` (user), `LEFT` (user), `REMOVED` (provider), `COURSE_DELETED` (provider, never set today). Not unread, no notice or email. Details in [doc 21](21-api-chat-and-reports.md), "Application steps in the thread".
 
 - **`first_response_at`** is set on the first provider action (any status change). **`final_status_at`** is set when the application reaches `REJECTED`, `WITHDRAWN`, `LEFT` or `REMOVED` (the retention clock of doc 07; `ACCEPTED` is not final). The 2-year deletion job is not built yet.
 - **Tryout details** are stored on the application. The applicant sees them **only while `TRYOUT_PENDING`**, in the detail view only (never in the list, never on the public page, never after acceptance or rejection). The provider always sees what it entered.

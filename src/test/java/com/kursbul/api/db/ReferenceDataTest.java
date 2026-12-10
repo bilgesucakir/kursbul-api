@@ -17,6 +17,13 @@ class ReferenceDataTest extends PostgisTestBase {
         return n == null ? 0 : n;
     }
 
+    // The test run shares one database: branches and sub-branches an admin added through the promote route (ADMIN_BRANCH_ADDED, not mapped)
+    // are not seed data, so they are left out of the counts.
+    private long adminAdded(String idKey, String extra) {
+        return count("select count(distinct (details->>'" + idKey + "')::int) from activity_log "
+                + "where action = 'ADMIN_BRANCH_ADDED' and details->>'mapped' = 'false' and details->>'" + idKey + "' is not null " + extra);
+    }
+
     // The seed data has the expected number of rows in every reference table.
     @Test
     void seedRowCountsMatch() {
@@ -24,8 +31,8 @@ class ReferenceDataTest extends PostgisTestBase {
         assertThat(count("select count(*) from district")).isEqualTo(973);
         assertThat(count("select count(*) from neighborhood")).isEqualTo(32_354);
         assertThat(count("select count(*) from branch_category")).isEqualTo(23);
-        assertThat(count("select count(*) from branch")).isEqualTo(155);
-        assertThat(count("select count(*) from sub_branch")).isEqualTo(121);
+        assertThat(count("select count(*) from branch") - adminAdded("branchId", "and details->>'subBranchId' is null")).isEqualTo(155);
+        assertThat(count("select count(*) from sub_branch") - adminAdded("subBranchId", "")).isEqualTo(121);
         assertThat(count("select count(*) from branch_alias")).isEqualTo(95);
     }
 

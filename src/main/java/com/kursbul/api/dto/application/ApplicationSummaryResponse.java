@@ -21,5 +21,6 @@ public record ApplicationSummaryResponse(
         Short applicantGrade,
         ApplicantRelationship relationship,
         Instant submittedAt,
-        Instant updatedAt) {
+        Instant updatedAt,
+        UUID conversationId) {
 }

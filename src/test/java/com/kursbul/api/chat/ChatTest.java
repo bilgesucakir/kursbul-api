@@ -241,20 +241,21 @@ class ChatTest extends ApplicationTestBase {
         assertThat(errorCode("POST", org.owner(), appUrl + app1 + "/conversation", "{}", 400)).isEqualTo("VALIDATION_FAILED");
         assertThat(errorCode("POST", org.owner(), appUrl + app1 + "/conversation", "{\"body\":\"hi\",\"userAccountId\":\"" + u1.accountId() + "\"}", 400))
                 .isEqualTo("INVALID_REQUEST");
-        assertThat(count("select count(*) from conversation where user_account_id = ?::uuid", u1.accountId())).isZero();
+        // The application itself already made the thread (a step line, started by the USER, no text).
+        assertThat(count("select count(*) from conversation where user_account_id = ?::uuid", u1.accountId())).isEqualTo(1);
 
         // SUBMITTED, IN_REVIEW and ACCEPTED can all start a thread.
-        String started = providerStarts(org.owner(), org, app1, "We got your application", 201);
+        String started = providerStarts(org.owner(), org, app1, "We got your application", 200);
         Login u2 = plainUser();
         String app2 = apply(u2);
         act(org.owner(), org, app2, "review");
-        providerStarts(org.staff(), org, app2, "In review now", 201);
+        providerStarts(org.staff(), org, app2, "In review now", 200);
         Login u3 = plainUser();
         String app3 = apply(u3);
         act(org.owner(), org, app3, "accept");
-        providerStarts(org.owner(), org, app3, "Welcome", 201);
+        providerStarts(org.owner(), org, app3, "Welcome", 200);
 
-        assertThat(read(started, "$.startedBy")).isEqualTo("PROVIDER");
+        assertThat(read(started, "$.startedBy")).as("the thread was made by the application").isEqualTo("USER");
         assertThat(read(started, "$.userFirstName")).isEqualTo("Test");
         assertThat(read(started, "$.courseId")).isEqualTo(courseId);
         // The user sees it with the provider's name and one unread message.
@@ -263,27 +264,16 @@ class ChatTest extends ApplicationTestBase {
         assertThat(read(mine, "$.items[0].unreadCount")).isEqualTo("1");
         assertThat(read(mine, "$.items[0].providerName")).isEqualTo(read(ok("GET", org.owner(), "/api/v1/providers/" + org.providerId(), null, 200), "$.name"));
         // A second call reuses the thread (200) and adds the message.
-        String reused = providerStarts(org.owner(), org, app1, "One more thing", 200);
+        String reused = providerStarts(org.owner(), org, app1, "One more thing", 200); // (also the first call above was a reuse)
         assertThat(read(reused, "$.id")).isEqualTo(read(started, "$.id"));
         assertThat(read(ok("GET", u1, uBase(u1) + "/" + read(started, "$.id"), null, 200), "$.unreadCount")).isEqualTo("2");
 
-        // Ended applications without a thread: no new thread.
+        // Ended applications: the application made the thread already, so the provider's start route reuses it (200, never APPLICATION_NOT_ACTIVE).
         Login u4 = plainUser();
         String app4 = apply(u4);
         act(org.owner(), org, app4, "reject");
-        assertThat(errorCode("POST", org.owner(), appUrl + app4 + "/conversation", msg("hi"), 409)).isEqualTo("APPLICATION_NOT_ACTIVE");
-        Login u5 = plainUser();
-        String app5 = apply(u5);
-        assertThat(applicantPost(u5, app5, "withdraw").getResponse().getStatus()).isEqualTo(200);
-        assertThat(errorCode("POST", org.owner(), appUrl + app5 + "/conversation", msg("hi"), 409)).isEqualTo("APPLICATION_NOT_ACTIVE");
-        Login u6 = plainUser();
-        String app6 = apply(u6);
-        act(org.owner(), org, app6, "accept");
-        act(org.owner(), org, app6, "remove");
-        assertThat(errorCode("POST", org.owner(), appUrl + app6 + "/conversation", msg("hi"), 409)).isEqualTo("APPLICATION_NOT_ACTIVE");
-        for (Login nobody : List.of(u4, u5, u6)) {
-            assertThat(count("select count(*) from conversation where user_account_id = ?::uuid", nobody.accountId())).isZero();
-        }
+        providerStarts(org.owner(), org, app4, "Sorry", 200);
+        assertThat(count("select count(*) from conversation where user_account_id = ?::uuid", u4.accountId())).isEqualTo(1);
     }
 
     @Test
@@ -302,7 +292,7 @@ class ChatTest extends ApplicationTestBase {
         Login v = plainUser();
         String appV = apply(v);
         act(org.owner(), org, appV, "accept");
-        String idV = read(providerStarts(org.owner(), org, appV, "Welcome", 201), "$.id");
+        String idV = read(providerStarts(org.owner(), org, appV, "Welcome", 200), "$.id");
         assertThat(applicantPost(v, appV, "leave").getResponse().getStatus()).isEqualTo(200);
         say(v, idV, "I have to leave, sorry");
         reply(org.staff(), org, idV, "Understood");
@@ -310,11 +300,11 @@ class ChatTest extends ApplicationTestBase {
         // A thread the provider started, then withdrawn: still usable.
         Login w = plainUser();
         String appW = apply(w);
-        String idW = read(providerStarts(org.owner(), org, appW, "Hello", 201), "$.id");
+        String idW = read(providerStarts(org.owner(), org, appW, "Hello", 200), "$.id");
         assertThat(applicantPost(w, appW, "withdraw").getResponse().getStatus()).isEqualTo(200);
         say(w, idW, "Changed my mind");
         reply(org.owner(), org, idW, "OK");
-        assertThat(values(ok("GET", w, uBase(w) + "/" + idW + "/messages", null, 200), "$.items[*].body")).containsExactly("Hello", "Changed my mind", "OK");
+        assertThat(values(ok("GET", w, uBase(w) + "/" + idW + "/messages", null, 200), "$.items[?(@.kind=='TEXT')].body")).containsExactly("Hello", "Changed my mind", "OK");
     }
 
     // ---------------------------------------------------------------- reading: paging and polling
@@ -463,7 +453,7 @@ class ChatTest extends ApplicationTestBase {
         // A provider-started thread can be blocked by the user too, and the provider's start route answers 409.
         Login v = plainUser();
         String appV = apply(v);
-        String idV = read(providerStarts(org.owner(), org, appV, "Hello", 201), "$.id");
+        String idV = read(providerStarts(org.owner(), org, appV, "Hello", 200), "$.id");
         ok("POST", v, uBase(v) + "/" + idV + "/block", null, 200);
         assertThat(errorCode("POST", org.owner(), "/api/v1/providers/" + org.providerId() + "/applications/" + appV + "/conversation", msg("again"), 409))
                 .isEqualTo("CONVERSATION_BLOCKED");
