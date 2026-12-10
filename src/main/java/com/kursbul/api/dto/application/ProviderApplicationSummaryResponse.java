@@ -28,5 +28,6 @@ public record ProviderApplicationSummaryResponse(
         Instant submittedAt,
         Instant updatedAt,
         Instant providerSeenAt,
-        boolean unseen) {
+        boolean unseen,
+        UUID conversationId) {
 }

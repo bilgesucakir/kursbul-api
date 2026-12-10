@@ -39,6 +39,7 @@ import com.kursbul.api.repository.student.CourseEnrolmentRepository;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.application.ApplicationService;
 import com.kursbul.api.service.application.support.ApplicationNotifier;
+import com.kursbul.api.service.chat.ChatEventService;
 import com.kursbul.api.service.student.StudentEnrolmentService;
 import com.kursbul.api.service.legal.LegalService;
 import com.kursbul.api.service.legal.LegalText;
@@ -102,12 +103,13 @@ public class ApplicationServiceImpl implements ApplicationService {
     private final Clock clock;
     private final LegalService legal;
     private final PublicVisibilitySql publicSql;
+    private final ChatEventService chatEvents;
 
     public ApplicationServiceImpl(ApplicationRepository applications, ApplicationHealthRepository healthRows, ConsentRecordRepository consents,
                                   AccountRepository accounts, CourseRepository courses, EntityManager em, ApplicationMapper mapper,
                                   ApplicationNotifier notifier, ActivityLogService activity, FieldEncryptor encryptor,
                                   RateLimitProperties limits, Clock clock, LegalService legal, PublicVisibilitySql publicSql,
-                                  StudentEnrolmentService studentEnrolments, CourseEnrolmentRepository enrolments) {
+                                  StudentEnrolmentService studentEnrolments, CourseEnrolmentRepository enrolments, ChatEventService chatEvents) {
         this.applications = applications;
         this.healthRows = healthRows;
         this.consents = consents;
@@ -124,6 +126,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         this.publicSql = publicSql;
         this.studentEnrolments = studentEnrolments;
         this.enrolments = enrolments;
+        this.chatEvents = chatEvents;
     }
 
     // ---------------------------------------------------------------- submit
@@ -241,6 +244,8 @@ public class ApplicationServiceImpl implements ApplicationService {
         activity.record(accountId, ActorRole.USER, course.getProvider().getId(), accountId, ActivityActions.APPLICATION_SUBMITTED,
                 ActivityActions.TARGET_APPLICATION, a.getId(), details);
         notifier.submitted(a, course.getProvider().getId());
+        // The first step line of the thread with the provider (doc 21): same transaction, quiet.
+        chatEvents.recordStep(a, course.getProvider().getId());
         return mapper.detail(a, false);
     }
 
@@ -250,7 +255,8 @@ public class ApplicationServiceImpl implements ApplicationService {
     @Transactional(readOnly = true)
     public PageResponse<ApplicationSummaryResponse> list(UUID accountId, ApplicationStatus status, int page, int size) {
         Page<ApplicationEntity> result = applications.findAll(ofAccount(accountId, status), newestFirst(page, size));
-        return PageResponse.of(result, mapper::summary);
+        ApplicationMapper.ConversationIds threads = mapper.conversationIds(result.getContent());
+        return PageResponse.of(result, a -> mapper.summary(a, threads.of(a)));
     }
 
     @Override
@@ -364,6 +370,7 @@ public class ApplicationServiceImpl implements ApplicationService {
         }
         if (providerId != null) {
             notifier.endedByApplicant(a, providerId);
+            chatEvents.recordStep(a, providerId);
         }
         return mapper.detail(a, false);
     }

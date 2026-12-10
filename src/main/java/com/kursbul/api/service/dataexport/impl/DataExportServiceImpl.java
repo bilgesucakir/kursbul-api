@@ -307,7 +307,7 @@ public class DataExportServiceImpl implements DataExportService {
                 instant(rs, "created_at")), accountId);
         Map<UUID, List<Message>> byThread = new LinkedHashMap<>();
         jdbc.query("""
-                select m.id, m.conversation_id, m.sender_side, m.body, m.created_at from message m join conversation c on c.id = m.conversation_id
+                select m.id, m.conversation_id, m.sender_side, m.body, m.created_at from message m join conversation c on c.id = m.conversation_id and m.kind = 'TEXT'
                 where c.user_account_id = ? order by m.created_at, m.id
                 """, rs -> {
             UUID threadId = rs.getObject("conversation_id", UUID.class);

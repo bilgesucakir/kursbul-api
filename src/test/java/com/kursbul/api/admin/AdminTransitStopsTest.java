@@ -64,7 +64,7 @@ class AdminTransitStopsTest extends AdminTestBase {
         assertThat(rows).hasSize(1);
         assertThat(rows.get(0)).containsEntry("actor_role", "ADMIN").containsEntry("provider", o.providerId()).containsEntry("target_type", "LOCATION");
         assertThat((String) rows.get(0).get("details")).contains("transitStops", "Duraklar güncellendi").doesNotContain("Yeni Durak");
-        assertThat(ok("GET", o.staff(), "/api/v1/providers/" + o.providerId() + "/activity?actorKind=ADMIN", null, 200)).contains("Duraklar güncellendi");
+        assertThat(ok("GET", o.owner(), "/api/v1/providers/" + o.providerId() + "/activity?actorKind=ADMIN", null, 200)).contains("Duraklar güncellendi");
 
         // An empty list clears them.
         ok("PUT", admin, url(o, loc), body("Temizlendi", List.of()), 200);

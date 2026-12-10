@@ -39,7 +39,8 @@ public record ApplicationResponse(
         Instant updatedAt,
         Instant firstResponseAt,
         Instant acceptedAt,
-        Instant finalStatusAt) {
+        Instant finalStatusAt,
+        UUID conversationId) {
 
     public record Applicant(String firstName, String lastName, LocalDate birthDate, int age, Gender gender, String phone, Short grade) {
     }

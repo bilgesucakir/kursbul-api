@@ -71,9 +71,13 @@ public abstract class AdminTestBase extends ApplicationTestBase {
     /** The user starts a thread with the organisation (201); returns the conversation id and the first message id. */
     protected String[] startThread(Login u, Org o, String text) throws Exception {
         String body = toJson(Map.of("providerId", o.providerId(), "body", text));
-        String conv = ok("POST", u, uBase(u) + "/conversations", body, 201);
-        String id = read(conv, "$.id");
-        String first = read(ok("GET", u, uBase(u) + "/conversations/" + id + "/messages", null, 200), "$.items[0].id");
+        // 201 for a new thread; 200 when the (provider, user) thread already exists (an application creates it, with its step lines).
+        MvcResult started = call("POST", u, uBase(u) + "/conversations", body);
+        assertThat(started.getResponse().getStatus()).as(started.getResponse().getContentAsString()).isIn(200, 201);
+        String id = read(started.getResponse().getContentAsString(), "$.id");
+        // The written message, not a step line (those have no body).
+        String first = read(ok("GET", u, uBase(u) + "/conversations/" + id + "/messages", null, 200), "$.items[?(@.body=='" + text + "')].id")
+                .replaceAll("[\\[\\]\"]", "");
         return new String[] {id, first};
     }
 

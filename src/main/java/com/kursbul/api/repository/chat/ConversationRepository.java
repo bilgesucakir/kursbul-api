@@ -46,6 +46,11 @@ public interface ConversationRepository extends JpaRepository<ConversationEntity
     @EntityGraph(attributePaths = {"provider", "userAccount", "course"})
     Page<ConversationEntity> findAll(Specification<ConversationEntity> spec, Pageable pageable);
 
+
+    /** Rows [providerId, userAccountId, conversationId] for the pairs of a page of applications (one query per page; the caller keeps the exact pairs). */
+    @Query("select c.provider.id, c.userAccount.id, c.id from ConversationEntity c where c.provider.id in :providerIds and c.userAccount.id in :accountIds")
+    List<Object[]> idsOf(@Param("providerIds") java.util.Collection<UUID> providerIds, @Param("accountIds") java.util.Collection<UUID> accountIds);
+
     /**
      * Moves the one read mark of the provider side forward (never back) for the whole provider. One statement, so two managers
      * at once cannot undo each other. Nobody is stored as "who read".
