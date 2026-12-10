@@ -1,0 +1,25 @@
+meta {
+  name: Create student with course options
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"firstName":"Deniz","lastName":"Test","birthDate":"2014-03-01","gender":"FEMALE","guardianFirstName":"Veli","guardianLastName":"Test","guardianPhone":"0532 123 45 67","guardianRelationship":"MOTHER","courses":[{"courseId":"{{courseId}}","startDate":"2026-12-01","firstDuesPeriodStart":"2026-12-01","keepDiscountedPrice":false}]}
+}
+
+tests {
+  test("status is 201", function () {
+    expect(res.status).to.equal(201);
+  });
+}
+
+docs {
+  Like Create student, with options per course in courses: startDate (default today), firstDuesPeriodStart, keepDiscountedPrice (stores the active discounted price as the personal amount). courseIds still works (together at most 20 courses; an id in both takes the courses entry). All or nothing: one wrong course saves no student. Errors: 400 INVALID_START_DATE, INVALID_FIRST_DUES_PERIOD, DUPLICATE_COURSE, TOO_MANY_COURSES; 409 NO_ACTIVE_DISCOUNT, COURSE_FULL, COURSE_ARCHIVED, ALREADY_ENROLLED.
+}

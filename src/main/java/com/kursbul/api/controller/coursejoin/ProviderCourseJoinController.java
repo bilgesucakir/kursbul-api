@@ -51,11 +51,11 @@ public class ProviderCourseJoinController {
         return joins.list(providerId, courseId, status, page, size);
     }
 
-    @Operation(summary = "The number of pending joins (the menu badge)")
+    @Operation(summary = "The number of pending joins (the menu badge); optional courseId counts one course only (a foreign course is 404 COURSE_NOT_FOUND)")
     @GetMapping("/count")
     @PreAuthorize(MEMBER)
-    public PendingJoinCountResponse count(@PathVariable UUID providerId) {
-        return joins.count(providerId);
+    public PendingJoinCountResponse count(@PathVariable UUID providerId, @RequestParam(required = false) UUID courseId) {
+        return joins.count(providerId, courseId);
     }
 
     @Operation(summary = "One join with the suggested matches")

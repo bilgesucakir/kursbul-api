@@ -2,6 +2,7 @@ package com.kursbul.api.controller.dues;
 
 import com.kursbul.api.dto.common.PageResponse;
 import com.kursbul.api.dto.dues.DuesRecordResponse;
+import com.kursbul.api.dto.dues.DuesStatusResponse;
 import com.kursbul.api.dto.dues.DuesTotalsResponse;
 import com.kursbul.api.service.dues.DuesService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -42,7 +43,18 @@ public class DuesProviderController {
         return dues.studentHistory(providerId, studentId, page, size);
     }
 
-    @Operation(summary = "Count and sum of the RECORDED records paid between from and to (default: this year until today; at most 1830 days), per billing period and period start, cancelled records excluded. Optional courseId")
+    @Operation(summary = "The paid-until view: the active students with an open enrolment today in the courses that have aidat, each with the latest recorded period (lastPaidPeriodStart, paidUntil, lastPaidOn), "
+            + "the period of today and `overdue` = the period of today is not recorded (null for per-term and per-session courses). Optional courseId, overdueOnly=true; sorted by course and name; page, size up to 100. Never gated")
+    @GetMapping("/dues/status")
+    @PreAuthorize(MEMBER)
+    public PageResponse<DuesStatusResponse> status(@PathVariable UUID providerId, @RequestParam(required = false) UUID courseId,
+                                                   @RequestParam(defaultValue = "false") boolean overdueOnly,
+                                                   @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                   @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return dues.status(providerId, courseId, overdueOnly, page, size);
+    }
+
+    @Operation(summary = "Count and sum of the RECORDED records paid between from and to (default: this year until today; at most 1830 days), per billing period and period start, cancelled records excluded, plus the same totals per course in `courses`. Optional courseId")
     @GetMapping("/dues/totals")
     @PreAuthorize(MEMBER)
     public DuesTotalsResponse totals(@PathVariable UUID providerId, @RequestParam(required = false) UUID courseId,

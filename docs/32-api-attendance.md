@@ -2,6 +2,8 @@
 
 > Built 2026-12-07 on `feature/attendance-m3` (V31). Plan and owner decisions: [doc 29](29-club-management-plan.md) (section 5, Q-Q, Q-H, Q-I). Data: [doc 12](12-data-model.md) (`attendance_session`, `attendance_entry`). Students and enrolments: [doc 30](30-api-students.md). Excel exports in general: [doc 24](24-api-exports.md). Code: `controller/attendance`, `service/attendance` (+ `impl`), `dto/attendance`, `entity/attendance`, `repository/attendance`, `mapper/attendance`, `util/attendance/AttendanceRules`.
 
+> **API gaps closed 2026-12-10 (`feat/api-gaps-club`, no migration):** a student's attendance across the kurum's courses (section 1a), a `studentId` filter on the course list and a course summary (section 1b), a provider-wide Excel export (section 5), and the duplicate-time error now names the yoklama that holds the time (section 2).
+
 A **yoklama** is one lesson of one course: a **date and time picked by the kurum, kept to the second**. The kurum ticks the students who came; everybody else on the list is absent. Each student can have a short note (mainly for absent ones). A yoklama can be opened and corrected later (logged) or deleted, and a course's yoklamas can be exported to Excel for a day or a date range. Aidat and equipment are later steps (M4, M5); the veli side (reading the attendance of a linked student) is not in this step.
 
 ## 1. Endpoints
@@ -12,18 +14,32 @@ All under `/api/v1/providers/{providerId}/courses/{courseId}/attendance`. Who: *
 |---|---|
 | `GET /roster?at=` | 200 `{date, students[{id, firstName, lastName, passive}]}`: the students with an enrolment open on the **Turkish day** of `at` (ISO instant, default now), sorted by name |
 | `POST /` `{heldAt, entries?[{studentId, present, note?}]}` | 201 the yoklama (as `GET /{sessionId}`) |
-| `GET /` filters `from`, `to` (dates, both included, Turkish days), `page`, `size` (max 100) | 200 page, **newest first**: `id, courseId, heldAt, heldDate, heldTime, presentCount, absentCount, createdByName, updatedByName, createdAt, updatedAt` |
+| `GET /` filters `studentId`, `from`, `to` (dates, both included, Turkish days), `page`, `size` (max 100) | 200 page, **newest first**: `id, courseId, heldAt, heldDate, heldTime, presentCount, absentCount, createdByName, updatedByName, createdAt, updatedAt, studentPresent`. With `studentId` only the yoklamas that hold a mark of that student are listed and `studentPresent` says whether he or she was present (null without the filter); `presentCount` / `absentCount` stay those of the whole yoklama. A student of another kurum or an unknown id is 404 `STUDENT_NOT_FOUND` |
+| `GET /summary` filters `studentId`, `from`, `to` | 200 `{sessionCount, presentCount, absentCount}` (section 1b) |
 | `GET /{sessionId}` | 200 `id, courseId, version, heldAt, heldDate, heldTime, presentCount, absentCount, createdByName, updatedByName, createdAt, updatedAt, entries[{studentId, firstName, lastName, passive, present, note}]` (entries sorted by name) |
 | `PUT /{sessionId}` `{version, heldAt, entries?}` | 200 the corrected yoklama; 409 `STALE_VERSION` when the version moved |
 | `DELETE /{sessionId}` | 204; the entries go with it |
-| `GET /export?from=&to=&acknowledgeKvkk=true` | 200 `.xlsx` (section 5) |
+| `GET /export?from=&to=&acknowledgeKvkk=true` | 200 `.xlsx` of this course (section 5) |
+| `GET /api/v1/providers/{providerId}/attendance/export?courseId=&from=&to=&acknowledgeKvkk=true` | 200 `.xlsx` of all courses of the kurum (section 5) |
 
 `heldAt` is an ISO 8601 instant (`2026-03-10T12:30:15Z`, or with an offset). Responses show it as the UTC instant **and** on the Turkish clock: `heldDate` (`2026-03-10`) and `heldTime` (`15:30:15`). `createdByName` / `updatedByName` are the manager's first and last name, or null when that account has been deleted.
+
+### 1a. One student's attendance across the courses (provider-scoped)
+
+`GET /api/v1/providers/{providerId}/students/{studentId}/attendance?courseId=&from=&to=&page=&size=`. Who: OWNER and STAFF of that provider (`@access.isProviderMember`); an admin and every other account get 403 `FORBIDDEN`. A student of another kurum (or an unknown id) is 404 `STUDENT_NOT_FOUND`, a `courseId` that is not the provider's is 404 `COURSE_NOT_FOUND`. There is no `/me` or account-side URL. A read: **never gated** by the plan. The student may be PASSIVE (the history stays readable).
+
+- Filters: `courseId` (one course; default all courses of the kurum), `from` / `to` (Turkish calendar days, both included, either may be left out; `from` after `to` is 400 `INVALID_PERIOD`), `page` (default 0), `size` (default 20, 1 to 100).
+- Answer 200 `{summary{sessionCount, presentCount, absentCount}, items[], page, size, totalElements, totalPages}`. `items` are the student's marks, **newest first**: `sessionId, courseId, courseName, heldAt, heldDate, heldTime, present, note` (the kurum's own note, as in the yoklama itself). `summary` counts **every mark that matches the filters**, not only the page; `sessionCount` is the number of yoklamas the student has a mark in, so `presentCount + absentCount == sessionCount`. A student with no marks gets an empty page and zeros.
+
+### 1b. Course list by student and course summary
+
+- `GET .../courses/{courseId}/attendance?studentId=` keeps only the yoklamas with a mark of that student (table above). It is an **exact student filter** (an id), not a free-text name search: the client picks the student from the roster or the student list.
+- `GET .../courses/{courseId}/attendance/summary?studentId=&from=&to=` answers 200 `{sessionCount, presentCount, absentCount}`. Without `studentId` it counts the whole course in the range: `sessionCount` = the yoklamas of the course (also those with an empty roster), `presentCount` / `absentCount` = the **marks** of all students (one student in one yoklama is one mark). With `studentId` it counts that student's marks only (`sessionCount == presentCount + absentCount`). `from` after `to` is 400 `INVALID_PERIOD`; a foreign student is 404 `STUDENT_NOT_FOUND`. Never gated.
 
 ## 2. Rules
 
 - **Time:** the fraction of a second is cut, the seconds are kept (`...15.987Z` is stored as `...15Z`). The time must be after 2000-01-01 and **at most one day in the future** (400 `ATTENDANCE_TIME_INVALID`). Past dates are free: the kurum may enter an old lesson later.
-- **Unique per course and time:** a second yoklama of the course at the same second is 409 `ATTENDANCE_ALREADY_EXISTS` (the unique index is the last guard against two requests racing). A second lesson on the same day at another time is a normal second yoklama, and another course may use the same moment.
+- **Unique per course and time:** a second yoklama of the course at the same second is 409 `ATTENDANCE_ALREADY_EXISTS` (the unique index is the last guard against two requests racing). The error body names the yoklama that holds the time, like `EQUIPMENT_ALREADY_EXISTS` does: `details.existing = {id, heldAt, heldDate, heldTime}` (ids and times only, so the screen can open it). It is the same for a correction that moves a yoklama onto the time of another one. Only in the rare race where two requests pass the check together the 409 carries no `details` (the database has already refused the insert, so nothing can be looked up). A second lesson on the same day at another time is a normal second yoklama, and another course may use the same moment.
 - **Roster = enrolment open on that day** (doc 30): `start_date <= day` and (`end_date` is null or `end_date >= day`), both days included, the day being the Turkish calendar day of `heldAt`. PASSIVE students that were enrolled that day stay on the roster (`passive: true`).
 - **Create:** every listed `studentId` must be on the roster of that day, else 400 `STUDENT_NOT_ENROLLED` (also for a student of another kurum or an unknown id, with the same answer) and nothing is saved. A student listed twice is 400 `ATTENDANCE_DUPLICATE_STUDENT`. **Roster students that are not listed are saved absent**, so every yoklama holds the whole roster; `entries` may be empty or left out (everybody absent). `present` is required for a listed student.
 - **Note:** optional, trimmed, a blank note is none, at most 500 characters (400 `VALIDATION_FAILED`). It may be written for a present student too.
@@ -51,17 +67,17 @@ Entitlement **`ATTENDANCE`** (V31): on for `PRO`, `FREE_PERIOD`, `DEFAULT`; off 
 - **Formula injection:** every text is a string cell (no `setCellFormula`) and a text starting with `=`, `+`, `-`, `@`, tab, CR or LF gets a leading apostrophe (same `XlsxSheet` / `SafeText` as doc 24). Tests check the apostrophe, the cell types and the sheet XML.
 - Rate limit: the shared 30 exports an hour per account; refused requests (403, 404, 400) do not use the budget. Plan: `EXPORT_EXCEL`.
 - **Language:** Turkish headers only. Doc 24 exports have no language switch (the sheet and header names are Turkish whatever the account language), so there is no English variant either.
-- **Not built: a provider-wide export across courses** (one more route and a `Kurs` column; left out to keep this step small).
+- **Provider-wide export (built 2026-12-10):** `GET /api/v1/providers/{providerId}/attendance/export?from=&to=&courseId=&acknowledgeKvkk=true` for all courses of the kurum (`courseId` optional, narrows it to one course, 404 `COURSE_NOT_FOUND` for a foreign one). OWNER and STAFF only (admin and other accounts 403). The same rules as the course export: `from` required, `to` default `from`, at most 366 days, 50 000 rows, `acknowledgeKvkk=true`, `EXPORT_EXCEL`, the shared 30 exports an hour, Turkish headers only, formula-injection guard, `Cache-Control: no-store`. The sheet `Yoklama` has one more column: `Tarih`, `Saat`, **`Kurs`**, `Öğrenci`, `Durum`, `Not`; one row per student per yoklama, sorted by date-time, then course name (Turkish letters folded), then student name. The course export keeps its five columns unchanged. Sheet `Bilgi` says `Tüm kurslar` (or the course name when narrowed). File name `kursbul-yoklama-<from>[-<to>].xlsx` (with `courseId`: `kursbul-<course-slug>-yoklama-...`). Activity log `EXPORT_ATTENDANCE` with target `PROVIDER` (the provider id; target `COURSE` when `courseId` is given), details `{from, to, sessions, rowCount}`: the owner sees it in the history, STAFF history shows course and application targets only (so a provider-target export is owner-visible only, like the provider-wide dues export).
 
 ## 6. Error codes
 
 | Status | Code |
 |---|---|
-| 400 | `ATTENDANCE_TIME_INVALID`, `STUDENT_NOT_ENROLLED`, `ATTENDANCE_DUPLICATE_STUDENT`, `INVALID_PERIOD` (list: from after to), `EXPORT_RANGE_INVALID`, `EXPORT_TOO_LARGE`, `KVKK_ACKNOWLEDGEMENT_REQUIRED`, `VALIDATION_FAILED` (missing `heldAt` or `version`, a note over 500 characters, more than 1000 entries), `INVALID_REQUEST` (unknown field) |
+| 400 | `ATTENDANCE_TIME_INVALID`, `STUDENT_NOT_ENROLLED`, `ATTENDANCE_DUPLICATE_STUDENT`, `INVALID_PERIOD` (list, summary and student route: from after to), `EXPORT_RANGE_INVALID`, `EXPORT_TOO_LARGE`, `KVKK_ACKNOWLEDGEMENT_REQUIRED`, `VALIDATION_FAILED` (missing `heldAt` or `version`, a note over 500 characters, more than 1000 entries), `INVALID_REQUEST` (unknown field) |
 | 401 | `UNAUTHENTICATED` |
 | 403 | `FORBIDDEN` (not a manager of the provider; admins too), `PLAN_FEATURE_NOT_INCLUDED` (writes need `ATTENDANCE`, the export needs `EXPORT_EXCEL`; enforcement on) |
-| 404 | `COURSE_NOT_FOUND`, `ATTENDANCE_NOT_FOUND`, `PROVIDER_NOT_FOUND` |
-| 409 | `ATTENDANCE_ALREADY_EXISTS`, `STALE_VERSION` |
+| 404 | `COURSE_NOT_FOUND`, `ATTENDANCE_NOT_FOUND`, `STUDENT_NOT_FOUND` (student route, `studentId` filter and summary), `PROVIDER_NOT_FOUND` |
+| 409 | `ATTENDANCE_ALREADY_EXISTS` (with `details.existing`), `STALE_VERSION` |
 | 429 | `TOO_MANY_REQUESTS` (export limit) |
 
 ## 7. Privacy (KVKK, doc 07)
@@ -83,8 +99,10 @@ Tables `attendance_session` (id, course_id FK cascade, held_at timestamptz, crea
 - The correction is a full replace (a PUT), and keeps students that are already in the yoklama even when their enrolment changed later.
 - The export asks for `acknowledgeKvkk=true` (names of children), has a row cap of 50 000 and a plan check of `EXPORT_EXCEL`, not `ATTENDANCE`.
 - The kurum's note is not in "download my data" (M1 rule).
-- Not built: the veli side (a linked account reading its student's attendance: `GET /accounts/{accountId}/students/{studentId}/attendance`; the data is only in "download my data" for now), a provider-wide export, a grid sheet (students x dates) and attendance rates (doc 29 "later maybe"), push notifications for absences (M7).
+- Not built: the veli side (a linked account reading its student's attendance: `GET /accounts/{accountId}/students/{studentId}/attendance`; the data is only in "download my data" for now), a grid sheet (students x dates) and attendance rates (doc 29 "later maybe"), push notifications for absences (M7).
 
 ## 10. Tests
 
 `AttendanceApiTest` (roster edges and Turkish name order, passive flag, create with missing students absent, seconds kept and the fraction cut, empty entries, not-enrolled and foreign students refused with nothing saved, duplicate time, same day other time, time limits, note length, list order and counts and filters, correction with version and conflicts, a student kept after an enrolment edit, delete, log without names, admin and foreign manager refused, cascades of student / course / provider, "download my data" without the note, export content and order and Geldi / Gelmedi and formula escaping, one day export and range limits, KVKK flag, access and 404), `AttendancePlanGateTest` (free period and PRO write, STARTER only reads and exports), and the attendance routes in `IdorMatrixTest` (foreign provider id 403 for everyone else, foreign course and foreign or other-course session 404, anonymous 401).
+
+`AttendanceGapsTest` (2026-12-10): the duplicate-time error with `details.existing` on create and on a correction, one student's attendance across two courses (order, filters, paging, summary over all matches, note, empty student), the student route for the own team only (admin, other kurum, anonymous, foreign student, foreign course), the course list with `studentId` and `studentPresent`, the course summary (all students, one student, range, an empty roster), and the provider-wide export (course column, order, formula guard, narrowing to one course, activity log target, KVKK flag, range errors, 403 / 404 / 401). `AttendancePlanGateTest` also checks that the summary, the student route and the provider-wide export still work after a downgrade. `IdorMatrixTest` has the four new routes (foreign provider id 403, foreign course or student 404, anonymous 401, STAFF reads).

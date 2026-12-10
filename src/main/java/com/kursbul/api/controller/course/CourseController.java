@@ -2,6 +2,7 @@ package com.kursbul.api.controller.course;
 
 import com.kursbul.api.dto.common.PageResponse;
 import com.kursbul.api.dto.course.AcceptingApplicationsRequest;
+import com.kursbul.api.dto.course.CourseCountsResponse;
 import com.kursbul.api.dto.course.CourseListSort;
 import com.kursbul.api.dto.course.CourseRequest;
 import com.kursbul.api.dto.course.CourseResponse;
@@ -56,6 +57,13 @@ public class CourseController {
                                                     @RequestParam(defaultValue = "0") @Min(0) int page,
                                                     @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return courses.list(providerId, status, type, sort, page, size);
+    }
+
+    @Operation(summary = "Courses per status (DRAFT, PUBLISHED, ARCHIVED, zeros included) and the total, optional filter type: the numbers of the list tabs")
+    @GetMapping("/counts")
+    @PreAuthorize(MEMBER)
+    public CourseCountsResponse counts(@PathVariable UUID providerId, @RequestParam(required = false) CourseType type) {
+        return courses.counts(providerId, type);
     }
 
     @Operation(summary = "Create a course as a draft")

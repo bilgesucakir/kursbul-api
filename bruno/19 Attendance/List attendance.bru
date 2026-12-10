@@ -13,6 +13,7 @@ get {
 params:query {
   page: 0
   size: 20
+  ~studentId: {{studentId}}
   ~from: 2026-03-01
   ~to: 2026-03-31
 }
@@ -24,5 +25,5 @@ tests {
 }
 
 docs {
-  Newest first with presentCount and absentCount. from and to are Turkish calendar days, both included. Errors: 400 INVALID_PERIOD.
+  Newest first with presentCount and absentCount. from and to are Turkish calendar days, both included. studentId keeps only the yoklamas that hold a mark of that student and fills studentPresent. Errors: 400 INVALID_PERIOD; 404 STUDENT_NOT_FOUND.
 }

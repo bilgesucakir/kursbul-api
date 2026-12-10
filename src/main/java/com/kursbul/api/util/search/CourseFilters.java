@@ -1,6 +1,7 @@
 package com.kursbul.api.util.search;
 
 import com.kursbul.api.dto.search.CourseSearchRequest;
+import com.kursbul.api.dto.search.DeliveryMode;
 import com.kursbul.api.entity.course.enums.CourseGender;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.service.search.CourseMapService;
@@ -101,6 +102,22 @@ public final class CourseFilters {
         return Boolean.TRUE.equals(flag);
     }
 
+    /**
+     * The online / in-person choice: {@code deliveryModes} (when it names exactly one mode) wins over {@code online}.
+     * Both modes together are no restriction (null), like sending neither.
+     */
+    public static Boolean onlineChoice(CourseSearchRequest r) {
+        if (has(r.deliveryModes())) {
+            Set<DeliveryMode> modes = new LinkedHashSet<>(r.deliveryModes());
+            return modes.size() == 1 ? modes.contains(DeliveryMode.ONLINE) : null;
+        }
+        return r.online();
+    }
+
+    private static boolean bothDeliveryModes(CourseSearchRequest r) {
+        return has(r.deliveryModes()) && new LinkedHashSet<>(r.deliveryModes()).size() == 2;
+    }
+
     private static void addCatalogFilters(SqlWhere w, CourseSearchRequest r) {
         if (has(r.types())) {
             w.add("c.type in (" + w.bind(names(r.types())) + ")");
@@ -115,8 +132,8 @@ public final class CourseFilters {
             w.add("exists (select 1 from course_sub_branch csb where csb.course_id = c.id and csb.sub_branch_id in ("
                     + w.bind(r.subBranchIds()) + "))");
         }
-        if (r.lessonFormat() != null) {
-            w.add("c.lesson_format = " + w.bind(r.lessonFormat().name()));
+        if (has(r.lessonFormat())) {
+            w.add("c.lesson_format in (" + w.bind(names(r.lessonFormat())) + ")");
         }
         if (has(r.providerTypes())) {
             w.add("p.provider_type in (" + w.bind(names(r.providerTypes())) + ")");
@@ -257,11 +274,12 @@ public final class CourseFilters {
      * unless {@code includeOnline=true}.
      */
     private static void addPlaceFilters(SqlWhere w, CourseSearchRequest r, boolean hasOrigin) {
-        if (on(r.online())) {
+        Boolean online = onlineChoice(r);
+        if (on(online)) {
             w.add("c.location_mode = 'ONLINE'");
             return;
         }
-        if (Boolean.FALSE.equals(r.online())) {
+        if (Boolean.FALSE.equals(online)) {
             // "In person": online courses are left out (also when includeOnline asks for them); place conditions still apply.
             w.add("c.location_mode <> 'ONLINE'");
         }
@@ -297,7 +315,7 @@ public final class CourseFilters {
             }
             options.add(area.append("))").toString());
         }
-        if (on(r.includeOnline())) {
+        if (on(r.includeOnline()) || bothDeliveryModes(r)) {
             options.add("c.location_mode in ('ONLINE', 'TO_BE_AGREED')");
         }
         w.add("(" + String.join(" or ", options) + ")");

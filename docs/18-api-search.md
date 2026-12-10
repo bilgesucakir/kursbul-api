@@ -25,7 +25,7 @@ All optional. Lists are repeated (`types=ART&types=MUSIC`) or comma separated (`
 | `q` | Text. Trimmed, folded (below), at most **100 characters** (400 `VALIDATION_FAILED` above). Blank = no text filter |
 | `types` | `SPORTS, ART, MUSIC, CRAFTS_HOBBIES, EDUCATION` (OR) |
 | `categoryIds`, `branchIds`, `subBranchIds` | Reference ids (doc 14), OR inside each. Courses with a hand-typed branch name match none of them |
-| `lessonFormat` | `ONE_TO_ONE` or `GROUP` |
+| `lessonFormat` | `ONE_TO_ONE` and / or `GROUP` (several allowed, OR; both = no restriction; the web chips "Birebir" and "Grup") |
 | `age` | 0 to 120. Matches courses with an age range containing it (`ageMax` empty = open). **Eğitim courses are not matched by age** |
 | `grade` | 1 to 13 (13 = university). Matches **Eğitim** courses whose grade range contains it, or "all levels". Age **or** grade: with both, either may match its own kind of course |
 | `gender` | `MALE`, `FEMALE`, `ALL`. **Sports only**: `MALE` returns male and all-gender sports courses, `FEMALE` the same for female. Other types are not filtered by gender at all. `ALL` = no filter |
@@ -50,10 +50,11 @@ All optional. Lists are repeated (`types=ART&types=MUSIC`) or comma separated (`
 | `equipment` | `NONE_NEEDED`, `PROVIDED` (needed and provided by the course), `RENTAL` (rental available) |
 | `noExtraFees` | `true`: courses with no fees besides the price |
 | `online` | `true`: **only** online courses. Replaces every place condition below. `false` ("in person", 2026-12-09): online courses are left out, also when `includeOnline=true`; place conditions still apply |
+| `deliveryModes` | `IN_PERSON` and / or `ONLINE` (several allowed; the web chips "Yüz yüze" and "Online"; 2026-12-10). `IN_PERSON` = every course that is **not online** (venue, at the client's home, outdoors, to be agreed), the same as `online=false`; `ONLINE` = the same as `online=true`. One mode behaves exactly like the matching `online` value (and **wins over `online`** when both are sent); **both modes** = no online / in-person restriction, and with a place condition online and "to be agreed" courses are added as with `includeOnline=true`. There is no hybrid course mode in the data. On the map, `deliveryModes=ONLINE` alone is 400 `ONLINE_NOT_ON_MAP` like `online=true` |
 | `lat`, `lng`, `radiusKm` | Near me (below) |
 | `cityId`, `districtId`, `neighborhoodId` | Chosen place (below) |
 | `includeOnline` | Default false, see "Location" |
-| `sort` | `DISTANCE`, `PRICE` (the discounted monthly price while a discount is active), `NEWEST`, `RELEVANCE` |
+| `sort` | `DISTANCE`, `PRICE` (cheapest first; the discounted monthly price while a discount is active), `PRICE_DESC` (most expensive first), `NEWEST`, `OLDEST`, `NAME_ASC` (A-Z), `NAME_DESC` (Z-A), `RELEVANCE`. Web labels: Ücret artan = `PRICE`, Ücret azalan = `PRICE_DESC`, En yeni = `NEWEST`, En eski = `OLDEST`, A-Z = `NAME_ASC`, Z-A = `NAME_DESC`. Price sorts compare the same `monthlyPrice` as the card (billing periods are converted as in the table below): **free courses count as 0** (first in `PRICE`, after every priced course in `PRICE_DESC`), courses with no comparable price come last in both. Name sorts compare the course name folded like the text search (Turkish letters c/ç, g/ğ, ı/i, o/ö, s/ş, u/ü treated as their ASCII look-alikes, case-insensitive), then the exact name. Every sort has stable tie-breakers (newest first, then id; `OLDEST` oldest first, then id) |
 | `page`, `size` | Page from 0, size 1 to 50, default 20 |
 
 ### Defaults and limits

@@ -39,7 +39,7 @@ public class CourseJoinMapper {
         return new ProviderCourseJoinResponse(j.getId(), j.getCourse().getId(), j.getCourse().getName(), j.getStatus(),
                 (a.getFirstName() + " " + a.getLastName()).trim(), j.getStudentFirstName(), j.getStudentLastName(), j.getStudentBirthDate(),
                 StudentRules.ageOn(j.getStudentBirthDate(), StudentRules.today(clock)), j.getStudentGender(), j.getStudentGrade(), guardian,
-                j.getStudent() == null ? null : j.getStudent().getId(), j.getRejectReason(), j.getCreatedAt(), j.getDecidedAt(), matches);
+                j.getStudent() == null ? null : j.getStudent().getId(), j.getRejectReason(), j.getCreatedAt(), j.getDecidedAt(), expiresAt(j), matches);
     }
 
     private java.time.Instant expiresAt(CourseJoinEntity j) {

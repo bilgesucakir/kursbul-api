@@ -1,0 +1,23 @@
+meta {
+  name: Student counts
+  type: http
+  seq: 10
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/counts
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.byStatus).to.have.property("ACTIVE");
+    expect(res.body.byStatus).to.have.property("PASSIVE");
+  });
+}
+
+docs {
+  The numbers of the status tabs: { total, byStatus: { ACTIVE, PASSIVE } }, zeros included. Optional filters as in the list (courseId, source, appliedViaApp, q), no status filter. OWNER or STAFF. Errors: 403 FORBIDDEN, 404 COURSE_NOT_FOUND.
+}

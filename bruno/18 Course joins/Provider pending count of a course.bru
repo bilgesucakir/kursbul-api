@@ -1,0 +1,21 @@
+meta {
+  name: Provider pending count of a course
+  type: http
+  seq: 14
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/course-joins/count?courseId={{courseId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The pending joins of one course (the badge per course). A course of another provider is 404 COURSE_NOT_FOUND. The course list rows also carry pendingJoinCount.
+}

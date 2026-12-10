@@ -7,6 +7,7 @@ import com.kursbul.api.dto.student.EnrolmentResponse;
 import com.kursbul.api.dto.student.EnrolmentUpdateRequest;
 import com.kursbul.api.dto.student.StudentCreateRequest;
 import com.kursbul.api.dto.student.StudentListSort;
+import com.kursbul.api.dto.student.StudentCountsResponse;
 import com.kursbul.api.dto.student.StudentResponse;
 import com.kursbul.api.dto.student.StudentStatusRequest;
 import com.kursbul.api.dto.student.StudentSummaryResponse;
@@ -24,6 +25,9 @@ public interface StudentService {
 
     PageResponse<StudentSummaryResponse> list(UUID providerId, UUID courseId, StudentStatus status, StudentSource source, Boolean appliedViaApp,
                                               String q, StudentListSort sort, int page, int size);
+
+    /** Students per status (ACTIVE, PASSIVE, zeros included): the numbers of the list tabs, with the list filters except the status. */
+    StudentCountsResponse counts(UUID providerId, UUID courseId, StudentSource source, Boolean appliedViaApp, String q);
 
     StudentResponse get(UUID providerId, UUID studentId);
 

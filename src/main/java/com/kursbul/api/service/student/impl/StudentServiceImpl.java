@@ -7,6 +7,7 @@ import com.kursbul.api.dto.student.EndEnrolmentRequest;
 import com.kursbul.api.dto.student.EnrolRequest;
 import com.kursbul.api.dto.student.EnrolmentResponse;
 import com.kursbul.api.dto.student.EnrolmentUpdateRequest;
+import com.kursbul.api.dto.student.StudentCountsResponse;
 import com.kursbul.api.dto.student.StudentCreateRequest;
 import com.kursbul.api.dto.student.StudentListSort;
 import com.kursbul.api.dto.student.StudentResponse;
@@ -115,8 +116,36 @@ public class StudentServiceImpl implements StudentService {
         if (courseId != null) {
             findCourse(providerId, courseId); // a foreign course id is a 404, not an empty page
         }
+        Specification<StudentEntity> spec = filter(providerId, courseId, status, source, appliedViaApp, q, sort, true);
+        Page<StudentEntity> result = students.findAll(spec, PageRequest.of(page, size));
+        Map<UUID, List<CourseEnrolmentEntity>> open = result.isEmpty() ? Map.of()
+                : enrolments.findOpenOf(result.getContent().stream().map(StudentEntity::getId).toList()).stream()
+                .collect(Collectors.groupingBy(e -> e.getStudent().getId()));
+        return PageResponse.of(result, s -> mapper.summary(s, open.getOrDefault(s.getId(), List.of())));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public StudentCountsResponse counts(UUID providerId, UUID courseId, StudentSource source, Boolean appliedViaApp, String q) {
+        access.load(providerId);
+        if (courseId != null) {
+            findCourse(providerId, courseId); // a foreign course id is a 404, not zeros
+        }
+        Map<StudentStatus, Long> byStatus = new java.util.EnumMap<>(StudentStatus.class);
+        long total = 0;
+        for (StudentStatus s : StudentStatus.values()) {
+            long n = students.count(filter(providerId, courseId, s, source, appliedViaApp, q, null, false));
+            byStatus.put(s, n);
+            total += n;
+        }
+        return new StudentCountsResponse(total, byStatus);
+    }
+
+    /** The list filters as one query condition; {@code ordered} adds the sort (row queries only), the counts leave it out. */
+    private Specification<StudentEntity> filter(UUID providerId, UUID courseId, StudentStatus status, StudentSource source, Boolean appliedViaApp,
+                                                String q, StudentListSort sort, boolean ordered) {
         String needle = Text.trimToNull(q) == null ? null : "%" + Text.escapeLike(Text.fold(Text.normalizeName(q))) + "%";
-        Specification<StudentEntity> spec = (root, query, cb) -> {
+        return (root, query, cb) -> {
             List<Predicate> p = new ArrayList<>();
             p.add(cb.equal(root.get("provider").get("id"), providerId));
             if (courseId != null) {
@@ -139,16 +168,11 @@ public class StudentServiceImpl implements StudentService {
                 Expression<String> full = cb.concat(cb.concat(root.<String>get("firstName"), " "), root.<String>get("lastName"));
                 p.add(cb.like(SortSupport.fold(cb, full), needle, '\\'));
             }
-            if (SortSupport.isRowQuery(query)) {
+            if (ordered && SortSupport.isRowQuery(query)) {
                 query.orderBy(listOrder(sort, root, cb));
             }
             return cb.and(p.toArray(new Predicate[0]));
         };
-        Page<StudentEntity> result = students.findAll(spec, PageRequest.of(page, size));
-        Map<UUID, List<CourseEnrolmentEntity>> open = result.isEmpty() ? Map.of()
-                : enrolments.findOpenOf(result.getContent().stream().map(StudentEntity::getId).toList()).stream()
-                .collect(Collectors.groupingBy(e -> e.getStudent().getId()));
-        return PageResponse.of(result, s -> mapper.summary(s, open.getOrDefault(s.getId(), List.of())));
     }
 
     /** The fixed whitelist; the last orders are tie breakers so a page never repeats or skips a row. */
@@ -190,15 +214,22 @@ public class StudentServiceImpl implements StudentService {
         s.setCreatedBy(accounts.getReferenceById(Caller.accountId()));
 
         // Every course is checked before anything is saved (an error in the third one leaves nothing behind).
-        List<CourseEntity> chosen = new ArrayList<>();
-        for (UUID courseId : req.courseIds() == null ? List.<UUID>of() : new ArrayList<>(new LinkedHashSet<>(req.courseIds()))) {
-            CourseEntity c = findCourse(providerId, courseId);
+        List<Planned> chosen = new ArrayList<>();
+        for (EnrolRequest want : wantedCourses(req)) {
+            CourseEntity c = findCourse(providerId, want.courseId());
             requireEnrollable(c);
+            LocalDate start = want.startDate() == null ? today : want.startDate();
+            if (!StudentRules.believable(start) || start.isAfter(today.plusDays(366))) {
+                throw bad("INVALID_START_DATE", "The start date is not valid.");
+            }
+            checkFirstDues(want.firstDuesPeriodStart());
             StudentRules.checkCourseFit(c, s, today);
-            chosen.add(c);
+            boolean keep = Boolean.TRUE.equals(want.keepDiscountedPrice());
+            java.math.BigDecimal personal = keep ? DuesRules.keptDiscountedPrice(c, today) : null;
+            chosen.add(new Planned(c, start, want.firstDuesPeriodStart(), personal, keep));
         }
-        chosen.sort(java.util.Comparator.comparing(CourseEntity::getId)); // the same lock order for every request
-        chosen.forEach(this::requireRoom);
+        chosen.sort(java.util.Comparator.comparing(x -> x.course().getId())); // the same lock order for every request
+        chosen.forEach(x -> requireRoom(x.course()));
 
         students.saveAndFlush(s);
         Map<String, Object> created = new LinkedHashMap<>();
@@ -206,11 +237,39 @@ public class StudentServiceImpl implements StudentService {
         created.put("courses", chosen.size());
         log(providerId, s, ActivityActions.STUDENT_CREATED, created);
         List<CourseEnrolmentEntity> rows = new ArrayList<>();
-        for (CourseEntity c : chosen) {
-            rows.add(open(s, c, today, null, null));
-            log(providerId, s, ActivityActions.STUDENT_ENROLLED, enrolledDetails(c));
+        for (Planned x : chosen) {
+            rows.add(open(s, x.course(), x.start(), x.firstDues(), x.personalAmount()));
+            Map<String, Object> enrolled = enrolledDetails(x.course());
+            if (x.keep()) {
+                enrolled.put("keptDiscountedPrice", true);
+            }
+            log(providerId, s, ActivityActions.STUDENT_ENROLLED, enrolled);
         }
         return mapper.detail(s, rows);
+    }
+
+    /** One checked enrolment of a new student, ready to be saved. */
+    private record Planned(CourseEntity course, LocalDate start, LocalDate firstDues, java.math.BigDecimal personalAmount, boolean keep) {
+    }
+
+    /**
+     * The courses of a create request: the entries of {@code courses} first, then the plain ids of {@code courseIds} that are not already in it
+     * (the old shape: start today, regular price). The same course twice in {@code courses} is refused; more than 20 together too.
+     */
+    private static List<EnrolRequest> wantedCourses(StudentCreateRequest req) {
+        Map<UUID, EnrolRequest> byCourse = new LinkedHashMap<>();
+        for (EnrolRequest e : req.courses() == null ? List.<EnrolRequest>of() : req.courses()) {
+            if (byCourse.put(e.courseId(), e) != null) {
+                throw bad("DUPLICATE_COURSE", "The same course is listed twice in courses.");
+            }
+        }
+        for (UUID id : req.courseIds() == null ? List.<UUID>of() : new ArrayList<>(new LinkedHashSet<>(req.courseIds()))) {
+            byCourse.putIfAbsent(id, new EnrolRequest(id, null, null, null));
+        }
+        if (byCourse.size() > 20) {
+            throw bad("TOO_MANY_COURSES", "A student can be enrolled in at most 20 courses at once.");
+        }
+        return new ArrayList<>(byCourse.values());
     }
 
     @Override

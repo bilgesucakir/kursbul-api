@@ -47,7 +47,7 @@ public class DuesController {
         this.dues = dues;
     }
 
-    @Operation(summary = "The records of one period of the course and the students that are not recorded for it. `period` is a date of the period (month, year, term start or lesson date; default today; ignored for a one-time course). 400 DUES_COURSE_FREE for a free course")
+    @Operation(summary = "The records of one period of the course and the students that are not recorded for it. `period` is a date of the period (month, year, term start or lesson date; default today; ignored for a one-time course). A course that became free still lists its old records (courseFree true, no notRecorded; `period` then picks the records whose own period holds it, no `period` = all records); only new records are refused (400 DUES_COURSE_FREE)")
     @GetMapping
     @PreAuthorize(MEMBER)
     public DuesCourseResponse list(@PathVariable UUID providerId, @PathVariable UUID courseId,
@@ -63,14 +63,14 @@ public class DuesController {
         return dues.record(providerId, courseId, request);
     }
 
-    @Operation(summary = "\"Seçilenler ödedi\": the same period for up to 200 students, each with its own pre-fill. Students that are already recorded are skipped and listed; a student that is not enrolled for the period is a 400 and nothing is saved. Needs DUES")
+    @Operation(summary = "\"Seçilenler ödedi\": the same period for up to 200 students, each with its own pre-fill. Students that are already recorded are skipped and listed in skipped[] with reason ALREADY_RECORDED (the only reason); a student that is not enrolled for the period is a 400 and nothing is saved. Needs DUES")
     @PostMapping(path = "/bulk", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize(MEMBER)
     public DuesBulkResponse bulk(@PathVariable UUID providerId, @PathVariable UUID courseId, @Valid @RequestBody DuesBulkRequest request) {
         return dues.bulk(providerId, courseId, request);
     }
 
-    @Operation(summary = "\"Birden fazla dönemi ödendi say\": up to 36 periods of one student, each its own record, with a shared paid-on date and note. All or nothing (409 DUES_ALREADY_RECORDED). Needs DUES")
+    @Operation(summary = "\"Birden fazla dönemi ödendi say\": up to 36 periods of one student, each its own record, with a shared paid-on date and note. Optional periodLabels (same length and order as periods, entries may be null) name the terms of a PER_TERM course. All or nothing (409 DUES_ALREADY_RECORDED). Needs DUES")
     @PostMapping(path = "/multi-period", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(MEMBER)

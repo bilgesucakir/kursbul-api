@@ -22,5 +22,5 @@ tests {
 }
 
 docs {
-  Count and sum of the records per period, by the day they were paid (default: 1 January of the current year to today), cancelled ones excluded. Optional courseId. Range at most 5 years. Errors: 400 INVALID_PERIOD; 404 COURSE_NOT_FOUND.
+  Count and sum of the records per period, by the day they were paid (default: 1 January of the current year to today), cancelled ones excluded. The answer also has courses[{courseId, courseName, count, total}], the same totals per course. Optional courseId. Range at most 5 years. Errors: 400 INVALID_PERIOD; 404 COURSE_NOT_FOUND.
 }

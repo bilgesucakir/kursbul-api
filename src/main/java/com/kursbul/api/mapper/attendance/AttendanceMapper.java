@@ -4,6 +4,7 @@ import com.kursbul.api.dto.attendance.AttendanceEntryResponse;
 import com.kursbul.api.dto.attendance.AttendanceResponse;
 import com.kursbul.api.dto.attendance.AttendanceSummaryResponse;
 import com.kursbul.api.dto.attendance.RosterStudentResponse;
+import com.kursbul.api.dto.attendance.StudentAttendanceItem;
 import com.kursbul.api.entity.attendance.AttendanceEntryEntity;
 import com.kursbul.api.entity.attendance.AttendanceSessionEntity;
 import com.kursbul.api.entity.student.StudentEntity;
@@ -22,11 +23,20 @@ public class AttendanceMapper {
         return new RosterStudentResponse(s.getId(), s.getFirstName(), s.getLastName(), s.getStatus() == StudentStatus.PASSIVE);
     }
 
-    public AttendanceSummaryResponse summary(AttendanceSessionEntity s, int present, int total) {
+    /** {@code studentPresent} is null unless the list was filtered by one student. */
+    public AttendanceSummaryResponse summary(AttendanceSessionEntity s, int present, int total, Boolean studentPresent) {
         ZonedDateTime local = s.getHeldAt().atZone(AttendanceRules.ZONE);
         return new AttendanceSummaryResponse(s.getId(), s.getCourse().getId(), s.getHeldAt(), local.toLocalDate(), local.toLocalTime(), present,
                 total - present, AttendanceRules.personName(s.getCreatedBy()), AttendanceRules.personName(s.getUpdatedBy()), s.getCreatedAt(),
-                s.getUpdatedAt());
+                s.getUpdatedAt(), studentPresent);
+    }
+
+    /** One mark of a student for the student attendance list (the entry is loaded with its session and the session's course). */
+    public StudentAttendanceItem studentItem(AttendanceEntryEntity e) {
+        AttendanceSessionEntity s = e.getSession();
+        ZonedDateTime local = s.getHeldAt().atZone(AttendanceRules.ZONE);
+        return new StudentAttendanceItem(s.getId(), s.getCourse().getId(), s.getCourse().getName(), s.getHeldAt(), local.toLocalDate(),
+                local.toLocalTime(), e.isPresent(), e.getNote());
     }
 
     /** The entries are sorted by name here. */

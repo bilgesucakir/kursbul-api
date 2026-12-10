@@ -5,6 +5,7 @@ import com.kursbul.api.dto.course.AcceptingApplicationsRequest;
 import com.kursbul.api.dto.course.CourseListSort;
 import com.kursbul.api.dto.course.CourseRequest;
 import com.kursbul.api.dto.course.CourseResponse;
+import com.kursbul.api.dto.course.CourseCountsResponse;
 import com.kursbul.api.dto.course.CourseSummaryResponse;
 import com.kursbul.api.dto.course.NamedRefResponse;
 import com.kursbul.api.dto.course.ScheduleSlotRequest;
@@ -25,11 +26,13 @@ import com.kursbul.api.entity.provider.ProviderEntity;
 import com.kursbul.api.entity.reference.BranchEntity;
 import com.kursbul.api.entity.reference.SubBranchEntity;
 import com.kursbul.api.entity.reference.enums.CourseType;
+import com.kursbul.api.config.CourseJoinProperties;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.repository.application.ApplicationRepository;
 import com.kursbul.api.repository.course.CourseDisabilityTypeRepository;
 import com.kursbul.api.repository.course.CourseRepository;
 import com.kursbul.api.repository.course.CourseSubBranchRepository;
+import com.kursbul.api.repository.coursejoin.CourseJoinRepository;
 import com.kursbul.api.repository.location.LocationRepository;
 import com.kursbul.api.repository.reference.BranchRepository;
 import com.kursbul.api.repository.reference.SubBranchRepository;
@@ -105,13 +108,18 @@ public class CourseServiceImpl implements CourseService {
     private final Clock clock;
     private final MembershipService membership;
     private final EntitlementService entitlements;
+    private final CourseJoinRepository joins;
+    private final CourseJoinProperties joinProps;
 
     public CourseServiceImpl(CourseRepository courses, CourseSubBranchRepository courseSubBranches,
                              CourseDisabilityTypeRepository courseDisabilityTypes, BranchRepository branches,
                              SubBranchRepository subBranches, LocationRepository locations, ApplicationRepository applications,
                              ProviderAccess access, ProviderService providers, ActivityLogService activity, EntityManager em,
                              Clock clock, ImageViews imageViews, MembershipService membership,
-                             EntitlementService entitlements, CourseEnrolmentRepository enrolments) {
+                             EntitlementService entitlements, CourseEnrolmentRepository enrolments,
+                             CourseJoinRepository joins, CourseJoinProperties joinProps) {
+        this.joins = joins;
+        this.joinProps = joinProps;
         this.enrolments = enrolments;
         this.membership = membership;
         this.entitlements = entitlements;
@@ -158,7 +166,32 @@ public class CourseServiceImpl implements CourseService {
         if (!branchIds.isEmpty()) {
             branches.findAllById(branchIds).forEach(b -> branchById.put(b.getId(), b));
         }
-        return PageResponse.of(result, c -> toSummary(c, c.getBranch() == null ? null : branchById.get(c.getBranch().getId())));
+        // Two grouped queries for the badges of the whole page (no N+1).
+        Map<UUID, Long> newApplications = new HashMap<>();
+        Map<UUID, Long> pendingJoins = new HashMap<>();
+        if (!result.isEmpty()) {
+            List<UUID> ids = result.getContent().stream().map(CourseEntity::getId).toList();
+            applications.countUnseenByCourse(ids).forEach(r -> newApplications.put((UUID) r[0], (Long) r[1]));
+            joins.countPendingByCourse(ids, clock.instant().minus(joinProps.pendingTtl())).forEach(r -> pendingJoins.put((UUID) r[0], (Long) r[1]));
+        }
+        return PageResponse.of(result, c -> toSummary(c, c.getBranch() == null ? null : branchById.get(c.getBranch().getId()),
+                newApplications.getOrDefault(c.getId(), 0L), pendingJoins.getOrDefault(c.getId(), 0L)));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public CourseCountsResponse counts(UUID providerId, CourseType type) {
+        access.load(providerId);
+        Map<CourseStatus, Long> byStatus = new java.util.EnumMap<>(CourseStatus.class);
+        long total = 0;
+        for (CourseStatus s : CourseStatus.values()) {
+            long n = courses.count((root, q, cb) -> type == null
+                    ? cb.and(cb.equal(root.get("provider").get("id"), providerId), cb.equal(root.get("status"), s))
+                    : cb.and(cb.equal(root.get("provider").get("id"), providerId), cb.equal(root.get("status"), s), cb.equal(root.get("type"), type)));
+            byStatus.put(s, n);
+            total += n;
+        }
+        return new CourseCountsResponse(total, byStatus);
     }
 
     /** The fixed whitelist (doc 16); the last orders are tie breakers so a page never repeats or skips a row. */
@@ -675,13 +708,13 @@ public class CourseServiceImpl implements CourseService {
         return b == null ? null : new NamedRefResponse(b.getId(), b.getSlug(), b.getNameTr(), b.getNameEn());
     }
 
-    private CourseSummaryResponse toSummary(CourseEntity c, BranchEntity branch) {
+    private CourseSummaryResponse toSummary(CourseEntity c, BranchEntity branch, long newApplicationCount, long pendingJoinCount) {
         return new CourseSummaryResponse(c.getId(), c.getVersion(), c.getStatus(), c.getType(), c.getLessonFormat(), c.getName(),
                 ref(branch), c.getCustomBranchName(), c.getLocationMode(), c.getAgeMin(), c.getAgeMax(), c.getGradeMin(),
                 c.getGradeMax(), Boolean.TRUE.equals(c.getAllGradeLevels()), Boolean.TRUE.equals(c.getFree()),
                 c.getPriceAmount(), c.getCurrency(), c.getBillingPeriod(), CourseRules.discountedPrice(c.getDiscountType(), c.getDiscountValue(), c.getPriceAmount()),
                 CourseRules.isDiscountActive(c.getDiscountType(), c.getDiscountEndsAt(), today()), Boolean.TRUE.equals(c.getAcceptingApplications()),
-                c.getPublishedAt(), c.getUpdatedAt());
+                c.getAdminHoldAt() != null, c.getAdminHoldNote(), newApplicationCount, pendingJoinCount, c.getPublishedAt(), c.getUpdatedAt());
     }
 
     private CourseResponse toResponse(CourseEntity c) {

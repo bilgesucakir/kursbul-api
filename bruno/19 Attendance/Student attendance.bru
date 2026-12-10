@@ -1,0 +1,29 @@
+meta {
+  name: Student attendance
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/students/{{studentId}}/attendance
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 0
+  size: 20
+  ~courseId: {{courseId}}
+  ~from: 2026-03-01
+  ~to: 2026-03-31
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The attendance of one student across the courses of the kurum, newest first: sessionId, courseId, courseName, heldAt / heldDate / heldTime, present, note. Optional courseId, from, to (Turkish days, both included). summary {sessionCount, presentCount, absentCount} counts all matching marks, not only the page. OWNER or STAFF; never gated by the plan. Errors: 400 INVALID_PERIOD; 404 STUDENT_NOT_FOUND, COURSE_NOT_FOUND.
+}

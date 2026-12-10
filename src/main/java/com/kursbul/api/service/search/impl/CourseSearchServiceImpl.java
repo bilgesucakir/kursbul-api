@@ -60,7 +60,11 @@ public class CourseSearchServiceImpl implements CourseSearchService {
         String orderBy = switch (sort) {
             case DISTANCE -> "dist asc nulls last, c.published_at desc, c.id";
             case PRICE -> "monthly asc nulls last, c.published_at desc, c.id";
+            case PRICE_DESC -> "monthly desc nulls last, c.published_at desc, c.id";
             case NEWEST -> "c.published_at desc, c.id";
+            case OLDEST -> "c.published_at asc, c.id";
+            case NAME_ASC -> "fold_tr(c.name) asc, c.name asc, c.id";
+            case NAME_DESC -> "fold_tr(c.name) desc, c.name desc, c.id desc";
             case RELEVANCE -> "score desc, c.published_at desc, c.id";
         };
         List<CourseCardResponse> items = queries.fetch(extraWhere, score, hasOrigin, orderBy, w.params(), size, (long) page * size);

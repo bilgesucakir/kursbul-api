@@ -36,6 +36,10 @@ public interface ApplicationRepository extends JpaRepository<ApplicationEntity, 
     @Query(nativeQuery = true, value = "update application set provider_seen_at = :at where id = :id and provider_seen_at is null")
     int markSeenByProvider(@Param("id") UUID id, @Param("at") Instant at);
 
+    /** The "new" badge per course: applications no manager has opened yet, grouped by course (rows of {@code [courseId, count]}; courses with none are absent). */
+    @Query("select a.course.id, count(a) from ApplicationEntity a where a.course.id in :courseIds and a.providerSeenAt is null group by a.course.id")
+    List<Object[]> countUnseenByCourse(@Param("courseIds") Collection<UUID> courseIds);
+
     /** The provider side: an application is always looked up together with the provider of the path (another provider's is a 404). */
     Optional<ApplicationEntity> findByIdAndCourse_Provider_Id(UUID id, UUID providerId);
 

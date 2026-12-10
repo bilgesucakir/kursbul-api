@@ -123,9 +123,14 @@ public class ProviderCourseJoinServiceImpl implements ProviderCourseJoinService 
 
     @Override
     @Transactional(readOnly = true)
-    public PendingJoinCountResponse count(UUID providerId) {
+    public PendingJoinCountResponse count(UUID providerId, UUID courseId) {
         access.load(providerId);
-        return new PendingJoinCountResponse(joins.countPending(providerId, clock.instant().minus(props.pendingTtl())));
+        Instant cutoff = clock.instant().minus(props.pendingTtl());
+        if (courseId != null) {
+            courses.findByIdAndProvider_Id(courseId, providerId).orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Course not found."));
+            return new PendingJoinCountResponse(joins.countPendingOfCourse(courseId, cutoff));
+        }
+        return new PendingJoinCountResponse(joins.countPending(providerId, cutoff));
     }
 
     // ---------------------------------------------------------------- accept, reject

@@ -1,0 +1,27 @@
+meta {
+  name: Attendance summary
+  type: http
+  seq: 9
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/attendance/summary
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~studentId: {{studentId}}
+  ~from: 2026-03-01
+  ~to: 2026-03-31
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Counts of the course in a range: sessionCount, presentCount, absentCount (marks of students). With studentId only that student's marks. Never gated. Errors: 400 INVALID_PERIOD; 404 COURSE_NOT_FOUND, STUDENT_NOT_FOUND.
+}

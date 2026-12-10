@@ -9,7 +9,12 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
 
-/** One row of the provider's course list (doc 16). The full course comes from {@code GET .../courses/{courseId}}. */
+/**
+ * One row of the provider's course list (doc 16). The full course comes from {@code GET .../courses/{courseId}}.
+ * {@code onAdminHold} / {@code adminHoldNote}: the admin hold of the course (doc 23). {@code newApplicationCount}: applications to the course
+ * that no manager has opened yet (the "new" badge of doc 19, any status). {@code pendingJoinCount}: pending course joins that have not run out
+ * (doc 31). Both counts come from one grouped query per page.
+ */
 public record CourseSummaryResponse(
         UUID id,
         int version,
@@ -32,6 +37,10 @@ public record CourseSummaryResponse(
         BigDecimal discountedPriceAmount,
         boolean hasActiveDiscount,
         boolean acceptingApplications,
+        boolean onAdminHold,
+        String adminHoldNote,
+        long newApplicationCount,
+        long pendingJoinCount,
         Instant publishedAt,
         Instant updatedAt) {
 }

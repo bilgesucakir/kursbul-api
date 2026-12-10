@@ -21,5 +21,5 @@ tests {
 }
 
 docs {
-  The records of the course for one period plus the students who have no record for it (computed, never stored): enrolment covering the period, from the first aidat period on. period is any date of the period (default: the current one). Each not-recorded row has prefillAmount (personal amount, else the regular price, never the İndirim). Reads stay open after a downgrade. Errors: 400 DUES_COURSE_FREE, DUES_PERIOD_INVALID; 404 COURSE_NOT_FOUND.
+  The records of the course for one period plus the students who have no record for it (computed, never stored): enrolment covering the period, from the first aidat period on. period is any date of the period (default: the current one). Each not-recorded row has prefillAmount (personal amount, else the regular price, never the İndirim). Reads stay open after a downgrade. A course that became free still answers 200 with courseFree true and its old records (period picks the records whose own period holds it, no period = all records, newest first); only new records are refused. Errors: 400 DUES_PERIOD_INVALID; 404 COURSE_NOT_FOUND.
 }

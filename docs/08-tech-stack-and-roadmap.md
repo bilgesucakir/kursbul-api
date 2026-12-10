@@ -67,7 +67,7 @@ Expected volume is **small**: it's not a photo app. Rough estimate: 1,000 provid
 ### Other pieces to choose later
 - Push: Firebase Cloud Messaging (Android + iOS) or APNs directly
 - (Email is decided: Brevo, see above.)
-- Maps / geocoding: **decided 2026-12-06.** Geocoding and transit: OpenStreetMap (Nominatim, Overpass) through our server only (doc 07). Map display: **web** MapLibre GL JS with an OpenStreetMap basemap hosted on our own Cloudflare R2 (no visitor data to a map company, no per-load cost; the dependency is checked with OSV before it is added), **iOS** Apple MapKit, **Android** Google Maps SDK. "© OpenStreetMap contributors" wherever OSM data is shown.
+- Maps / geocoding: **decided 2026-12-06.** Geocoding and transit: OpenStreetMap (Nominatim, Overpass) through our server only (doc 07). Map display: **web** MapLibre GL JS with the **OpenFreeMap** public basemap (`tiles.openfreemap.org`; owner decision 2026-12-11, replacing the earlier plan of a self-hosted basemap file on Cloudflare R2: OpenFreeMap has street and place names, no account or key, no view limits, commercial use allowed with OpenStreetMap credit; no service guarantee, so another MapLibre provider can replace it by changing one style address; visitors' browsers load map tiles from OpenFreeMap (servers in Germany and Finland, behind Cloudflare), so the Aydınlatma Metni must name it), **iOS** Apple MapKit, **Android** Google Maps SDK. "© OpenStreetMap contributors" wherever OSM data is shown.
 
 ## Environments
 

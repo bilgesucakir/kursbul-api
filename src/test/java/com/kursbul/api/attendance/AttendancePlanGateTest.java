@@ -63,6 +63,14 @@ class AttendancePlanGateTest extends MembershipTestBase {
         assertThat(call(org.owner(), "GET", url(org, course) + "/roster?at=" + NOON, null).getResponse().getStatus()).isEqualTo(200);
         MvcResult export = call(org.owner(), "GET", url(org, course) + "/export?from=2026-03-10&acknowledgeKvkk=true", null);
         assertThat(export.getResponse().getStatus()).as(export.getResponse().getContentAsString()).isEqualTo(200);
+        // The newer reads and the provider-wide export are reads too: open after a downgrade.
+        String p = "/api/v1/providers/" + org.providerId();
+        assertThat(call(org.owner(), "GET", url(org, course) + "/summary", null).getResponse().getStatus()).isEqualTo(200);
+        assertThat(call(org.owner(), "GET", url(org, course) + "?studentId=" + student, null).getResponse().getStatus()).isEqualTo(200);
+        MvcResult studentView = call(org.staff(), "GET", p + "/students/" + student + "/attendance", null);
+        assertThat(studentView.getResponse().getStatus()).as(studentView.getResponse().getContentAsString()).isEqualTo(200);
+        MvcResult wide = call(org.owner(), "GET", p + "/attendance/export?from=2026-03-10&acknowledgeKvkk=true", null);
+        assertThat(wide.getResponse().getStatus()).as(wide.getResponse().getContentAsString()).isEqualTo(200);
 
         MvcResult blocked = call(org.owner(), "POST", url(org, course), body("2026-03-10T14:00:00Z", student, true));
         assertThat(blocked.getResponse().getStatus()).isEqualTo(403);

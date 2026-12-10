@@ -5,6 +5,7 @@ import com.kursbul.api.dto.course.AcceptingApplicationsRequest;
 import com.kursbul.api.dto.course.CourseListSort;
 import com.kursbul.api.dto.course.CourseRequest;
 import com.kursbul.api.dto.course.CourseResponse;
+import com.kursbul.api.dto.course.CourseCountsResponse;
 import com.kursbul.api.dto.course.CourseSummaryResponse;
 import com.kursbul.api.entity.course.enums.CourseStatus;
 import com.kursbul.api.entity.reference.enums.CourseType;
@@ -20,6 +21,9 @@ import java.util.UUID;
 public interface CourseService {
 
     PageResponse<CourseSummaryResponse> list(UUID providerId, CourseStatus status, CourseType type, CourseListSort sort, int page, int size);
+
+    /** Courses per status (all statuses, zeros included), optionally of one type: the numbers of the list tabs. */
+    CourseCountsResponse counts(UUID providerId, CourseType type);
 
     CourseResponse get(UUID providerId, UUID courseId);
 
