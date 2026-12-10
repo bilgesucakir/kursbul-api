@@ -224,6 +224,32 @@ public class LocationServiceImpl implements LocationService {
         if (stops.countByLocation_Id(locationId) >= MAX_STOPS_PER_LOCATION) {
             throw new ApiException(HttpStatus.CONFLICT, "TRANSIT_STOP_LIMIT_REACHED", "A location can have at most 30 transit stops.");
         }
+        LocationTransitStopEntity s = newStop(l, req);
+        stops.saveAndFlush(s);
+        return toResponse(s);
+    }
+
+    /** Replaces every stop of the location with the given ones (the admin route); same rules per stop as {@link #addStop}. */
+    @Override
+    @Transactional
+    public List<TransitStopResponse> replaceStops(UUID providerId, UUID locationId, List<TransitStopRequest> requests) {
+        LocationEntity l = find(providerId, locationId);
+        List<TransitStopRequest> wanted = requests == null ? List.of() : requests;
+        if (wanted.size() > MAX_STOPS_PER_LOCATION) {
+            throw new ApiException(HttpStatus.CONFLICT, "TRANSIT_STOP_LIMIT_REACHED", "A location can have at most 30 transit stops.");
+        }
+        List<LocationTransitStopEntity> fresh = wanted.stream().map(r -> newStop(l, r)).toList();
+        stops.deleteAll(stops.findByLocation_IdInOrderByCreatedAtAsc(List.of(locationId)));
+        stops.flush();
+        List<TransitStopResponse> out = new java.util.ArrayList<>();
+        for (LocationTransitStopEntity s : fresh) {
+            stops.saveAndFlush(s);
+            out.add(toResponse(s));
+        }
+        return out;
+    }
+
+    private LocationTransitStopEntity newStop(LocationEntity l, TransitStopRequest req) {
         LocationTransitStopEntity s = new LocationTransitStopEntity();
         s.setLocation(l);
         s.setStopName(req.stopName().trim());
@@ -241,8 +267,7 @@ public class LocationServiceImpl implements LocationService {
             s.setRefreshedAt(clock.instant()); // the provider confirmed an OpenStreetMap suggestion now
         }
         s.setConfirmedByProvider(true);
-        stops.saveAndFlush(s);
-        return toResponse(s);
+        return s;
     }
 
     @Override

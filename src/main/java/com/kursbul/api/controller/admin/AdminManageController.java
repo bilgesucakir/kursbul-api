@@ -6,6 +6,8 @@ import com.kursbul.api.dto.admin.AdminDeletionResponse;
 import com.kursbul.api.dto.admin.AdminEditRequest;
 import com.kursbul.api.dto.admin.AdminPlanRequest;
 import com.kursbul.api.dto.admin.AdminProviderResponse;
+import com.kursbul.api.dto.admin.AdminTransitStopsRequest;
+import com.kursbul.api.dto.location.TransitStopResponse;
 import com.kursbul.api.dto.course.CourseResponse;
 import com.kursbul.api.dto.location.LocationResponse;
 import com.kursbul.api.dto.provider.ProviderResponse;
@@ -14,6 +16,7 @@ import com.kursbul.api.service.admin.AdminEditService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
+import java.util.List;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -21,6 +24,7 @@ import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
@@ -61,6 +65,13 @@ public class AdminManageController {
     @PatchMapping(path = "/providers/{providerId}/locations/{locationId}", consumes = MediaType.APPLICATION_JSON_VALUE)
     public LocationResponse editLocation(@PathVariable UUID providerId, @PathVariable UUID locationId, @Valid @RequestBody AdminEditRequest request) {
         return edits.editLocation(providerId, locationId, request);
+    }
+
+    @Operation(summary = "Replace all transit stops of a location with the owner's rules per stop (at most 30; an empty list clears them). Note required; the team sees it")
+    @PutMapping(path = "/providers/{providerId}/locations/{locationId}/transit-stops", consumes = MediaType.APPLICATION_JSON_VALUE)
+    public List<TransitStopResponse> replaceTransitStops(@PathVariable UUID providerId, @PathVariable UUID locationId,
+                                                         @Valid @RequestBody AdminTransitStopsRequest request) {
+        return edits.replaceTransitStops(providerId, locationId, request);
     }
 
     @Operation(summary = "Edit a course with the provider's rules (version required). Note required; the team sees it")

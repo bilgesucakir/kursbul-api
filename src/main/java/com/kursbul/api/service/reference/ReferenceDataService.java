@@ -37,4 +37,7 @@ public interface ReferenceDataService {
     List<BranchResponse> branches(CourseType type, Integer categoryId, Boolean featured);
 
     BranchDetailResponse branch(Integer branchId);
+
+    /** Forgets the cached branch and category snapshots; the next read rebuilds them. Called after an admin added a branch or sub-branch. */
+    void evictBranches();
 }

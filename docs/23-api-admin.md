@@ -2,7 +2,7 @@
 
 Status: built (branch `feature/admin`, API step 9b). Requirements: [11-activity-log.md](11-activity-log.md) ("admin sees everything", "moderation actions, logins to admin tools"), [21-api-chat-and-reports.md](21-api-chat-and-reports.md) (reports), [09-open-questions.md](09-open-questions.md) Q9 (moderation: none before publishing, the admin handles reports) and Q62 (`provider.active`), [07-privacy-kvkk.md](07-privacy-kvkk.md). Schema: [12-data-model.md](12-data-model.md) (`report`, `activity_log`); migrations **V16** (`report.resolution_note`) and **V17** (`course.admin_hold_at`, `admin_hold_note`). Code: the area `admin` (`controller/admin`, `service/admin` + `service/admin/impl`, `dto/admin`, `AdminRateLimitConfig` in `config`), the two `Session` and `ActivityActions` additions below. **Not in scope:** exports (Excel / PDF), admin stats, plan gating, notifying the people an action concerns.
 
-**Admin panel step (branch `feature/admin-panel-routes`, 2026-12-06):** sections 6 and 7 below add the routes the web admin panel needs (web `kursbul-vue-ui/docs/admin-panel.md` sections 3, 8, 9; owner decisions A1, A2, A3, A6, A7 of 2026-12-06). No migration. Code: `AdminManageController` + `AdminEditService` / `AdminDeletionService`, `AdminDirectoryController` + `AdminDirectoryService`, `service/admin/support/AdminPatcher`; `AccountDeletionService` and `ProviderDeletionService` gained `deleteWithoutReauthentication` (the same deletion, used by the admin). CORS now allows `PATCH`. **Still not built from that list:** reading conversations per course or provider (A5: needs the Aydınlatma Metni and docs 06 / 07 changed first), "add a Diğer name to the fixed list".
+**Admin panel step (branch `feature/admin-panel-routes`, 2026-12-06):** sections 6 and 7 below add the routes the web admin panel needs (web `kursbul-vue-ui/docs/admin-panel.md` sections 3, 8, 9; owner decisions A1, A2, A3, A6, A7 of 2026-12-06). No migration. Code: `AdminManageController` + `AdminEditService` / `AdminDeletionService`, `AdminDirectoryController` + `AdminDirectoryService`, `service/admin/support/AdminPatcher`; `AccountDeletionService` and `ProviderDeletionService` gained `deleteWithoutReauthentication` (the same deletion, used by the admin). CORS now allows `PATCH`. **Still not built from that list:** reading conversations per course or provider (A5: needs the Aydınlatma Metni and docs 06 / 07 changed first); "add a Diğer name to the fixed list" is built since 2026-12-10 (section 11).
 
 **2FA and lists step (branch `feature/admin-2fa-lists`, 2026-12-07, migration V28):** section 8 adds the provider, course, image and membership lists, the admin course view and the counts on the account view; section 9 adds **two-factor sign-in for admins** (A4): from now on every `/api/v1/admin/**` route also needs an admin with 2FA switched on (403 `ADMIN_2FA_REQUIRED` otherwise, setting `kursbul.admin.require-2fa`, default true). Code: `AdminCatalogController` + `AdminCatalogService`; `TwoFactorController`, `AdminTwoFactorService`, `TwoFactorSignInService`, `AdminTwoFactorFilter`, `util/auth/Totp`.
 
@@ -82,6 +82,7 @@ Every action and single view below writes an entry in the **same transaction** (
 | `ADMIN_PROVIDER_DELETED` | PROVIDER | **no** (the provider's log is deleted with it) | `note` if given |
 | `ADMIN_COURSE_DELETED` | COURSE | yes | `note` if given |
 | `ADMIN_PLAN_CHANGED` | PROVIDER_MEMBERSHIP | yes | `from`, `to` (plan codes) and `note` |
+| `ADMIN_BRANCH_ADDED` (section 11) | BRANCH or SUB_BRANCH, no id | no | `type`, `branchId`, `subBranchId`, `mapped`, `movedCourses`, `note` (never the custom name) |
 | `ADMIN_ACCOUNTS_LISTED` (section 7, A1) | ACCOUNT, no id | no | `page`, `type`, `status`, `nameSearch` (true / false: **never the searched text**), `results` |
 | `ADMIN_APPLICATIONS_LISTED` | APPLICATION, no id | no | `page`, `status`, `courseId`, `providerId`, `results` |
 | `ADMIN_APPLICATION_VIEWED` | APPLICATION | no (the team does not see the admin reading) ; subject = the applying account | none |
@@ -176,6 +177,24 @@ Admin CRUD of sponsor promotions under `/api/v1/admin/promotions` (`AdminPromoti
 
 The log entries (target type `PROMOTION`, no provider scope) hold the status, changed field names and the version, never sponsor text, titles or codes; views are not logged. Promotions are never part of a course edit (section 6). Users read the active ones through `GET /api/v1/promotions` (doc 28).
 
+## 11. "Diğer" names into the fixed list, and admin transit stops (2026-12-10, no migration)
+
+Code: `AdminBranchController` + `AdminBranchService` / `AdminBranchServiceImpl`; `PUT .../transit-stops` is in `AdminManageController` / `AdminEditService.replaceTransitStops` (`LocationService.replaceStops`). Admins only, behind the 2FA gate like every `/admin` route.
+
+**`POST /api/v1/admin/custom-branches/promote`** body `{type, name, categoryId?, parentBranchId?, targetBranchId?, nameTr?, nameEn?, slug?, note?}`. `type` and `name` are the group exactly as `GET /admin/custom-branches` shows it (matched like that list: `fold_tr(trim(...))`, per type).
+
+- **Create a branch** (no `parentBranchId`, no `targetBranchId`): `categoryId`, `nameTr`, `nameEn` required; the category must be of `type` (400 `CATEGORY_TYPE_MISMATCH`; unknown 404 `BRANCH_CATEGORY_NOT_FOUND`).
+- **Create a sub-branch** (`parentBranchId`): the parent must be an active branch of `type` (400 `BRANCH_TYPE_MISMATCH`; 404 `BRANCH_NOT_FOUND`); `categoryId` is ignored.
+- **Map onto an existing branch** (`targetBranchId`): nothing is created; the branch must be active and of `type`; `categoryId`, `parentBranchId`, `nameTr`, `nameEn` and `slug` must be absent (400 `VALIDATION_FAILED`).
+- **Slug:** given (`^[a-z0-9]+(-[a-z0-9]+)*$`, else 400 `INVALID_SLUG`) or derived from `nameTr` (Turkish fold, lower case, hyphens). A branch slug is unique in the whole list; a sub-branch slug within its parent: 409 `BRANCH_SLUG_EXISTS`.
+- **Same name:** 409 `BRANCH_EXISTS` when an active branch or sub-branch of that type already has the folded `nameTr` or the folded custom name; the message and `details {existingId, existingKind}` say which, so the admin can map instead (`targetBranchId`).
+- A name no course of that type uses: 404 `CUSTOM_BRANCH_NOT_FOUND`.
+- Then **every course of that type whose custom name matches** (any status) gets `branch_id` = the branch (for a sub-branch: the parent, plus a `course_sub_branch` link), `custom_branch_name` null, `version` + 1. One transaction; the reference cache is evicted after the commit (doc 14).
+- Answer **200** `{branchId, subBranchId, movedCourses}`: `branchId` is the new branch, the target branch, or the parent of the new sub-branch; `subBranchId` only for a sub-branch (else null).
+- **Logged** `ADMIN_BRANCH_ADDED`, target `BRANCH` or `SUB_BRANCH` without a target id (integer ids), no provider scope; details `type, branchId, subBranchId?, mapped, movedCourses, note?`, never the custom name.
+
+**`PUT /api/v1/admin/providers/{providerId}/locations/{locationId}/transit-stops`** body `{note, stops: [{stopName, mode, lineRefs?, distanceM?, wheelchair?, source?}]}`: each stop has the owner's rules (doc 15 "Transit stops": `source` MANUAL or OSM, GTFS is 400 `INVALID_TRANSIT_SOURCE`, always `confirmedByProvider`). The list **replaces** all stops of the location (an empty list clears them); at most 30 (409 `TRANSIT_STOP_LIMIT_REACHED`). `note` required (1 to 500, no personal data). Answer 200 the saved stops (as the owner's list). 404 `PROVIDER_NOT_FOUND`, 404 `LOCATION_NOT_FOUND` (a location of another provider). **Logged** `ADMIN_EDITED` (target `LOCATION`, provider-scoped so the team sees the note; details `fields: ["transitStops"]`, `stopCount`, `note`; no stop names).
+
 ## 5. Rate limit
 
 Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-account-per-minute`, default **120 a minute** (429 `TOO_MANY_REQUESTS` with `Retry-After`; in memory like the other limits). Implemented as an interceptor on `/api/v1/admin/**` that counts only requests of an account of type ADMIN, so refused calls of other accounts do not use up an admin's budget. The test profile raises it to 100000 (`AdminRateLimitTest` uses 4).
@@ -206,7 +225,7 @@ Admin routes are limited **per admin account**: `kursbul.rate-limit.admin-per-ac
 - Exports, admin stats, notifications about moderation (nobody is told about an admin edit or deletion either, except the provider's history and the users of a deleted provider's applications), an appeal flow, a bulk action.
 - Creating or removing an admin through the API (SQL only, see above). Turning 2FA off for an admin is SQL only too (section 9). Not done in 2FA: regenerating recovery codes, a lockout after failed codes (the rate limit only), logging failed codes.
 - Reading conversations per course or provider (A5): waits for docs 06 / 07 and the Aydınlatma Metni to say that Kursbul staff can read messages for support and safety.
-- From the web panel spec: "add a Diğer name to the fixed list". A user-side view of what the admin did (beyond the provider history entries).
+- From the web panel spec: a user-side view of what the admin did (beyond the provider history entries). ("Add a Diğer name to the fixed list" is built, section 11.)
 - The application status history (the activity log holds it; the admin filters `targetId`).
 - The 2-year activity-log cleanup job and a retention rule that keeps admin entries longer (doc 11 leaves it open).
 

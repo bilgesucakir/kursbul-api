@@ -162,6 +162,12 @@ public class ReferenceDataServiceImpl implements ReferenceDataService {
     // ---- Branches ----
 
     @Override
+    public void evictBranches() {
+        cache.remove("branches");
+        cache.remove("branchCategories");
+    }
+
+    @Override
     @Transactional(readOnly = true)
     public List<BranchCategoryResponse> branchCategories(CourseType type) {
         List<BranchCategoryResponse> all = cached("branchCategories", () -> categories.findByActiveTrue().stream()

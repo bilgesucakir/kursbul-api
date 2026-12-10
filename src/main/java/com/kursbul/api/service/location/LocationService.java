@@ -33,5 +33,8 @@ public interface LocationService {
 
     TransitStopResponse addStop(UUID providerId, UUID locationId, TransitStopRequest req);
 
+    /** Replaces all stops of the location with the given list (at most 30, else 409 TRANSIT_STOP_LIMIT_REACHED); the admin route. */
+    List<TransitStopResponse> replaceStops(UUID providerId, UUID locationId, List<TransitStopRequest> stops);
+
     void deleteStop(UUID providerId, UUID locationId, UUID stopId);
 }

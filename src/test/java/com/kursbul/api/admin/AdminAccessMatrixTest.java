@@ -58,6 +58,9 @@ class AdminAccessMatrixTest extends AdminTestBase {
             new Route("GET", "/api/v1/admin/applications/{x}", null, true),
             new Route("GET", "/api/v1/admin/branches", null, false),
             new Route("GET", "/api/v1/admin/custom-branches", null, false),
+            // Add a Diğer name to the fixed list (404 for an unknown category) and the admin transit stops (doc 23 section 11).
+            new Route("POST", "/api/v1/admin/custom-branches/promote", "{\"type\":\"MUSIC\",\"name\":\"Matrix\",\"categoryId\":999999,\"nameTr\":\"Matrix\",\"nameEn\":\"Matrix\"}", false, 404),
+            new Route("PUT", "/api/v1/admin/providers/{p}/locations/{l}/transit-stops", "{\"note\":\"Matrix\",\"stops\":[]}", true),
             // Lists and the course view (doc 23 section 8).
             new Route("GET", "/api/v1/admin/providers", null, false),
             new Route("GET", "/api/v1/admin/courses", null, false),
