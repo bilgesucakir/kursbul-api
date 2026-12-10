@@ -61,6 +61,7 @@ public class SecurityConfig {
                 // Public search and public pages (doc 18): read only, GET only.
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/search"),
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/map"),
+                PATHS.matcher(HttpMethod.GET, "/api/v1/courses/map/clusters"),
                 PATHS.matcher(HttpMethod.GET, "/api/v1/courses/*/public"),
                 PATHS.matcher(HttpMethod.GET, "/api/v1/providers/search"),
                 PATHS.matcher(HttpMethod.GET, "/api/v1/providers/*/public"),

@@ -1,0 +1,43 @@
+meta {
+  name: Course map clusters
+  type: http
+  seq: 8
+}
+
+get {
+  url: {{baseUrl}}/api/v1/courses/map/clusters
+  body: none
+  auth: none
+}
+
+params:query {
+  zoom: 6
+  ~cityId: {{cityId}}
+  ~districtId: {{districtId}}
+  ~lat: 40.99
+  ~lng: 29.03
+  ~radiusKm: 10
+  ~minLat: 35.8
+  ~minLng: 25.5
+  ~maxLat: 42.2
+  ~maxLng: 45
+  ~types: SPORTS
+  ~age: 10
+  ~q: voleybol
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+  test("clusters and the truncated flag are there", function () {
+    expect(res.body.clusters).to.be.an("array");
+    expect(res.body.truncated).to.be.a("boolean");
+    expect(res.body.courseCount).to.be.a("number");
+  });
+}
+
+docs {
+  Clusters for a wide map (the whole country). Public, no token. zoom (0 to 22) is required: the grid cell is 80 / 2^zoom degrees (zoom 5 = 2.5, zoom 8 = 0.3125; zooms above 16 are used as 16). Takes the same filters as "Course map" (sort, page, size and includeOnline are ignored; online=true is 400 ONLINE_NOT_ON_MAP). The area is OPTIONAL: none = everywhere, a bounding box of ANY size (all four of minLat, minLng, maxLat, maxLng), or cityId / districtId / neighborhoodId, or lat, lng, radiusKm. Two forms together is 400 AREA_AMBIGUOUS. Switch the other area lines off (the ~ lines).
+  Answer: clusters [{ lat, lng, courseCount, venueCount, minLat, minLng, maxLat, maxLng }], clusterCount, courseCount, venueCount, truncated. Counts and coordinates only, no course or provider data. Only venues that show their exact address (and have coordinates) are counted. At most 500 clusters, largest courseCount first; truncated: true when cut. Shares the "map" rate limit (60 requests per minute per IP). Use "Course map" with a small box to get the courses of one cluster.
+}

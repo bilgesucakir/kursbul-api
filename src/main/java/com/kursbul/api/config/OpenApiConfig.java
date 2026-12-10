@@ -76,7 +76,7 @@ public class OpenApiConfig {
             return true;
         }
         return path.startsWith("/api/v1/reference/") || path.equals("/api/v1/legal/versions")
-                || path.equals("/api/v1/courses/search") || path.equals("/api/v1/courses/map") || path.equals("/api/v1/providers/search")
+                || path.equals("/api/v1/courses/search") || path.equals("/api/v1/courses/map") || path.equals("/api/v1/courses/map/clusters") || path.equals("/api/v1/providers/search")
                 || path.matches("/api/v1/(courses|providers)/\\{[^/]+}/public")
                 || path.matches("/api/v1/courses/\\{[^/]+}/events/(contact-tap|apply-start)");
     }

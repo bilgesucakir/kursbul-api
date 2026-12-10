@@ -3,11 +3,14 @@ package com.kursbul.api.controller.search;
 import com.kursbul.api.config.RateLimitProperties;
 import com.kursbul.api.dto.common.PageResponse;
 import com.kursbul.api.dto.search.CourseCardResponse;
+import com.kursbul.api.dto.search.ClusterZoomRequest;
+import com.kursbul.api.dto.search.CourseMapClustersResponse;
 import com.kursbul.api.dto.search.CourseMapResponse;
 import com.kursbul.api.dto.search.CourseSearchRequest;
 import com.kursbul.api.dto.search.MapBoundsRequest;
 import com.kursbul.api.dto.search.PublicCourseResponse;
 import com.kursbul.api.security.ratelimit.RateLimiter;
+import com.kursbul.api.service.search.CourseMapClusterService;
 import com.kursbul.api.service.search.CourseMapService;
 import com.kursbul.api.service.search.CourseSearchService;
 import com.kursbul.api.service.search.PublicCourseService;
@@ -42,15 +45,17 @@ public class PublicCourseController {
 
     private final CourseSearchService search;
     private final CourseMapService map;
+    private final CourseMapClusterService clusters;
     private final PublicCourseService courses;
     private final TrackingService tracking;
     private final RateLimiter limiter;
     private final RateLimitProperties limits;
 
-    public PublicCourseController(CourseSearchService search, CourseMapService map, PublicCourseService courses, TrackingService tracking,
+    public PublicCourseController(CourseSearchService search, CourseMapService map, CourseMapClusterService clusters, PublicCourseService courses, TrackingService tracking,
                                   RateLimiter limiter, RateLimitProperties limits) {
         this.search = search;
         this.map = map;
+        this.clusters = clusters;
         this.courses = courses;
         this.tracking = tracking;
         this.limiter = limiter;
@@ -77,6 +82,16 @@ public class PublicCourseController {
         limiter.check("map-ip", ClientIp.of(http), limits.mapPerIp(), limits.publicReadWindow());
         // Not counted (no impressions, no search_log): panning and zooming send many requests that are not searches (doc 18).
         return map.map(request, bounds);
+    }
+
+    @Operation(summary = "Clusters of map pins for wide views: counts and coordinates per grid cell (zoom 0 to 22). The same filters as the map; "
+            + "the area is optional (none, a box of any size, a place or a point). Only exact-address venues (public)")
+    @GetMapping("/map/clusters")
+    public CourseMapClustersResponse mapClusters(@Valid CourseSearchRequest request, @Valid MapBoundsRequest bounds, @Valid ClusterZoomRequest zoom,
+                                                 HttpServletRequest http) {
+        limiter.check("map-ip", ClientIp.of(http), limits.mapPerIp(), limits.publicReadWindow());
+        // Not counted, like the map: no search_log row, no impressions.
+        return clusters.clusters(request, bounds, zoom);
     }
 
     @Operation(summary = "The public page of a published course (404 COURSE_NOT_FOUND for anything not public)")

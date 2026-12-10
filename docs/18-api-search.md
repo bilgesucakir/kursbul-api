@@ -10,6 +10,7 @@ These are the **only public endpoints besides auth** (doc 13). They are read onl
 |---|---|
 | `GET /api/v1/courses/search?...` | 200 `{items, page, size, totalElements, totalPages}`; `items` are **course cards** |
 | `GET /api/v1/courses/map?...` | 200 `{pins, pinCount, courseCount, truncated}`: the same filters plus one area, see "Courses on a map" |
+| `GET /api/v1/courses/map/clusters?zoom=...` | 200 `{clusters, clusterCount, courseCount, venueCount, truncated}`: counts per grid cell for wide views, see "Map clusters" |
 | `GET /api/v1/courses/{courseId}/public` | 200 public course page (card fields + details). **404 `COURSE_NOT_FOUND`** for anything that is not public, with the same body as an id that does not exist |
 | `GET /api/v1/providers/search?q=&providerTypes=&cityId=&districtId=&page=&size=` | 200 page of **provider cards** (name order) |
 | `GET /api/v1/providers/{providerId}/public` | 200 public provider page with its published courses as cards (newest first, at most 50, `publishedCourseCount` is the total). **404 `PROVIDER_NOT_FOUND`** for a provider that is not active, same body as a missing id |
@@ -132,6 +133,8 @@ Added in the map reads step (branch `feature/map-reads`). Public like the search
 
 No area is 400 `AREA_REQUIRED`; two forms together (a point and a district, a box and a city) is 400 `AREA_AMBIGUOUS`.
 
+**Wide views use clusters (2026-12-11).** A box over 1.5 x 2.0 degrees stays 400 `AREA_TOO_LARGE` here; the web shows counts for a wide view (for example the whole country) from [`GET /courses/map/clusters`](#map-clusters-get-apiv1coursesmapclusters), and loads the pins from this endpoint once the view is small enough.
+
 ### Answer
 
 ```json
@@ -152,6 +155,26 @@ No area is 400 `AREA_REQUIRED`; two forms together (a point and a district, a bo
 
 - **60 requests per minute per IP**, its own bucket `map-ip` (`kursbul.rate-limit.map-per-ip`, window `public-read-window`; the test profile raises it): panning and zooming send bursts of requests, so the map does not share the search budget (120 per minute), and a map client cannot use up the search of the same IP. 429 `TOO_MANY_REQUESTS` with `Retry-After`.
 - **Not counted (decided).** A map answer writes no `search_log` row and no impression. Reasons: a pan or zoom is not a search (the demand data of doc 22 would be filled with one row per finger move), impressions are "a card was shown in a result list" and a pin shows only a count and a short list, and the "stay anonymous and cheap" rule is easiest to keep by writing nothing. The funnel after the map is still counted: opening a course page is a page view, and the contact and apply beacons work as before. A later `map_views` counter per district is possible if the owner wants "x people looked at the map of your district"; it would hold no coordinates and no text, like the other tracking.
+
+## Map clusters (`GET /api/v1/courses/map/clusters`)
+
+Added 2026-12-11 for wide views: the map refuses a box over 1.5 x 2.0 degrees (`AREA_TOO_LARGE`), so a whole-Turkey view could show no pins. This endpoint answers with **counts per grid cell** instead of courses. Public like the map (no token, GET only, read only, on the public list in `SecurityConfig` and `OpenApiConfig`), **same rate-limit bucket `map-ip`**, **writes no `search_log` row and no impression**. No migration. Code: `service/search/CourseMapClusterService` (+ `impl`), `dto/search/CourseMapClustersResponse`, `ClusterZoomRequest`; the filters are the map's (`CourseSearchRequest`, `MapBoundsRequest`, `CourseFilters`), so they cannot drift. Tests: `search/MapClustersTest`, `search/MapClustersLimitsTest`.
+
+- **Filters:** every filter of the map with the same meaning. `sort`, `page`, `size` and `includeOnline` are ignored; `online=true` (or `deliveryModes=ONLINE` alone) is 400 `ONLINE_NOT_ON_MAP`; the range checks (`INVALID_RANGE`, `LOCATION_INCOMPLETE`) apply.
+- **`zoom` (required):** an integer 0 to 22, else 400 `VALIDATION_FAILED`. The cell is `80 / 2^zoom` degrees high and wide (zoom 5 = 2.5, zoom 6 = 1.25, zoom 8 = 0.3125). Zooms above 16 are used as 16 (about 0.0012 degrees), so the answer for 17 to 22 equals zoom 16.
+- **Area (optional, at most one form):** none = everywhere; a bounding box (all four of `minLat`, `minLng`, `maxLat`, `maxLng`; only some is 400 `BOUNDS_INCOMPLETE`, `min` not below `max` is 400 `INVALID_RANGE`, outside the world range is `VALIDATION_FAILED`) with **no size limit**; or `cityId` / `districtId` / `neighborhoodId`; or `lat`, `lng`, `radiusKm` (same rules as the map). Two forms together is 400 `AREA_AMBIGUOUS`.
+- **Visibility: exactly the map's.** Only venues with `show_exact_address = true` and `has_coordinates = true`, public courses (`PublicVisibility`: no draft, archived or hidden provider), no `ONLINE`, `TO_BE_AGREED`, `CLIENT_HOME` or `OUTDOORS` courses.
+- **Grouping is done in the database** (one query, nothing is loaded row by row): the distinct venue points (`ST_Y` / `ST_X` of `location.geo`, as the map pins) with their distinct course count are grouped by `floor(lat / cell), floor(lng / cell)`. `lat` / `lng` are the **average of the distinct venue points** in the cell, `minLat`..`maxLng` their bounds, `courseCount` the distinct courses (a course has one venue), `venueCount` the distinct venue points.
+- **The cap:** at most **500 clusters** (`kursbul.map.max-clusters`), largest `courseCount` first; when more exist the smallest are dropped and `truncated` is true. The top-level counts are the sums over the clusters of the answer.
+- **Privacy:** counts and coordinates only; no course name, id, provider or venue data. The coordinates are those of venues that chose to show their exact address.
+
+```json
+{ "clusters": [ { "lat": 41.05, "lng": 28.92, "courseCount": 3, "venueCount": 2,
+                  "minLat": 41.0, "minLng": 28.9, "maxLat": 41.1, "maxLng": 28.95 } ],
+  "clusterCount": 1, "courseCount": 3, "venueCount": 2, "truncated": false }
+```
+
+How the client uses it: wide view (zoom about 10 or less, or when the map answers `AREA_TOO_LARGE`) shows these clusters as numbered circles; a tap zooms to the cluster bounds; once the view fits the map's limit it loads `GET /courses/map` for the pins and courses.
 
 ## Rate limits
 
