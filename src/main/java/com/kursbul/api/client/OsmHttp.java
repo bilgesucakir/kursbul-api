@@ -7,7 +7,7 @@ import org.springframework.web.client.RestClient;
 /** Shared settings of the OpenStreetMap clients: the identifying User-Agent (no personal data) and short timeouts. */
 final class OsmHttp {
 
-    /** Nominatim and Overpass policies ask for an identifying User-Agent. Public on purpose; it holds no email address. */
+    /** The Nominatim policy asks for an identifying User-Agent. Public on purpose; it holds no email address. */
     static final String USER_AGENT = "Kursbul/1.0 (+https://kursbul.app)";
 
     private OsmHttp() {

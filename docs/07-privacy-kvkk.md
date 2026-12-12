@@ -56,11 +56,11 @@ When a **user** or a **provider** asks for their data to be deleted, it has to b
 
 ## Outside services: what leaves our server (OpenStreetMap, decided 2026-12-05)
 
-Venue pins and nearby transit stops are suggested from OpenStreetMap (doc 15). The calls are made **from our server only**, never from the apps, and carry:
+Venue pins are suggested from OpenStreetMap Nominatim (doc 15). The calls are made **from our server only**, never from the apps, and carry:
 - **Nominatim (address search):** the address text the provider typed plus the mahalle, ilçe and il names. Nothing else: no account id, name, email, phone, provider name or token.
-- **Overpass (transit stops):** the venue's coordinates (the pin the provider placed). Nothing else.
-- Both: our fixed `User-Agent: Kursbul/1.0 (+https://kursbul.app)` and the server's IP address (the outside service sees our server, not the user).
-- Answers are cached in memory (24 h and 7 days) and not stored in the database; only the stops a provider ticks are saved, as the provider's own data. Logs hold provider and location ids and counts, never the address text or the coordinates.
+- **Transit stops:** the API sends nothing for them. Since 2026-12-12 the API no longer sends venue coordinates to Overpass; the clients read nearby stops from map data (web: OpenFreeMap tiles in the browser; iOS: Apple MapKit) and the provider saves the ones to keep.
+- Nominatim: our fixed `User-Agent: Kursbul/1.0 (+https://kursbul.app)` and the server's IP address (the outside service sees our server, not the user).
+- Answers are cached in memory (24 h) and not stored in the database; only the stops a provider ticks are saved, as the provider's own data. Logs hold provider and location ids and counts, never the address text or the coordinates.
 - A venue address is business data of a provider (a club, a school, a person working alone), not data about applicants or children. Even so, the address text of an individual's home studio can be personal: the provider chooses whether it is shown (`show_exact_address`) and can place the pin without typing the street.
 - Wherever the apps show OSM data or an OSM map: "© OpenStreetMap contributors".
 

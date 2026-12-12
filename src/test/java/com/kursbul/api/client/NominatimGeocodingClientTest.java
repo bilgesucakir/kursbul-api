@@ -45,8 +45,8 @@ class NominatimGeocodingClientTest {
 
     @Test
     void whenSwitchedOffItRefusesWithoutCallingOut() {
-        OsmProperties off = new OsmProperties(false, "http://127.0.0.1:1", "http://127.0.0.1:1", Duration.ZERO, Duration.ZERO, Duration.ofSeconds(2),
-                Duration.ofHours(24), Duration.ofDays(7), 10, 800);
+        OsmProperties off = new OsmProperties(false, "http://127.0.0.1:1", Duration.ZERO, Duration.ofSeconds(2),
+                Duration.ofHours(24), 10);
         NominatimGeocodingClient client = new NominatimGeocodingClient(off);
 
         assertThatThrownBy(() -> client.search("anything")).isInstanceOf(OsmClientException.class);

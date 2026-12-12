@@ -6,10 +6,8 @@ import com.kursbul.api.dto.location.LocationRequest;
 import com.kursbul.api.dto.location.LocationResponse;
 import com.kursbul.api.dto.location.TransitStopRequest;
 import com.kursbul.api.dto.location.TransitStopResponse;
-import com.kursbul.api.dto.location.TransitSuggestionsResponse;
 import com.kursbul.api.service.location.GeocodingService;
 import com.kursbul.api.service.location.LocationService;
-import com.kursbul.api.service.location.TransitSuggestionService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
@@ -38,12 +36,10 @@ public class LocationController {
 
     private final LocationService locations;
     private final GeocodingService geocoding;
-    private final TransitSuggestionService suggestions;
 
-    public LocationController(LocationService locations, GeocodingService geocoding, TransitSuggestionService suggestions) {
+    public LocationController(LocationService locations, GeocodingService geocoding) {
         this.locations = locations;
         this.geocoding = geocoding;
-        this.suggestions = suggestions;
     }
 
     @Operation(summary = "List the locations of a provider")
@@ -98,14 +94,7 @@ public class LocationController {
         return locations.listStops(providerId, locationId);
     }
 
-    @Operation(summary = "Suggest nearby transit stops of a location (owner); nothing is saved. Source: OpenStreetMap Overpass")
-    @GetMapping("/{locationId}/transit-stops/suggestions")
-    @PreAuthorize(MEMBER)
-    public TransitSuggestionsResponse suggestStops(@PathVariable UUID providerId, @PathVariable UUID locationId) {
-        return suggestions.suggest(providerId, locationId);
-    }
-
-    @Operation(summary = "Add a transit stop: typed in, or taken over from a suggestion (owner)")
+    @Operation(summary = "Add a transit stop: typed in, or taken over from map data by the client (owner)")
     @PostMapping(path = "/{locationId}/transit-stops", consumes = MediaType.APPLICATION_JSON_VALUE)
     @PreAuthorize(MEMBER)
     @ResponseStatus(HttpStatus.CREATED)

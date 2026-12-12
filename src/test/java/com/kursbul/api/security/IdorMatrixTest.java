@@ -34,7 +34,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *   /service-areas       GET . PUT
  *   /locations           GET . POST . GET,PUT,DELETE /{locationId}
  *     /{locationId}/transit-stops   GET . POST . DELETE /{stopId}
- *     /locations/geocode           POST;  /{locationId}/transit-stops/suggestions  GET
+ *     /locations/geocode           POST
  *   /courses             GET . POST . GET,PUT,DELETE /{courseId} . POST /{courseId}/publish,unpublish,archive,duplicate .
  *                        PUT /{courseId}/accepting-applications
  *   /applications        GET . GET /{applicationId} . POST /{applicationId}/review,tryout-invitation,accept,reject,remove
@@ -274,7 +274,6 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("DELETE location", "DELETE", p + "/locations/{loc}", null, true),
                 new Route("POST geocode", "POST", p + "/locations/geocode", "{\"addressLine\":\"Intruder Sokak 1\",\"neighborhoodId\":" + anyNeighborhoodIn(districtId) + "}"),
                 new Route("GET transit-stops", "GET", p + "/locations/{loc}/transit-stops", null, true),
-                new Route("GET transit-suggestions", "GET", p + "/locations/{loc}/transit-stops/suggestions", null, true),
                 new Route("POST transit-stop", "POST", p + "/locations/{loc}/transit-stops", "{\"stopName\":\"Intruder stop\",\"mode\":\"BUS\"}", true),
                 new Route("DELETE transit-stop", "DELETE", p + "/locations/{loc}/transit-stops/{stop}", null, true),
                 new Route("GET courses", "GET", p + "/courses", null),
@@ -483,7 +482,7 @@ class IdorMatrixTest extends ProviderTestBase {
             expect(problems, "owner1", r, fill(r.path(), p1.id(), p2, p2.owner().accountId()), p1.owner().token(), 404, null, p2.markers());
             checked++;
         }
-        assertThat(checked).isEqualTo(31);
+        assertThat(checked).isEqualTo(30);
         assertThat(problems).isEmpty();
         assertThat(providerSnapshot(p2)).isEqualTo(before2);
         assertThat(providerSnapshot(p1)).isEqualTo(before1);

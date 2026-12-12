@@ -36,7 +36,6 @@ kursbul:
     exports-per-account-per-hour: 100000
     saved-courses-per-account-per-minute: 100000
     geocode-per-account-per-hour: 100000
-    transit-suggestions-per-account-per-hour: 100000
     image-uploads-per-account-per-hour: 100000
     store-notifications-per-ip: 100000
     membership-purchases-per-account-per-hour: 100000
@@ -55,4 +54,3 @@ kursbul:
   osm:
     enabled: false
     nominatim-min-interval: 0s
-    overpass-min-interval: 0s

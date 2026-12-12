@@ -204,7 +204,7 @@ class LocationAndServiceAreaTest extends ProviderTestBase {
         mvc.perform(authed(get(urlB), owner.token())).andExpect(jsonPath("$.length()").value(0));
         mvc.perform(authed(get("/api/v1/providers/" + providerId + "/locations/" + locA), owner.token()))
                 .andExpect(jsonPath("$.transitStops.length()").value(2));
-        // Validation: GTFS cannot be sent by the client (OSM and MANUAL can, see GeocodingTest / TransitSuggestionsTest).
+        // Validation: GTFS cannot be sent by the client (OSM and MANUAL can).
         assertThat(postAs(owner, urlA, "{\"stopName\":\"x\",\"mode\":\"ROCKET\"}").getResponse().getStatus()).isEqualTo(400);
         assertThat(postAs(owner, urlA, "{\"stopName\":\"x\",\"mode\":\"BUS\",\"distanceM\":-5}").getResponse().getStatus()).isEqualTo(400);
         assertThat(postAs(owner, urlA, "{\"stopName\":\"x\",\"mode\":\"BUS\",\"source\":\"GTFS\"}").getResponse().getStatus()).isEqualTo(400);

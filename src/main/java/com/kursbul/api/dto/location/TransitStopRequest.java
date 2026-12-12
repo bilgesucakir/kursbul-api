@@ -11,8 +11,8 @@ import jakarta.validation.constraints.Size;
 import java.util.List;
 
 /**
- * A transit stop the provider keeps: typed in (source MANUAL, the default) or taken over from a suggestion of
- * {@code GET .../transit-stops/suggestions} (source OSM). GTFS is refused (400 INVALID_TRANSIT_SOURCE). The server sets
+ * A transit stop the provider keeps: typed in (source MANUAL, the default) or taken over by the client from map data
+ * (web: OpenFreeMap tiles, iOS: MapKit; source OSM, {@code lineRefs} may be empty). GTFS is refused (400 INVALID_TRANSIT_SOURCE). The server sets
  * {@code confirmedByProvider = true} (and {@code refreshedAt} for OSM): the provider sending this is the confirmation.
  */
 public record TransitStopRequest(
