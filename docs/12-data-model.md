@@ -229,7 +229,7 @@ Seeded reference data, **stored in our own database** (no external calls at runt
 Nearby public transport (research doc).
 | id, location_id (cascade), stop_name, mode (`METRO` \| `BUS` \| `TRAM` \| `FERRY` \| `TRAIN` \| `OTHER`), line_refs text[] (e.g. `{M4}`, `{500T,19}`), distance_m int, wheelchair (`YES` \| `NO` \| `UNKNOWN`), source (`OSM` \| `GTFS` \| `MANUAL`), confirmed_by_provider boolean, refreshed_at |
 
-`source` is `MANUAL` (typed by the provider), `OSM` (taken over from a suggestion, see doc 15 "Transit stop suggestions"; `refreshed_at` is the moment the provider confirmed it) or `GTFS` (reserved, not used). Every saved row has `confirmed_by_provider = true`: suggestions are never stored, only what the provider ticks. Nothing is stored about the OSM element itself (no OSM id column), so "already added" is matched by stop name and mode.
+`source` is `MANUAL` (typed by the provider), `OSM` (taken over by the client from map data, see doc 15 "Transit stop suggestions (client side)"; `refreshed_at` is the moment the provider confirmed it) or `GTFS` (reserved, not used). Every saved row has `confirmed_by_provider = true`: only what the provider keeps is stored. Nothing is stored about the OSM element itself (no OSM id column), so "already added" is matched by stop name and mode.
 
 ---
 

@@ -50,12 +50,6 @@ public abstract class AuthTestBase extends PostgisTestBase {
         FakeGeocodingClient fakeGeocodingClient() {
             return new FakeGeocodingClient();
         }
-
-        @Bean
-        @Primary
-        FakeTransitLookupClient fakeTransitLookupClient() {
-            return new FakeTransitLookupClient();
-        }
     }
 
     @Autowired

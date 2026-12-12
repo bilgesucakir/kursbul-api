@@ -1,5 +1,7 @@
 # Research: Public Transport Near a Course
 
+> **Note 2026-12-12:** the Overpass approach described below was dropped. The public Overpass server took 30 to 45 s or failed, so the API no longer looks up stops. The clients read nearby stops from map data (web: OpenFreeMap tiles in the browser; iOS: Apple MapKit) and save them through the add-stop endpoint with source OSM. The rest of this file is kept as history.
+
 **Goal:** on a course or location page, show how to get there by public transport, e.g. *"Accessible by M4 (Kozyatağı, 350 m) · 500T (bus, 120 m) · Vapur (Kadıköy pier, 800 m)"*. Ideally also show whether the stop or station is **wheelchair accessible** (ties into the disability focus, doc 02).
 
 Researched 2026-11-28. Items marked **(check)** need confirming in the provider's docs or terms before we build.

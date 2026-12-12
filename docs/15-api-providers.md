@@ -10,7 +10,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 |---|---|---|---|---|
 | Create a provider | only a `PROVIDER_MANAGER` account that manages none yet (becomes OWNER) | | | no (403) |
 | Read provider, locations, transit stops, service areas | yes | yes | 403 `FORBIDDEN` | yes |
-| Edit provider, locations, transit stops, service areas; address search (geocode) and transit stop suggestions | yes | **yes** (owner decision 2026-12-06, built; one exception: changing `monthlySummaryEmail`, see the field table) | 403 `FORBIDDEN` | yes |
+| Edit provider, locations, transit stops, service areas; address search (geocode) | yes | **yes** (owner decision 2026-12-06, built; one exception: changing `monthlySummaryEmail`, see the field table) | 403 `FORBIDDEN` | yes |
 | List managers, invite, revoke an invitation, change a role, remove a manager | yes | 403 `OWNER_ONLY` | 403 `FORBIDDEN` | yes |
 | Leave the provider | yes (not the last owner) | yes | | |
 | Delete the provider | yes, with re-authentication | 403 `OWNER_ONLY` | 403 `FORBIDDEN` | no (403 `OWNER_ONLY`) |
@@ -42,7 +42,6 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 | `GET / PUT / DELETE /api/v1/providers/{providerId}/locations/{locationId}` | read and write: member, admin | 200 / 200 (needs `version`) / 204 |
 | `POST /api/v1/providers/{providerId}/locations/geocode` `{addressLine, neighborhoodId}` | member, admin | 200 `{candidates, attribution}`, nothing saved |
 | `GET /api/v1/providers/{providerId}/locations/{locationId}/transit-stops` | member, admin | 200 list |
-| `GET .../locations/{locationId}/transit-stops/suggestions` | member, admin | 200 `{radiusM, suggestions, attribution}`, nothing saved; 409 `COORDINATES_REQUIRED` without a pin |
 | `POST .../locations/{locationId}/transit-stops` | member, admin | **201** stop |
 | `DELETE .../locations/{locationId}/transit-stops/{stopId}` | member, admin | 204 |
 | `GET /api/v1/providers/{providerId}/service-areas` | member, admin | 200 `[{districtId, districtName, cityId, cityName}]` |
@@ -174,27 +173,13 @@ At most 30 locations per provider (409 `LOCATION_LIMIT_REACHED`). The response c
 - **`has_coordinates`** (`LocationResponse.hasCoordinates`) is set on **every save**: true only when the request carried latitude and longitude, false when the district centre was stored. An update is a full replace, so leaving the coordinates out clears it. V22 backfilled it (true where `geo` is not within 1 m of the district centre).
 - **Existing rows** that show the exact address but have no coordinates (created before V22) **keep working** (the course page still shows label and address) but are **not on the public map** (doc 18); their next update (any change, `PUT` is a full replace) must send coordinates or switch the address off.
 
-### Transit stop suggestions
+### Transit stop suggestions (client side)
 
-`GET /api/v1/providers/{providerId}/locations/{locationId}/transit-stops/suggestions`, every member or an admin (the **same guard as the add-transit-stop route**, open to STAFF since 2026-12-06, like reading the saved stops). The location is looked up together with the provider id (another provider's location is 404). **Only for a location with `has_coordinates`**, otherwise **409 `COORDINATES_REQUIRED`** (the district centre is not a place to look around). Answer 200:
-
-```json
-{ "radiusM": 800,
-  "suggestions": [ { "name": "Kozyatağı", "mode": "METRO", "distanceM": 350, "lineRefs": ["M4"], "wheelchair": "YES", "osmRef": "node/123", "alreadyAdded": false } ],
-  "attribution": "© OpenStreetMap contributors" }
-```
-
-- **Source:** OpenStreetMap Overpass API (`kursbul.osm.overpass-url`, default `https://overpass-api.de/api/interpreter`; `TransitLookupClient`, implementation `OverpassTransitLookupClient`). **One `around:` query** (radius `kursbul.osm.transit-radius-m`, 800 m) for named `railway=station|halt|tram_stop`, `station=subway`, `public_transport=station|platform`, `highway=bus_stop` and `amenity=ferry_terminal` (nodes, ways and relations). Only the venue's coordinates go out.
-- **Mode** from the tags: tram stop = `TRAM`; subway or light rail = `METRO`; bus stop (or `bus=yes`) = `BUS`; ferry terminal (or `ferry=yes`) = `FERRY`; railway station or halt = `TRAIN`; a platform with none of these = `OTHER`. `wheelchair=yes` is `YES`, `no` is `NO`, anything else (also `limited`) `UNKNOWN`.
-- **Line numbers** come from the route relations (bus, trolleybus, tram, subway, light rail, train, ferry) that have the stop as a **node member**, read in the same query (`rel(bn)`), so it costs no extra request. A stop that is only an area, or that no route relation lists, has an empty `lineRefs`: the lines are best effort, the provider can type them when keeping the stop.
-- **Grouping:** one named stop of one mode appears once (name compared without case, accents and spacing): the nearest part gives `osmRef` and the distance, the line numbers of all parts are merged (at most 10, each at most 20 characters, numbers in number order). Stops beyond the radius are cut. Sorted by `distanceM` (straight line from the pin), at most **20**.
-- **`alreadyAdded`** is true when the location already has a saved stop with the same name and mode (the table keeps no OSM id, so the match is by name and mode).
-- **Same client rules as geocoding:** app-wide throttle of one request every 2 s (`kursbul.osm.overpass-min-interval`; a caller that would wait longer than about 2 s gets **503 `TRANSIT_LOOKUP_BUSY`**), the same `User-Agent`, connect 3 s / **read 10 s** (Overpass is slower than Nominatim), in-memory cache **per pin for 7 days** (`kursbul.osm.transit-cache-ttl`, rounded to 5 decimals), failures are **502 `TRANSIT_LOOKUP_UNAVAILABLE`** without upstream text, per-account limit `kursbul.rate-limit.transit-suggestions-per-account-per-hour` (default 60). Tests use a stub (`FakeTransitLookupClient`).
-- **No automatic saving.** The provider ticks the stops to keep and sends each through the **existing** add route below with the suggestion's data and `source = OSM`.
+The API has **no suggestions endpoint** any more (removed 2026-12-12: the public Overpass server took 30 to 45 s or failed). The clients make the suggestions from map data and save the stops the provider keeps through the add route below: the **web** reads nearby stops from the OpenFreeMap map tiles in the browser, **iOS** uses Apple MapKit. A stop taken over this way is sent with `source = OSM`; `lineRefs` may be empty (map data often has no line numbers, the provider can type them).
 
 ### Transit stops
 
-`POST .../locations/{locationId}/transit-stops` body `{stopName (required, 150), mode (METRO, BUS, TRAM, FERRY, TRAIN, OTHER), lineRefs (at most 10, each 20), distanceM (0 to 100000), wheelchair (YES, NO, UNKNOWN, default UNKNOWN), source (optional: MANUAL, the default, or OSM)}`. `source = OSM` means the provider took the stop over from a suggestion; **GTFS is refused (400 `INVALID_TRANSIT_SOURCE`)**. The server always stores **`confirmedByProvider = true`** (the provider sending it is the confirmation, a client cannot send it) and sets `refreshed_at` to now for `OSM`. At most 30 per location (409 `TRANSIT_STOP_LIMIT_REACHED`). **The public course page shows saved (confirmed) stops only.** Today no public answer carries transit stops at all (doc 18); when one does, it reads the saved rows, and every saved row is confirmed because suggestions are never stored. City transit feeds (`GTFS`) are a later step ([research/public-transport-data.md](research/public-transport-data.md)).
+`POST .../locations/{locationId}/transit-stops` body `{stopName (required, 150), mode (METRO, BUS, TRAM, FERRY, TRAIN, OTHER), lineRefs (at most 10, each 20), distanceM (0 to 100000), wheelchair (YES, NO, UNKNOWN, default UNKNOWN), source (optional: MANUAL, the default, or OSM)}`. `source = OSM` means the provider took the stop over from map data in the client (see "Transit stop suggestions (client side)"); **GTFS is refused (400 `INVALID_TRANSIT_SOURCE`)**. The server always stores **`confirmedByProvider = true`** (the provider sending it is the confirmation, a client cannot send it) and sets `refreshed_at` to now for `OSM`. At most 30 per location (409 `TRANSIT_STOP_LIMIT_REACHED`). **The public course page shows saved (confirmed) stops only.** Today no public answer carries transit stops at all (doc 18); when one does, it reads the saved rows, and every saved row is confirmed because only what the provider keeps is stored. City transit feeds (`GTFS`) are a later step ([research/public-transport-data.md](research/public-transport-data.md)).
 
 ## Service areas
 `PUT` replaces the whole list: `{ "districtIds": [..] }`, at most 50, duplicates ignored, every id must exist (400 `UNKNOWN_DISTRICT`, nothing changes), empty list clears. Allowed for every provider type; only an `INDIVIDUAL` uses it for completeness.
@@ -228,10 +213,10 @@ Written in the **same transaction** as the change, by `ActivityLogService.record
 | 400 | `VALIDATION_FAILED`, `INVALID_REQUEST`, `VERSION_REQUIRED`, `CONTACT_REQUIRED`, `INVALID_PHONE`, `INVALID_URL`, `UNKNOWN_SOCIAL_LINK_KEY`, `INVALID_AGE_RANGE`, `DISABILITY_APPROACH_REQUIRED`, `DISABILITY_TYPES_REQUIRED`, `DISABILITY_OTHER_TEXT_REQUIRED`, `DISABILITY_INFO_INCONSISTENT`, `KEY_PEOPLE_NOT_ALLOWED`, `UNKNOWN_DISTRICT`, `UNKNOWN_NEIGHBORHOOD`, `LOCATION_OUTSIDE_TURKEY`, `COORDINATES_INCOMPLETE`, `COORDINATES_REQUIRED`, `COORDINATES_OUTSIDE_DISTRICT`, `INVALID_TRANSIT_SOURCE`, `ACCESSIBILITY_INCOMPLETE`, `INVALID_INVITATION`, `REAUTHENTICATION_REQUIRED`, `INVALID_OR_EXPIRED_CODE` |
 | 403 | `FORBIDDEN`, `OWNER_ONLY`, `INVITATION_EMAIL_MISMATCH`, `REAUTHENTICATION_FAILED`, `EMAIL_NOT_VERIFIED` |
 | 404 | `PROVIDER_NOT_FOUND` (admin only), `NO_PROVIDER`, `LOCATION_NOT_FOUND`, `TRANSIT_STOP_NOT_FOUND`, `MEMBER_NOT_FOUND`, `INVITATION_NOT_FOUND` |
-| 409 | `COORDINATES_REQUIRED` (transit suggestions for a venue without a pin), `ALREADY_PROVIDER_MEMBER`, `STALE_VERSION`, `LAST_OWNER`, `TOO_MANY_INVITATIONS`, `LOCATION_LIMIT_REACHED`, `TRANSIT_STOP_LIMIT_REACHED`, `PASSWORD_REAUTH_REQUIRED` |
+| 409 | `ALREADY_PROVIDER_MEMBER`, `STALE_VERSION`, `LAST_OWNER`, `TOO_MANY_INVITATIONS`, `LOCATION_LIMIT_REACHED`, `TRANSIT_STOP_LIMIT_REACHED`, `PASSWORD_REAUTH_REQUIRED` |
 | 429 | `TOO_MANY_REQUESTS`, `CODE_COOLDOWN` |
-| 502 | `GEOCODER_UNAVAILABLE`, `TRANSIT_LOOKUP_UNAVAILABLE` (OpenStreetMap could not be reached or answered with an error; the text is ours) |
-| 503 | `GEOCODER_BUSY`, `TRANSIT_LOOKUP_BUSY` (the app-wide throttle for the outside service, `Retry-After` is set) |
+| 502 | `GEOCODER_UNAVAILABLE` (OpenStreetMap could not be reached or answered with an error; the text is ours) |
+| 503 | `GEOCODER_BUSY` (the app-wide throttle for the outside service, `Retry-After` is set) |
 
 ## Security notes
 - **SSRF:** website and social links are validated and stored, never fetched. **XSS:** only `http(s)` URLs are accepted (no `javascript:`, `data:`, `//host`); text fields are plain text and the API returns JSON only.
@@ -239,11 +224,11 @@ Written in the **same transaction** as the change, by `ActivityLogService.record
 - **IDOR:** see Permissions. Tests cover another provider's manager, STAFF, an unrelated user, an unverified account and ids of other providers' locations, stops and invitations.
 - The member list (names and emails of colleagues) is owner-only. Key people's phone and email are returned only to the provider's managers.
 - Logs: the app never logs emails, phones, names or tokens for these flows (the local logging sender prints the invitation token on purpose).
-- **What is sent to OpenStreetMap (doc 07):** only the typed address text and the mahalle / ilçe / il names (Nominatim), and the venue's coordinates (Overpass), plus our fixed User-Agent. Never an account id, name, email, phone, provider name or token. The calls are made from our server only; the web and mobile apps never call OSM directly for this. **Attribution:** every UI that shows OSM data (suggested pins, suggested stops, an OSM based map) must show "© OpenStreetMap contributors"; the answers carry it in `attribution`.
+- **What is sent to OpenStreetMap (doc 07):** only the typed address text and the mahalle / ilçe / il names (Nominatim), plus our fixed User-Agent. No venue coordinates leave the server. Never an account id, name, email, phone, provider name or token. The calls are made from our server only; the web and mobile apps never call OSM directly for this. **Attribution:** every UI that shows OSM data (suggested pins, stops from map data, an OSM based map) must show "© OpenStreetMap contributors"; the answers carry it in `attribution`.
 
 ## Deferred
 - **Images and logo**: built in the images step (V23, [doc 25](25-api-images.md)): logo, cover and venue photos.
-- **Transit stops from city transit feeds** (`source` `GTFS`). OSM suggestions are built (see above). Stops are not refreshed automatically: the provider asks for suggestions again when needed.
+- **Transit stops from city transit feeds** (`source` `GTFS`). Stops taken over from map data are made by the clients (see above) and are not refreshed automatically.
 - (done in step 3, doc 16) the "location in use" check and the publishing rule.
 - **Public provider pages** and their search: step 5.
 - **Plan limits** (`MAX_MANAGERS` and friends): with the first limited plan.
@@ -251,7 +236,7 @@ Written in the **same transaction** as the change, by `ActivityLogService.record
 - The activity log has no read endpoint yet (providers viewing their history).
 
 ## Tests
-`provider/ProviderApiTest`, `provider/ProviderManagersTest`, `provider/GeocodingTest`, `provider/GeocodingThrottleTest`, `provider/LocationPinRulesTest`, `provider/TransitSuggestionsTest`, `provider/TransitSuggestionsBusyTest`, `client/NominatimGeocodingClientTest`, `client/OverpassTransitLookupClientTest`, `util/RequestThrottleTest`, `util/TtlCacheTest`, `provider/LocationAndServiceAreaTest` (Testcontainers PostGIS, MockMvc, emails captured in memory, helpers in `support/ProviderTestBase`).
+`provider/ProviderApiTest`, `provider/ProviderManagersTest`, `provider/GeocodingTest`, `provider/GeocodingThrottleTest`, `provider/LocationPinRulesTest`, `client/NominatimGeocodingClientTest`, `util/RequestThrottleTest`, `util/TtlCacheTest`, `provider/LocationAndServiceAreaTest` (Testcontainers PostGIS, MockMvc, emails captured in memory, helpers in `support/ProviderTestBase`).
 
 ## Membership (step 10, [doc 27](27-api-membership.md))
 
