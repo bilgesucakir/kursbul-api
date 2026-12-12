@@ -1,0 +1,40 @@
+meta {
+  name: Apple handoff
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/apple/handoff
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "handoff": "{{appleHandoff}}",
+    "rawNonce": "{{rawNonce}}",
+    "deviceLabel": "Bruno"
+  }
+}
+
+script:post-response {
+  if (res.body && res.body.result === "SESSION") {
+    bru.setEnvVar("accessToken", res.body.accessToken);
+    bru.setEnvVar("refreshToken", res.body.refreshToken);
+    bru.setEnvVar("accountId", res.body.accountId);
+  } else if (res.body && res.body.result === "SIGNUP_REQUIRED") {
+    bru.setEnvVar("signupToken", res.body.signupToken);
+  }
+}
+
+tests {
+  test("status is 200 or 401 (placeholder handoff)", function () {
+    expect([200, 401]).to.include(res.status);
+  });
+}
+
+docs {
+  Finishes Apple sign-in for the Android app: takes the one-time handoff code from the redirect of "Apple Android callback" (valid 3 minutes, works once) and the raw nonce whose SHA-256 hex was sent to Apple. Then it behaves exactly like "Apple sign-in": 200 with "result" SESSION, SIGNUP_REQUIRED or TWO_FACTOR_REQUIRED.
+  Errors: 401 INVALID_APPLE_HANDOFF (unknown, expired or used code), 401 INVALID_SOCIAL_TOKEN (token or nonce wrong), 400 SOCIAL_EMAIL_MISSING, 403 ACCOUNT_DISABLED, 409 ACCOUNT_EXISTS_UNVERIFIED, 429, 503 PROVIDER_NOT_CONFIGURED.
+}

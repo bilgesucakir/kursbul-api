@@ -42,6 +42,12 @@ public final class TtlCache<K, V> {
         return Optional.of(e.value());
     }
 
+    /** Removes the entry and returns it unless it has expired: for values that may be used only once. */
+    public synchronized Optional<V> take(K key) {
+        Entry<V> e = map.remove(key);
+        return e == null || clock.millis() >= e.expiresAtMillis() ? Optional.empty() : Optional.of(e.value());
+    }
+
     public synchronized void put(K key, V value) {
         map.put(key, new Entry<>(value, clock.millis() + ttlMillis));
     }

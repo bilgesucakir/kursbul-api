@@ -50,5 +50,7 @@ public record RateLimitProperties(
         @DefaultValue("20") int joinCodePerAccount,
         @DefaultValue("15m") Duration joinCodeWindow,
         @DefaultValue("20") int courseJoinsPerAccountPerDay,
-        @DefaultValue("30") int equipmentUploadsPerProviderPerHour) {
+        @DefaultValue("30") int equipmentUploadsPerProviderPerHour,
+        @DefaultValue("30") int appleCallbackPerIp,
+        @DefaultValue("10m") Duration appleCallbackWindow) {
 }

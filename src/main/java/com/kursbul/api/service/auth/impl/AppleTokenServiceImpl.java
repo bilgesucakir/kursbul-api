@@ -30,12 +30,12 @@ public class AppleTokenServiceImpl implements AppleTokenService {
 
     /** @return the value for {@code provider_refresh_token_enc}, or empty (not configured, no code, or Apple failed) */
     @Override
-    public Optional<String> exchangeForStorage(String clientId, String authorizationCode) {
+    public Optional<String> exchangeForStorage(String clientId, String authorizationCode, String redirectUri) {
         if (authorizationCode == null || authorizationCode.isBlank() || !client.isConfigured()) {
             return Optional.empty();
         }
         try {
-            return client.exchangeCode(clientId, authorizationCode).map(token -> encryptor.encrypt(clientId + "\n" + token));
+            return client.exchangeCode(clientId, authorizationCode, redirectUri).map(token -> encryptor.encrypt(clientId + "\n" + token));
         } catch (RuntimeException e) {
             log.warn("Apple token exchange failed: {}", e.getClass().getSimpleName());
             return Optional.empty();

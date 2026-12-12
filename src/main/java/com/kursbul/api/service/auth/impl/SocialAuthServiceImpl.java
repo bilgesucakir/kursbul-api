@@ -1,7 +1,9 @@
 package com.kursbul.api.service.auth.impl;
 
 import com.kursbul.api.client.SocialVerifiers;
+import com.kursbul.api.config.AppleAndroidProperties;
 import com.kursbul.api.config.RateLimitProperties;
+import com.kursbul.api.dto.auth.AppleHandoffRequest;
 import com.kursbul.api.dto.auth.AppleSignInRequest;
 import com.kursbul.api.dto.auth.GoogleSignInRequest;
 import com.kursbul.api.dto.auth.SocialCompleteRequest;
@@ -20,6 +22,7 @@ import com.kursbul.api.service.auth.SignupTokenService;
 import com.kursbul.api.service.auth.SocialAccountStore;
 import com.kursbul.api.service.auth.SocialAccountStore.Lookup;
 import com.kursbul.api.service.auth.SocialAuthService;
+import com.kursbul.api.service.auth.support.AppleHandoffStore;
 import com.kursbul.api.service.legal.LegalService;
 import com.kursbul.api.service.legal.LegalText;
 import com.kursbul.api.util.auth.AgePolicy;
@@ -55,12 +58,17 @@ public class SocialAuthServiceImpl implements SocialAuthService {
     private final RateLimitProperties limits;
     private final Clock clock;
     private final LegalService legal;
+    private final AppleHandoffStore handoffs;
+    private final AppleAndroidProperties androidApple;
 
     public SocialAuthServiceImpl(SocialVerifiers verifiers, SocialAccountStore store, SignupTokenService signupTokens,
                                  AppleTokenService apple, SessionService sessions, AccountRegistrar registrar,
                                  AccountRepository accounts, AuthIdentityRepository identities, RateLimiter rateLimiter,
                                  RateLimitProperties limits, Clock clock, LegalService legal,
-                                 TwoFactorSignInService twoFactorSignIn) {
+                                 TwoFactorSignInService twoFactorSignIn,
+                                 AppleHandoffStore handoffs, AppleAndroidProperties androidApple) {
+        this.handoffs = handoffs;
+        this.androidApple = androidApple;
         this.twoFactorSignIn = twoFactorSignIn;
         this.verifiers = verifiers;
         this.store = store;
@@ -80,20 +88,34 @@ public class SocialAuthServiceImpl implements SocialAuthService {
     public SocialSignInResponse signInWithGoogle(GoogleSignInRequest request, String ip) {
         limitByIp(ip);
         SocialIdentity id = verifiers.get(AuthMethod.GOOGLE).verify(request.idToken(), null);
-        return proceed(id, null, request.deviceLabel(), null, null);
+        return proceed(id, null, null, request.deviceLabel(), null, null);
     }
 
     @Override
     public SocialSignInResponse signInWithApple(AppleSignInRequest request, String ip) {
         limitByIp(ip);
-        SocialIdentity id = verifiers.get(AuthMethod.APPLE).verify(request.identityToken(), request.rawNonce());
-        return proceed(id, request.authorizationCode(), request.deviceLabel(), request.firstName(), request.lastName());
+        return appleSignIn(request, null);
     }
 
-    private SocialSignInResponse proceed(SocialIdentity id, String authorizationCode, String deviceLabel, String firstName, String lastName) {
+    @Override
+    public SocialSignInResponse signInWithAppleHandoff(AppleHandoffRequest request, String ip) {
+        // The limit comes first: a request that is turned away must not use up the one-time handoff.
+        limitByIp(ip);
+        AppleHandoffStore.Handoff handoff = handoffs.take(request.handoff()).orElseThrow(SocialAuthServiceImpl::invalidHandoff);
+        return appleSignIn(new AppleSignInRequest(handoff.idToken(), request.rawNonce(), handoff.code(), handoff.firstName(),
+                handoff.lastName(), request.deviceLabel()), androidApple.androidCallbackUrl());
+    }
+
+    /** The one Apple path: POST /auth/apple and the Android handoff both end here. Rate limit already checked by the caller. */
+    private SocialSignInResponse appleSignIn(AppleSignInRequest request, String redirectUri) {
+        SocialIdentity id = verifiers.get(AuthMethod.APPLE).verify(request.identityToken(), request.rawNonce());
+        return proceed(id, request.authorizationCode(), redirectUri, request.deviceLabel(), request.firstName(), request.lastName());
+    }
+
+    private SocialSignInResponse proceed(SocialIdentity id, String authorizationCode, String redirectUri, String deviceLabel, String firstName, String lastName) {
         Lookup lookup = store.lookup(id);
         String refreshEnc = id.method() == AuthMethod.APPLE
-                ? apple.exchangeForStorage(id.audience(), authorizationCode).orElse(null) : null;
+                ? apple.exchangeForStorage(id.audience(), authorizationCode, redirectUri).orElse(null) : null;
         switch (lookup.kind()) {
             case EXISTING_IDENTITY -> store.touch(lookup.identityId(), id, refreshEnc);
             case LINKABLE_ACCOUNT -> store.link(lookup.accountId(), id, refreshEnc);
@@ -134,6 +156,11 @@ public class SocialAuthServiceImpl implements SocialAuthService {
 
     private void limitByIp(String ip) {
         rateLimiter.check("social-ip", ip, limits.loginPerIp(), limits.loginWindow());
+    }
+
+    /** One answer for unknown, expired and used codes. */
+    private static ApiException invalidHandoff() {
+        return new ApiException(HttpStatus.UNAUTHORIZED, "INVALID_APPLE_HANDOFF", "The Apple sign-in could not be completed. Start again.");
     }
 
     private static ApiException accountExists() {

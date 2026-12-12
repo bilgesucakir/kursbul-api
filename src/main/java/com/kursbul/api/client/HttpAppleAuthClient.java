@@ -54,12 +54,15 @@ public class HttpAppleAuthClient implements AppleAuthClient {
     }
 
     @Override
-    public Optional<String> exchangeCode(String clientId, String authorizationCode) {
+    public Optional<String> exchangeCode(String clientId, String authorizationCode, String redirectUri) {
         MultiValueMap<String, String> form = new LinkedMultiValueMap<>();
         form.add("client_id", clientId);
         form.add("client_secret", secrets.create(clientId));
         form.add("code", authorizationCode);
         form.add("grant_type", "authorization_code");
+        if (redirectUri != null && !redirectUri.isBlank()) {
+            form.add("redirect_uri", redirectUri);
+        }
         Map<String, Object> body = rest.post().uri(TOKEN_URL).contentType(MediaType.APPLICATION_FORM_URLENCODED).body(form)
                 .retrieve().body(new ParameterizedTypeReference<Map<String, Object>>() { });
         Object token = body == null ? null : body.get("refresh_token");

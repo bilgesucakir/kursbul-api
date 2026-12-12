@@ -30,7 +30,7 @@ Secret vars (kept by Bruno on your machine, not in the file): `accessToken`, `re
 6. Optional: `01 Auth / Refresh`, `Password reset request` then `Password reset confirm` (set `code` and `newPassword`; afterwards update `password`), `Change password`, `Log out everywhere`.
 7. Last: `Logout`, or `Delete account` (permanent; the body sends the `password`).
 
-Access tokens live 15 minutes: run `Refresh` or `Login` when you get 401. The collection sends `Bearer {{accessToken}}` on every request except the public ones (register, login, refresh, password reset, social sign-in, Apple notification).
+Access tokens live 15 minutes: run `Refresh` or `Login` when you get 401. The collection sends `Bearer {{accessToken}}` on every request except the public ones (register, login, refresh, password reset, social sign-in, Apple notification, Apple Android callback and handoff).
 
 ## Providers (06 Providers)
 
@@ -139,6 +139,7 @@ No new environment entries. `Legal versions` (`GET /api/v1/legal/versions`, publ
 - **Google:** the ID token must come from a real Google sign-in in the web app (Google Identity Services, a client id listed in `GOOGLE_CLIENT_IDS`). Copy the `idToken` into `googleIdToken` right away (it expires within about an hour), then run `03 Social sign-in / Google sign-in`. `SIGNUP_REQUIRED` stores `signupToken` (valid 10 minutes); fill `birthDate` etc. and run `Complete social sign-up`.
 - **Apple:** only works on kursbul.app, not on localhost. Create a random `rawNonce`, give Apple its lowercase hex SHA-256, then put the identity token in `appleIdentityToken` and the raw nonce in `rawNonce`.
 - Without client ids configured the API answers 503 `PROVIDER_NOT_CONFIGURED`; an invalid token gives 401 `INVALID_SOCIAL_TOKEN`.
+- `Apple Android callback` (Apple's form post, 303 redirect) and `Apple handoff` (set `appleHandoff` and `rawNonce`) are the Android Apple sign-in (docs/13); both are public and only work end to end on kursbul.app.
 - `Apple notification` has a placeholder payload: expect 400 `INVALID_NOTIFICATION` unless you paste a real Apple-signed JWT.
 
 ## curl

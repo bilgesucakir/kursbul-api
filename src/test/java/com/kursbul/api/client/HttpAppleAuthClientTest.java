@@ -52,4 +52,30 @@ class HttpAppleAuthClientTest {
         client.revokeRefreshToken("com.example.app", "r-1");
         server.verify();
     }
+
+    @Test
+    void exchangeSendsTheRedirectUriOnlyWhenGiven() throws Exception {
+        KeyPairGenerator g = KeyPairGenerator.getInstance("EC");
+        g.initialize(new ECGenParameterSpec("secp256r1"));
+        String pem = "-----BEGIN PRIVATE KEY-----\n" + Base64.getEncoder().encodeToString(g.generateKeyPair().getPrivate().getEncoded())
+                + "\n-----END PRIVATE KEY-----";
+        AppleClientSecretFactory secrets = AppleClientSecretFactory.create(
+                new SocialProperties(List.of(), List.of(), "TEAM", "KEY", pem, null, Duration.ofMinutes(10), Duration.ofSeconds(60)), Clock.systemUTC());
+        RestClient.Builder builder = RestClient.builder();
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        HttpAppleAuthClient client = new HttpAppleAuthClient(secrets, builder.build());
+
+        // Without a redirect address (iOS, Apple JS): no redirect_uri field.
+        server.expect(requestTo("https://appleid.apple.com/auth/token"))
+                .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("redirect_uri"))))
+                .andRespond(withSuccess("{\"refresh_token\":\"r-1\"}", MediaType.APPLICATION_JSON));
+        // Android web flow: the callback address the code was issued for, form encoded.
+        server.expect(requestTo("https://appleid.apple.com/auth/token"))
+                .andExpect(content().string(org.hamcrest.Matchers.containsString(
+                        "redirect_uri=https%3A%2F%2Fapi.kursbul.app%2Fapi%2Fv1%2Fauth%2Fapple%2Fandroid-callback")))
+                .andRespond(withSuccess("{\"refresh_token\":\"r-2\"}", MediaType.APPLICATION_JSON));
+        assertThat(client.exchangeCode("com.example.web", "c1")).contains("r-1");
+        assertThat(client.exchangeCode("com.example.web", "c2", "https://api.kursbul.app/api/v1/auth/apple/android-callback")).contains("r-2");
+        server.verify();
+    }
 }
