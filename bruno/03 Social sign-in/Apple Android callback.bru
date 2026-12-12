@@ -1,0 +1,28 @@
+meta {
+  name: Apple Android callback
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/api/v1/auth/apple/android-callback
+  body: formUrlEncoded
+  auth: none
+}
+
+body:form-urlencoded {
+  state: bruno-state-12345
+  error: user_cancelled_authorize
+}
+
+tests {
+  test("status is 303 (redirect) or 400 (bad state)", function () {
+    expect([303, 400]).to.include(res.status);
+  });
+}
+
+docs {
+  Called by Apple's web sign-in for the Android app, not by the apps. Sends the form Apple would post: code, id_token, state and, on the first sign-in, user. This example sends a cancel, so the answer is 303 to https://kursbul.app/auth/apple/android?error=cancelled&state=bruno-state-12345 (turn off "follow redirects" in the request settings to see it). A bad state (not 8 to 200 characters of A-Za-z0-9._~-) is a plain text 400 without redirect; more than 30 calls in 10 minutes from one IP is a plain text 429.
+
+  With a real id_token and code the answer is 303 to ...?handoff=<code>&state=<state>; copy the handoff value into the "appleHandoff" variable for "Apple handoff". The token is not checked here.
+}

@@ -12,7 +12,12 @@ import java.util.Optional;
 public interface AppleTokenService {
 
     /** @return the value for {@code provider_refresh_token_enc}, or empty (not configured, no code, or Apple failed) */
-    Optional<String> exchangeForStorage(String clientId, String authorizationCode);
+    default Optional<String> exchangeForStorage(String clientId, String authorizationCode) {
+        return exchangeForStorage(clientId, authorizationCode, null);
+    }
+
+    /** With the {@code redirect_uri} the code was issued for (the Android web flow), or null. */
+    Optional<String> exchangeForStorage(String clientId, String authorizationCode, String redirectUri);
 
     /** Revokes the stored Apple token of an identity, if there is one. Never throws. */
     void revoke(AuthIdentityEntity identity);

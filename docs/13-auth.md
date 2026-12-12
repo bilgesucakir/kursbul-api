@@ -48,7 +48,7 @@ JSON only (`application/json`), unknown fields are rejected (400). No `/me` URLs
 | `POST /api/v1/accounts/{accountId}/email-verification/resend` | self | 202 |
 | `POST /api/v1/accounts/{accountId}/deletion-code` | self | 202, only for accounts **without** a password (else 409 `PASSWORD_REAUTH_REQUIRED`) |
 | `DELETE /api/v1/accounts/{accountId}` `{password?, code?, googleIdToken?, appleIdentityToken? + rawNonce?}` | self | 204 |
-| Part 2: `POST /auth/google`, `/auth/apple`, `/auth/social/complete`, `/auth/apple/notifications`; `GET, POST, DELETE /accounts/{accountId}/identities...` | see part 2 | see part 2 |
+| Part 2: `POST /auth/google`, `/auth/apple`, `/auth/social/complete`, `/auth/apple/notifications`, `/auth/apple/android-callback`, `/auth/apple/handoff`; `GET, POST, DELETE /accounts/{accountId}/identities...` | see part 2 | see part 2 |
 | `POST /api/v1/accounts/{accountId}/sessions/revoke-all` | self, verified | 204 |
 | `PUT /api/v1/accounts/{accountId}/password` `{currentPassword, newPassword}` | self, verified | 204, revokes all sessions (log in again) |
 | `GET /api/v1/accounts/{accountId}/sessions`, `DELETE .../sessions/{sessionId}` | self, verified | list / 204, see "Settings" |
@@ -111,6 +111,8 @@ In memory, fixed windows, **one instance only** (counters reset on restart and a
 | resend and deletion-code: per IP / per account | 10 / 5 per hour |
 | Google / Apple sign-in, complete, link (own counters `social-*`): per IP (and per account for link) | same numbers as login |
 | Apple notifications: per IP | same as refresh |
+| Apple Android callback (`apple-android-callback-ip`): per IP, `kursbul.rate-limit.apple-callback-per-ip` / `apple-callback-window` | 30 per 10 min (429 plain text) |
+| Apple Android handoff: per IP, the same `social-ip` counter as `/auth/apple` | same numbers as login |
 | password reset request: per IP / per email | 10 / 5 per hour |
 | sign-up: per IP | 10 per hour |
 | refresh: per IP | 120 per minute |
@@ -149,7 +151,7 @@ Code: `client/` (verifiers, Apple client), `service/auth/` (`SocialAuthService`,
 - Provider without client IDs: **503 `PROVIDER_NOT_CONFIGURED`**. Any other failure (bad signature, wrong `iss` / `aud`, expired, unverified email, nonce mismatch, key set unreachable): **401 `INVALID_SOCIAL_TOKEN`**, no details.
 
 ### Endpoints
-All four are public and rate limited per IP (like login, own counter `social-ip`; Apple notifications use the refresh limit).
+All of these are public and rate limited per IP (like login, own counter `social-ip`; Apple notifications use the refresh limit).
 
 | Endpoint | Body | Answer |
 |---|---|---|
@@ -157,6 +159,8 @@ All four are public and rate limited per IP (like login, own counter `social-ip`
 | `POST /api/v1/auth/apple` | `{identityToken, rawNonce, authorizationCode?, firstName?, lastName?, deviceLabel?}` | same |
 | `POST /api/v1/auth/social/complete` | `{signupToken, birthDate, accountType (USER \| PROVIDER_MANAGER), acceptedTermsVersion, acceptedPrivacyVersion, firstName, lastName, deviceLabel?}` | same, always `SESSION` |
 | `POST /api/v1/auth/apple/notifications` | `{payload}` (Apple's signed JWT) | 200, or 400 `INVALID_NOTIFICATION` |
+| `POST /api/v1/auth/apple/android-callback` | form post from Apple, see "Apple sign-in on Android" | 303 to the return page, or plain 400 / 413 / 429 |
+| `POST /api/v1/auth/apple/handoff` | `{handoff, rawNonce, deviceLabel?}` | same as `/auth/apple`, or 401 `INVALID_APPLE_HANDOFF` |
 
 `SocialSignInResponse` is one of:
 - `{"result":"SESSION", "accessToken", "refreshToken", "accessTokenExpiresIn", "accountId", "emailVerified"}` (same fields as login), or
@@ -173,9 +177,30 @@ Our own JWT (HS256, same key as access tokens, **10 minutes**): `use = "social_s
 
 ### Calls for each client
 - **iOS:** make a random `rawNonce`; give Apple `SHA256(rawNonce)` as hex lowercase in the request; send `identityToken`, `rawNonce`, `authorizationCode` (and the name, which Apple only gives the first time) to `POST /auth/apple`. On `SIGNUP_REQUIRED` show the form (birth date, account type, consents), then `POST /auth/social/complete`.
-- **Android:** Credential Manager / Google Sign-In gives an ID token for the Android or web client id (both must be in `GOOGLE_CLIENT_IDS`) → `POST /auth/google` → same as above.
+- **Android:** Google: Credential Manager / Google Sign-In gives an ID token for the Android or web client id (both must be in `GOOGLE_CLIENT_IDS`) → `POST /auth/google` → same as above. Apple: no Android SDK, so the app opens Apple's web sign-in with the Services ID `com.kursbul.web`, Apple posts to `/auth/apple/android-callback`, the browser returns to the app with a one-time handoff code, and the app calls `POST /auth/apple/handoff` (next section) → same answers as `/auth/apple`.
 - **Web:** Google Identity Services gives the ID token → `POST /auth/google`. Apple JS (Services ID in `APPLE_CLIENT_IDS`) with `nonce` = SHA-256 hex of a raw nonce you keep → `POST /auth/apple`.
 - Keep `signupToken` in memory only; it expires after 10 minutes (then sign in again).
+
+### Apple sign-in on Android (2026-12-12)
+Apple has no Android SDK, so the Android app uses Apple's web sign-in with the existing Services ID `com.kursbul.web` (already in `APPLE_CLIENT_IDS`). Code: `AppleAndroidController`, `AppleAndroidService` (+ `impl`), `service/auth/support/AppleHandoffStore`, `config/AppleAndroidProperties`, `security/RequestSizeLimitFilter`. No schema change.
+
+1. The app makes a random `rawNonce` and a random `state`, and opens `https://appleid.apple.com/auth/authorize?client_id=com.kursbul.web&redirect_uri=https://api.kursbul.app/api/v1/auth/apple/android-callback&response_type=code%20id_token&response_mode=form_post&scope=name%20email&nonce=<SHA-256 hex of rawNonce>&state=<state>` in a browser tab.
+2. Apple posts `application/x-www-form-urlencoded` to **`POST /api/v1/auth/apple/android-callback`** (public, no token): `code`, `id_token`, `state`, and on the first sign-in `user` (JSON `{"name":{"firstName","lastName"},"email"}`); on cancel or failure `error` and `state`. The route:
+   - rate limit per IP first (30 per 10 minutes, then 429 plain text with `Retry-After`);
+   - `state` is required, 8 to 200 characters of `[A-Za-z0-9._~-]`; otherwise **400 plain text, no redirect**;
+   - `error` present: **303** to `<returnPage>?error=cancelled&state=<state>` (`user_cancelled_authorize`) or `?error=failed&state=<state>` (any other error, or no usable `id_token`);
+   - otherwise it does **not** verify or decode the token. It keeps `{idToken, code, firstName, lastName}` (names from the `user` JSON, read leniently, trimmed, at most 100 characters, the email in `user` is ignored; `id_token` at most 4096 and `code` at most 2048 characters) in an **in-memory store** under a fresh handoff code (32 random bytes, Base64url) and answers **303** to `<returnPage>?handoff=<code>&state=<state>`. The app checks that `state` is its own.
+   - Every answer has `Cache-Control: no-store` and `Referrer-Policy: no-referrer`. The body is limited to 16 KB (413 plain text above that; `RequestSizeLimitFilter`). The route needs no CSRF token (CSRF is off, there are no cookies) and is exempt from our CORS list, because Apple's form post carries `Origin: https://appleid.apple.com`.
+3. The app calls **`POST /api/v1/auth/apple/handoff`** (public, JSON) `{handoff, rawNonce, deviceLabel?}`. The entry is **taken and removed** (unknown, expired and used all give the same **401 `INVALID_APPLE_HANDOFF`**), then the **same code as `POST /auth/apple`** runs (one private method in `SocialAuthServiceImpl`): audience in `APPLE_CLIENT_IDS`, `nonce` = SHA-256 hex of `rawNonce`, and the same answers (`SESSION`, `SIGNUP_REQUIRED` with the signup token and the names, `TWO_FACTOR_REQUIRED` for admins), limits and activity log. The per IP limit is checked **before** the entry is taken, so a rate limited request does not burn the code. A failed verification does use the code up: the app starts again.
+4. **Authorization code exchange:** a code from a web authorize request must be exchanged with the same `redirect_uri`. The handoff passes `kursbul.apple.android-callback-url` as `redirect_uri` to `POST https://appleid.apple.com/auth/token`; the iOS path (`/auth/apple`, link, web) sends **no** `redirect_uri`, as before.
+
+The store: `AppleHandoffStore`, a bounded in-memory `TtlCache`. Valid **3 minutes**, single use, at most **10 000** entries (the oldest goes first), keys are HMAC hashes (`TokenHasher`, purpose `apple-android-handoff`), values never logged or printed. **In memory is fine because the API runs as one instance** (like the rate limiter, see above); a restart or a second instance only makes a person sign in again. If the API ever runs on more than one instance, the handoff needs a shared store first.
+
+Settings (no environment variable; defaults are the real addresses, override only for another environment): `kursbul.apple.android-return-url` (default `https://kursbul.app/auth/apple/android`, the web page that opens the app), `kursbul.apple.android-callback-url` (default `https://api.kursbul.app/api/v1/auth/apple/android-callback`), `kursbul.apple.handoff-ttl` (3m), `kursbul.apple.max-handoffs` (10000), `kursbul.rate-limit.apple-callback-per-ip` (30) and `apple-callback-window` (10m).
+
+**Apple developer setup (owner, once):** Certificates, Identifiers & Profiles → Identifiers → Services ID `com.kursbul.web` → Sign in with Apple → Configure: Domains and Subdomains `api.kursbul.app`; Return URLs add `https://api.kursbul.app/api/v1/auth/apple/android-callback` (next to the web page return URL that already exists). Apple only accepts a real HTTPS domain, so this cannot be tried on localhost.
+
+**Later (not built):** linking Apple to a signed-in account from Android, and Apple re-authentication for account deletion from Android (the same web flow would give the identity token for `POST /accounts/{accountId}/identities/apple` and for `DELETE /accounts/{accountId}`).
 
 ### Linking for a signed-in account (self only, verified email required)
 | Endpoint | Answer |
@@ -204,7 +229,7 @@ Rules: the provider email does not have to match the account email. Subject owne
 `DELETE /api/v1/accounts/{accountId}` also accepts `googleIdToken`, or `appleIdentityToken` + `rawNonce`. The token must be valid, its subject must be an identity of **this** account and its `iat` must be **within the last 5 minutes** (the client signs in with the provider again right before). Failure: 403 `REAUTHENTICATION_FAILED`. Password and email code options stay as before. A social-only account may use the provider token instead of the email code.
 
 ### Part 2 error codes
-401 `INVALID_SOCIAL_TOKEN`, `INVALID_SIGNUP_TOKEN` · 400 `SOCIAL_EMAIL_MISSING`, `INVALID_NOTIFICATION` · 403 `ACCOUNT_DISABLED` · 409 `ACCOUNT_EXISTS_UNVERIFIED`, `ACCOUNT_EXISTS`, `IDENTITY_IN_USE`, `METHOD_ALREADY_LINKED`, `LAST_LOGIN_METHOD`, `PASSWORD_NOT_UNLINKABLE` · 503 `PROVIDER_NOT_CONFIGURED`.
+401 `INVALID_SOCIAL_TOKEN`, `INVALID_SIGNUP_TOKEN`, `INVALID_APPLE_HANDOFF` · 400 `SOCIAL_EMAIL_MISSING`, `INVALID_NOTIFICATION` · 403 `ACCOUNT_DISABLED` · 409 `ACCOUNT_EXISTS_UNVERIFIED`, `ACCOUNT_EXISTS`, `IDENTITY_IN_USE`, `METHOD_ALREADY_LINKED`, `LAST_LOGIN_METHOD`, `PASSWORD_NOT_UNLINKABLE` · 503 `PROVIDER_NOT_CONFIGURED`.
 
 ### Part 2 settings
 | Variable | Meaning |

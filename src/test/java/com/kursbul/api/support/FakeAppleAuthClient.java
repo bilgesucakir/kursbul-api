@@ -14,12 +14,15 @@ public class FakeAppleAuthClient implements AppleAuthClient {
     public final Map<String, String> refreshTokenByCode = new ConcurrentHashMap<>();
     /** "clientId|refreshToken" of every revoke call. */
     public final List<String> revoked = new CopyOnWriteArrayList<>();
+    /** "clientId|redirectUri" (redirectUri may be null) of every exchange call. */
+    public final List<String> exchanges = new CopyOnWriteArrayList<>();
     public volatile boolean failExchange;
     public volatile boolean failRevoke;
 
     public void reset() {
         refreshTokenByCode.clear();
         revoked.clear();
+        exchanges.clear();
         failExchange = false;
         failRevoke = false;
     }
@@ -30,7 +33,8 @@ public class FakeAppleAuthClient implements AppleAuthClient {
     }
 
     @Override
-    public Optional<String> exchangeCode(String clientId, String authorizationCode) {
+    public Optional<String> exchangeCode(String clientId, String authorizationCode, String redirectUri) {
+        exchanges.add(clientId + "|" + redirectUri);
         if (failExchange) {
             throw new IllegalStateException("apple is down");
         }

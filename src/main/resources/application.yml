@@ -124,6 +124,13 @@ kursbul:
     apple-key-id: ${APPLE_KEY_ID:}
     apple-private-key: ${APPLE_PRIVATE_KEY:}
     apple-private-key-path: ${APPLE_PRIVATE_KEY_PATH:}
+  apple:
+    # Apple sign-in for the Android app (docs/13-auth.md "Apple sign-in on Android"). No environment variables: these are the real addresses.
+    # The callback is the Return URL registered at Apple for the Services ID; the return page is the web page that opens the app.
+    android-callback-url: https://api.kursbul.app/api/v1/auth/apple/android-callback
+    android-return-url: https://kursbul.app/auth/apple/android
+    handoff-ttl: 3m
+    max-handoffs: 10000
 
 # OpenAPI document and Swagger UI: OFF everywhere. Only application-local.yml (a developer machine) turns them on.
 # Never enable them in application-prod.yml (docs/13-auth.md, "API docs (Swagger)").

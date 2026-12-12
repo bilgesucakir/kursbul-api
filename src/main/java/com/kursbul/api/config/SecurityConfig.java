@@ -3,6 +3,7 @@ package com.kursbul.api.config;
 import com.kursbul.api.security.AccountJwtAuthenticationConverter;
 import com.kursbul.api.security.AdminTwoFactorFilter;
 import com.kursbul.api.security.EmailVerifiedFilter;
+import com.kursbul.api.security.RequestSizeLimitFilter;
 import com.kursbul.api.security.RestAccessDeniedHandler;
 import com.kursbul.api.security.RestAuthenticationEntryPoint;
 import com.kursbul.api.service.auth.AdminTwoFactorService;
@@ -38,6 +39,10 @@ public class SecurityConfig {
 
     private static final PathPatternRequestMatcher.Builder PATHS = PathPatternRequestMatcher.withDefaults();
 
+    private static final String APPLE_ANDROID_CALLBACK = "/api/v1/auth/apple/android-callback";
+    /** Apple's form is a few KB (an identity token is about 1.5 KB). */
+    private static final long APPLE_CALLBACK_MAX_BYTES = 16 * 1024;
+
     /** Public: no token needed. Includes Google / Apple sign-in, Apple's server-to-server notifications and the public search routes. */
     private static RequestMatcher publicEndpoints() {
         return new OrRequestMatcher(
@@ -51,6 +56,9 @@ public class SecurityConfig {
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/social/complete"),
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple/notifications"),
+                // Apple sign-in for Android (docs/13): the browser form post from Apple, and the app collecting it.
+                PATHS.matcher(HttpMethod.POST, APPLE_ANDROID_CALLBACK),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple/handoff"),
                 // App Store Server Notifications V2 (docs/27): called by Apple, no token; the signed payload is verified.
                 PATHS.matcher(HttpMethod.POST, "/api/v1/store/apple/notifications"),
                 PATHS.matcher(HttpMethod.GET, "/actuator/health"),
@@ -94,7 +102,7 @@ public class SecurityConfig {
 
         http
                 .csrf(csrf -> csrf.disable())
-                .cors(cors -> cors.configurationSource(corsConfigurationSource(securityProperties)))
+                .cors(cors -> cors.configurationSource(withoutCorsForAppleCallback(corsConfigurationSource(securityProperties))))
                 .sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .formLogin(f -> f.disable())
                 .httpBasic(b -> b.disable())
@@ -113,11 +121,23 @@ public class SecurityConfig {
                         .jwt(j -> j.decoder(jwtDecoder).jwtAuthenticationConverter(converter)))
                 .exceptionHandling(e -> e.authenticationEntryPoint(entryPoint).accessDeniedHandler(deniedHandler))
                 // Not a Spring bean on purpose: a Filter bean would also be registered in the servlet container.
+                .addFilterBefore(new RequestSizeLimitFilter(PATHS.matcher(HttpMethod.POST, APPLE_ANDROID_CALLBACK), APPLE_CALLBACK_MAX_BYTES),
+                        BearerTokenAuthenticationFilter.class)
                 .addFilterAfter(new EmailVerifiedFilter(allowedWhenUnverified()), BearerTokenAuthenticationFilter.class)
                 // Admin routes need an admin with two-factor on (docs 13, 23); 403 ADMIN_2FA_REQUIRED sends the web to the enrolment.
                 .addFilterAfter(new AdminTwoFactorFilter(PATHS.matcher("/api/v1/admin/**"), adminProperties.require2fa(), twoFactor::isEnabled),
                         EmailVerifiedFilter.class);
         return http.build();
+    }
+
+    /**
+     * The Apple callback is a plain browser form post from appleid.apple.com: it carries an Origin header, and with a
+     * CORS list set Spring would answer 403 "Invalid CORS request". The route has no CORS config at all (it needs none:
+     * the answer is a redirect nobody reads from a script).
+     */
+    private static CorsConfigurationSource withoutCorsForAppleCallback(CorsConfigurationSource inner) {
+        RequestMatcher callback = PATHS.matcher(HttpMethod.POST, APPLE_ANDROID_CALLBACK);
+        return request -> callback.matches(request) ? null : inner.getCorsConfiguration(request);
     }
 
     /** CORS: only the origins listed in CORS_ALLOWED_ORIGINS. Empty (the default) means no cross-origin access. */

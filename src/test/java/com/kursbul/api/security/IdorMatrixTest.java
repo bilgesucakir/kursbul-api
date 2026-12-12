@@ -64,6 +64,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * provider-invitations/accept (a token, no id) and POST /providers (no id) are only checked for "401 without a token".
  * The reference data has no owner and is public since 2026-12-05 (doc 14): checked for "200 / 404 without a token".
  * GET /legal/versions has no owner either and is public (docs/26): checked for "200 without a token".
+ * POST /auth/apple/handoff and POST /auth/apple/android-callback (Apple sign-in on Android, docs/13) are public: no owner, checked for "reachable without a token".
  * </pre>
  * What is checked:
  * <ol>
@@ -2162,6 +2163,16 @@ class IdorMatrixTest extends ProviderTestBase {
         int legalStatus = send(null, "GET", "/api/v1/legal/versions", null).getResponse().getStatus();
         if (legalStatus != 200) {
             problems.add("anonymous -> GET legal/versions: expected 200 but got " + legalStatus);
+        }
+        // Apple sign-in on Android (docs/13): public. A made-up handoff code is 401 INVALID_APPLE_HANDOFF (not UNAUTHENTICATED), the callback with a bad state is a plain 400.
+        MvcResult handoff = send(null, "POST", "/api/v1/auth/apple/handoff", "{\"handoff\":\"AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA\",\"rawNonce\":\"x\"}");
+        if (handoff.getResponse().getStatus() != 401 || !handoff.getResponse().getContentAsString().contains("INVALID_APPLE_HANDOFF")) {
+            problems.add("anonymous -> POST auth/apple/handoff: expected 401 INVALID_APPLE_HANDOFF but got " + handoff.getResponse().getStatus());
+        }
+        int callbackStatus = mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post("/api/v1/auth/apple/android-callback")
+                .contentType(org.springframework.http.MediaType.APPLICATION_FORM_URLENCODED).param("state", "x")).andReturn().getResponse().getStatus();
+        if (callbackStatus != 400) {
+            problems.add("anonymous -> POST auth/apple/android-callback: expected 400 but got " + callbackStatus);
         }
         assertThat(problems).isEmpty();
     }

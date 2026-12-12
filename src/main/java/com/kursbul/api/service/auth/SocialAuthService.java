@@ -1,5 +1,6 @@
 package com.kursbul.api.service.auth;
 
+import com.kursbul.api.dto.auth.AppleHandoffRequest;
 import com.kursbul.api.dto.auth.AppleSignInRequest;
 import com.kursbul.api.dto.auth.GoogleSignInRequest;
 import com.kursbul.api.dto.auth.SocialCompleteRequest;
@@ -19,6 +20,12 @@ public interface SocialAuthService {
     SocialSignInResponse signInWithGoogle(GoogleSignInRequest request, String ip);
 
     SocialSignInResponse signInWithApple(AppleSignInRequest request, String ip);
+
+    /**
+     * Android: takes the parked Apple result by its handoff code (401 INVALID_APPLE_HANDOFF when unknown, expired or used)
+     * and then does exactly what {@link #signInWithApple} does with it, plus the Android redirect address for the code exchange.
+     */
+    SocialSignInResponse signInWithAppleHandoff(AppleHandoffRequest request, String ip);
 
     /** Creates the account from a signup token. Same rules as email sign-up: 18+, consents, no role. */
     SocialSignInResponse complete(SocialCompleteRequest request, String ip);
