@@ -108,6 +108,10 @@ Every table is deleted in batches of about 1000 rows per statement, in a loop, e
 
 For a paid membership we store: the provider, the plan, the store transaction ids and product id, the dates, whether it renews, and the **account id of the payer** (needed for the Q58 rule; deleted when the account is deleted, never shown to other managers). We keep a list of processed store notification ids (type and result, not the signed payload). **No card, bank or Apple ID data ever reaches us**: payment happens in the App Store / Google Play. Logs hold no purchase data.
 
+## Aidat payment reminders (2026-12-12, doc 33 section 17)
+
+For a MONTHLY course whose kurum switched the reminders on, a daily job emails students who have no aidat record for the month. For a student with an account the in-app notice and the email go to the account itself (switchable in the notification preferences). For a student **without an account** the email goes to an address **the kurum entered** (the guardian's for a student under 18, the student's own otherwise): Kursbul sends it because the kurum keeps the student's aidat on Kursbul, the mail says so and says that the kurum is the contact to stop it, and the kurum is responsible for having the right to use that address. The mail and the in-app notice carry the course name, the kurum name and the payment days, **never the student's name**, and nothing about a payment (Kursbul only records). We store only that a reminder was sent (`dues_reminder_sent`: enrolment, month, kind, time; no address, no text); it goes with the student, the course or the provider. The job logs counts only, never a name or an address. A reminder that reaches someone who paid in cash but was not marked is accepted (owner decision): the kurum keeps the records right.
+
 ## Must-haves (draft)
 
 - Privacy notice (*aydınlatma metni*) shown at sign-up and on the application form

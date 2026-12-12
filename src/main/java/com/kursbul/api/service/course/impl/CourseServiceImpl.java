@@ -248,6 +248,7 @@ public class CourseServiceImpl implements CourseService {
         Refs refs = resolve(providerId, n);
 
         Map<String, Object> before = snapshot(c, subBranchIdsOf(c), disabilityTypesOf(c));
+        boolean hadReminder = c.getDuesReminderStartDay() != null;
         apply(c, n, refs);
         replaceSlots(c, n.slots());
         replaceFees(c, n.otherFees());
@@ -270,6 +271,10 @@ public class CourseServiceImpl implements CourseService {
         details.put("fields", changed);
         activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.COURSE_UPDATED,
                 ActivityActions.TARGET_COURSE, c.getId(), details);
+        if (hadReminder && c.getDuesReminderStartDay() == null) {
+            activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.DUES_REMINDER_CLEARED,
+                    ActivityActions.TARGET_COURSE, c.getId(), Map.of("reason", "BILLING_CHANGED"));
+        }
         if (!discountChanged.isEmpty()) {
             activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.COURSE_DISCOUNT_CHANGED,
                     ActivityActions.TARGET_COURSE, c.getId(), Map.of("fields", discountChanged));
@@ -545,6 +550,11 @@ public class CourseServiceImpl implements CourseService {
         c.setPriceAmount(n.priceAmount());
         c.setCurrency(n.currency());
         c.setBillingPeriod(n.billingPeriod());
+        if (Boolean.TRUE.equals(n.free()) || n.billingPeriod() != com.kursbul.api.entity.course.enums.BillingPeriod.MONTHLY) {
+            // The payment reminder (doc 33 section 17) exists for a MONTHLY course with aidat only.
+            c.setDuesReminderStartDay(null);
+            c.setDuesReminderEndDay(null);
+        }
         c.setPriceNotes(n.priceNotes());
         c.setDiscountType(n.discountType());
         c.setDiscountValue(n.discountValue());

@@ -1,6 +1,8 @@
 package com.kursbul.api.mapper.dues;
 
 import com.kursbul.api.dto.dues.DuesRecordResponse;
+import com.kursbul.api.dto.dues.DuesReminderResponse;
+import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.entity.course.enums.BillingPeriod;
 import com.kursbul.api.entity.dues.DuesPaymentEntity;
 import com.kursbul.api.util.attendance.AttendanceRules;
@@ -21,5 +23,11 @@ public class DuesMapper {
                 d.isDifferentAmountEntered(), d.getPaidOn(), d.getNote(), d.getStatus(), d.getCancelReason(), d.getCancelledAt(),
                 AttendanceRules.personName(d.getCancelledBy()), AttendanceRules.personName(d.getRecordedBy()),
                 AttendanceRules.personName(d.getUpdatedBy()), d.getCreatedAt(), d.getUpdatedAt());
+    }
+
+    /** The reminder setting of a course; off when no days are stored. */
+    public DuesReminderResponse reminder(CourseEntity c) {
+        return DuesReminderResponse.of(c.getDuesReminderStartDay() == null ? null : c.getDuesReminderStartDay().intValue(),
+                c.getDuesReminderEndDay() == null ? null : c.getDuesReminderEndDay().intValue());
     }
 }

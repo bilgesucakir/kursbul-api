@@ -55,6 +55,9 @@ public final class ActivityActions {
     public static final String DUES_RECORDED = "DUES_RECORDED";
     public static final String DUES_CORRECTED = "DUES_CORRECTED";
     public static final String DUES_CANCELLED = "DUES_CANCELLED";
+    // The monthly payment reminder of a course (V36, doc 33 section 17). Target COURSE. Details: the two days, or the reason of an automatic clear.
+    public static final String DUES_REMINDER_SET = "DUES_REMINDER_SET";
+    public static final String DUES_REMINDER_CLEARED = "DUES_REMINDER_CLEARED";
 
     // Equipment, Malzeme takibi (docs 29 and 34). Target EQUIPMENT_ITEM (PROVIDER for an import). Ids, counts, numbers, enum values and field names only:
     // never an item name, a student name or a note.

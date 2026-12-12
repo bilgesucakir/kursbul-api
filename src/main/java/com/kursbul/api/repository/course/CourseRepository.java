@@ -6,6 +6,8 @@ import com.kursbul.api.entity.course.enums.LocationMode;
 import java.util.Optional;
 import java.util.UUID;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
@@ -34,4 +36,21 @@ public interface CourseRepository extends JpaRepository<CourseEntity, UUID>, Jpa
     @Modifying(flushAutomatically = true)
     @Query("update versioned CourseEntity c set c.location = null, c.locationMode = :mode where c.location.id = :locationId")
     int detachLocation(@Param("locationId") UUID locationId, @Param("mode") LocationMode mode);
+
+    /**
+     * Sets or clears the dues reminder days without touching the version of the course (the web may hold a course edit open while the reminder is
+     * changed on the dues page). Both null clears.
+     */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update CourseEntity c set c.duesReminderStartDay = :startDay, c.duesReminderEndDay = :endDay where c.id = :id")
+    int setDuesReminder(@Param("id") UUID id, @Param("startDay") Short startDay, @Param("endDay") Short endDay);
+
+    /**
+     * The courses the daily dues reminder job looks at (doc 33 section 17): reminder days set, MONTHLY, not free, not archived, of an active provider.
+     * With the provider (its name goes into the text). Page by id.
+     */
+    @Query("select c from CourseEntity c join fetch c.provider p where c.duesReminderStartDay is not null "
+            + "and c.billingPeriod = com.kursbul.api.entity.course.enums.BillingPeriod.MONTHLY and (c.free is null or c.free = false) "
+            + "and c.priceAmount is not null and c.status <> com.kursbul.api.entity.course.enums.CourseStatus.ARCHIVED and p.active = true order by c.id")
+    Slice<CourseEntity> findForDuesReminder(Pageable pageable);
 }

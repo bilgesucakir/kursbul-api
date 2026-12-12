@@ -174,6 +174,13 @@ public class CourseEntity extends AuditedEntity {
     @Column(name = "billing_period", length = 30)
     private BillingPeriod billingPeriod;
 
+    /** The payment period of a MONTHLY course as days of the month (V36, doc 33 section 17); both null = reminders off. Set only through the dues reminder routes. */
+    @Column(name = "dues_reminder_start_day")
+    private Short duesReminderStartDay;
+
+    @Column(name = "dues_reminder_end_day")
+    private Short duesReminderEndDay;
+
     @Column(name = "price_notes", length = 300)
     private String priceNotes;
 
@@ -525,6 +532,22 @@ public class CourseEntity extends AuditedEntity {
 
     public void setBillingPeriod(BillingPeriod billingPeriod) {
         this.billingPeriod = billingPeriod;
+    }
+
+    public Short getDuesReminderStartDay() {
+        return duesReminderStartDay;
+    }
+
+    public void setDuesReminderStartDay(Short duesReminderStartDay) {
+        this.duesReminderStartDay = duesReminderStartDay;
+    }
+
+    public Short getDuesReminderEndDay() {
+        return duesReminderEndDay;
+    }
+
+    public void setDuesReminderEndDay(Short duesReminderEndDay) {
+        this.duesReminderEndDay = duesReminderEndDay;
     }
 
     public DiscountType getDiscountType() {

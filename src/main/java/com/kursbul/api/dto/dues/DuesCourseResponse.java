@@ -14,8 +14,10 @@ import java.util.UUID;
  * <p>A course that became <b>free</b> (or has no billing period or price any more) still lists its old records: {@code courseFree} is true,
  * {@code billingPeriod}, {@code priceAmount} are null, {@code notRecorded} is empty, and {@code records} are the records whose own period holds the
  * {@code period} that was asked for (newest period first), or all records of the course when no {@code period} was given ({@code reference} is then null).
+ *
+ * <p>{@code reminder} is the payment reminder setting of the course (doc 33 section 17), so the web needs no extra call.
  */
 public record DuesCourseResponse(UUID courseId, BillingPeriod billingPeriod, BigDecimal priceAmount, String currency, LocalDate reference,
                                  List<DuesRecordResponse> records, List<DuesNotRecordedResponse> notRecorded, int recordedCount,
-                                 BigDecimal recordedTotal, boolean courseFree) {
+                                 BigDecimal recordedTotal, boolean courseFree, DuesReminderResponse reminder) {
 }

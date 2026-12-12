@@ -177,6 +177,59 @@ public final class EmailTemplates {
         return bodyOf(e.language(), tr, en);
     }
 
+    // ---------------------------------------------------------------- dues reminders (doc 33 section 17)
+
+    private static String oneLine(String s) {
+        return s == null ? "" : s.replaceAll("[\\r\\n]+", " ").trim();
+    }
+
+    /** 1st, 2nd, 3rd, 4th ... 11th, 12th, 13th, 21st, 22nd. */
+    static String ordinalEn(int n) {
+        int mod100 = n % 100;
+        if (mod100 >= 11 && mod100 <= 13) {
+            return n + "th";
+        }
+        return n + switch (n % 10) {
+            case 1 -> "st";
+            case 2 -> "nd";
+            case 3 -> "rd";
+            default -> "th";
+        };
+    }
+
+    public static String duesReminderSubject(DuesReminderEmail e) {
+        String course = oneLine(e.courseName());
+        return e.accountId() == null ? "Aidat hatırlatması: " + course : subjectOf(e.language(), "Aidat hatırlatması: " + course, "Dues reminder: " + course);
+    }
+
+    /**
+     * The reminder text. FIRST says between which days of the month the aidat is paid, LAST that today is the last day. Turkish uses "1. ile 5. günü"
+     * (no number suffixes to get wrong). A mail to an address the kurum entered (no account) is Turkish only, says why it was sent and how to stop it.
+     * No student name.
+     */
+    public static String duesReminderBody(DuesReminderEmail e) {
+        String course = "\"" + oneLine(e.courseName()) + "\"";
+        String provider = oneLine(e.providerName());
+        boolean first = e.kind() == com.kursbul.api.entity.dues.enums.DuesReminderKind.FIRST;
+        String tr = first
+                ? course + " için bu ayın aidatı her ayın " + e.startDay() + ". ile " + e.endDay() + ". günü arasında ödenir."
+                : course + " için bu ayın aidatının son ödeme günü bugün (ayın " + e.dueDay() + ". günü).";
+        if (e.accountId() == null) {
+            tr += "\nKurum: " + provider + "\nBu e-posta, " + provider + " kurumu öğrencinin aidat kayıtlarını Kursbul'da tuttuğu için gönderildi."
+                    + " Ödemeyi zaten yaptıysanız bu e-postayı dikkate almayabilirsiniz. Bu hatırlatmaları durdurmak için lütfen kurumla iletişime geçin.";
+            return bodyOf(AccountLanguage.TR, tr, tr);
+        }
+        String en = first
+                ? "The dues for this month for " + course + " are payable between the " + ordinalEn(e.startDay()) + " and the " + ordinalEn(e.endDay())
+                        + " of each month."
+                : "Today (the " + ordinalEn(e.dueDay()) + ") is the last day to pay this month's dues for " + course + ".";
+        tr += "\nKurum: " + provider + "\nÖdemeyi zaten yaptıysanız bu hatırlatmayı dikkate almayabilirsiniz."
+                + " Bu hatırlatmaları Kursbul'daki bildirim ayarlarınızdan kapatabilirsiniz.";
+        en += "\nProvider: " + provider + "\nIf you have already paid, you can ignore this reminder."
+                + " You can turn these reminders off in your notification settings in Kursbul.";
+        return bodyOf(e.language(), tr, en);
+    }
+
     // ---------------------------------------------------------------- monthly summary (doc 24)
 
     private static final String[] MONTHS_TR = {"Ocak", "Şubat", "Mart", "Nisan", "Mayıs", "Haziran", "Temmuz", "Ağustos", "Eylül", "Ekim", "Kasım", "Aralık"};

@@ -41,6 +41,11 @@ public class LoggingEmailSender implements EmailSender {
     }
 
     @Override
+    public void sendDuesReminder(DuesReminderEmail email) {
+        log.info("dues reminder {} (account {})", email.kind(), email.accountId());
+    }
+
+    @Override
     public void sendEmailChanged(EmailChangedEmail email) {
         log.info("email changed notice for account {}", email.accountId());
     }

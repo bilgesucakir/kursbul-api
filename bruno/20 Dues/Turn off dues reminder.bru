@@ -1,0 +1,21 @@
+meta {
+  name: Turn off dues reminder
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/reminder
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Turns the monthly payment reminder off (also 204 when it was already off). Needs DUES. Errors: 403 PLAN_FEATURE_NOT_INCLUDED; 404 COURSE_NOT_FOUND.
+}
