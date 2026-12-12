@@ -55,6 +55,16 @@ public class SmtpEmailSender implements EmailSender {
     }
 
     @Override
+    public void sendDuesReminder(DuesReminderEmail email) {
+        SimpleMailMessage message = new SimpleMailMessage();
+        message.setFrom(props.from());
+        message.setTo(email.toEmail());
+        message.setSubject(EmailTemplates.duesReminderSubject(email));
+        message.setText(EmailTemplates.duesReminderBody(email));
+        mailSender.send(message);
+    }
+
+    @Override
     public void sendEmailChanged(EmailChangedEmail email) {
         SimpleMailMessage message = new SimpleMailMessage();
         message.setFrom(props.from());

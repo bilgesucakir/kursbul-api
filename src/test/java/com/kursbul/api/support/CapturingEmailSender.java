@@ -127,4 +127,29 @@ public class CapturingEmailSender implements EmailSender {
     public List<MonthlySummaryEmail> summaries(String email) {
         return summaries.stream().filter(e -> e.toEmail().equalsIgnoreCase(email)).toList();
     }
+
+    private final List<com.kursbul.api.mail.DuesReminderEmail> duesReminders = new CopyOnWriteArrayList<>();
+    private final java.util.Set<String> failingDuesRecipients = java.util.concurrent.ConcurrentHashMap.newKeySet();
+
+    @Override
+    public void sendDuesReminder(com.kursbul.api.mail.DuesReminderEmail email) {
+        if (failingDuesRecipients.contains(email.toEmail().toLowerCase())) {
+            throw new IllegalStateException("simulated mail failure");
+        }
+        duesReminders.add(email);
+    }
+
+    /** Every dues reminder sent to this address, oldest first. */
+    public List<com.kursbul.api.mail.DuesReminderEmail> duesReminders(String email) {
+        return duesReminders.stream().filter(e -> e.toEmail().equalsIgnoreCase(email)).toList();
+    }
+
+    /** Makes every dues reminder to this address fail until {@link #stopFailingDuesReminders}. */
+    public void failDuesRemindersTo(String email) {
+        failingDuesRecipients.add(email.toLowerCase());
+    }
+
+    public void stopFailingDuesReminders() {
+        failingDuesRecipients.clear();
+    }
 }

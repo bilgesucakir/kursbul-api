@@ -104,6 +104,7 @@ Push does not exist yet. Each event writes **in-app `notification` rows** in the
 |---|---|---|---|---|
 | New announcement | every member account (deduplicated per account, active accounts only) | `NEW_ANNOUNCEMENT` | `{courseId, announcementId}` | no (doc 06: push only) |
 | New event | the same | `NEW_EVENT` | `{courseId, eventId}` | no |
+| Aidat payment reminder (monthly, 2026-12-12, [doc 33](33-api-dues.md) section 17) | the account linked to a student without a record for the month, on the first and the last day of the kurum's payment period | `DUES_REMINDER` | `{kind (FIRST or LAST), courseId, courseName, providerId, providerName, periodStart, startDay, endDay, dueDay}` | yes, when the `EMAIL` switch is on (default on); students without an account get an email only |
 
 - **Not backfilled:** someone who is accepted later does not get notifications for older posts (they read the list).
 - Titles and bodies are **not** in the payload (they can be edited or deleted later; the client opens the announcement by id with `GET .../announcements/{announcementId}`). Adding the title is a small change if the inbox needs it.
@@ -112,10 +113,11 @@ Push does not exist yet. Each event writes **in-app `notification` rows** in the
 
 ### Preferences (`notification_preference`, doc 12)
 
-Per account, notification type and channel (`PUSH`, `EMAIL`). **A missing row is the default: everything on, except `NEW_COURSE_MATCH`, which is opt-in and off** (doc 06). `PUT` stores a row for each switch it lists. Today the switches are read for exactly one thing:
+Per account, notification type and channel (`PUSH`, `EMAIL`). **A missing row is the default: everything on (`DUES_REMINDER` included), except `NEW_COURSE_MATCH`, which is opt-in and off** (doc 06). `PUT` stores a row for each switch it lists. Today the switches are read for exactly one thing:
 
 - **Application emails respect the `EMAIL` switch** of their type (doc 19): `APPLICATION_STATUS` (confirmation, in review, accepted, rejected, removed), `TRYOUT_INVITE`, `NEW_APPLICATION` (the provider's managers). Off means the email is not sent; the in-app row is still written.
 - **Security and account mail is never affected**: verification codes, password reset, the account and provider deletion codes and manager invitations do not look at the preferences at all (they are sent by `EmailSender.sendCode` / `sendProviderInvitation`, which never read the table).
+- **The aidat reminder email respects the `EMAIL` switch of `DUES_REMINDER`** (doc 33 section 17): off means no email, the in-app row is still written. A student without an account has no switches: the email goes to the address the kurum entered.
 - The `PUSH` switches and `NEW_ANNOUNCEMENT` / `NEW_EVENT` / `NEW_MESSAGE` are stored and returned, and wait for the push step.
 
 ## Read marks ("x people read this")

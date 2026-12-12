@@ -154,7 +154,8 @@ public class DuesServiceImpl implements DuesService {
         List<DuesRecordResponse> out = records.stream().map(mapper::record).toList();
         List<DuesPaymentEntity> counted = records.stream().filter(d -> d.getStatus() == DuesStatus.RECORDED).toList();
         BigDecimal total = counted.stream().map(DuesPaymentEntity::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
-        return new DuesCourseResponse(courseId, billing, course.getPriceAmount(), CURRENCY, reference, out, notRecorded, counted.size(), total, false);
+        return new DuesCourseResponse(courseId, billing, course.getPriceAmount(), CURRENCY, reference, out, notRecorded, counted.size(), total, false,
+                mapper.reminder(course));
     }
 
     /**
@@ -174,7 +175,7 @@ public class DuesServiceImpl implements DuesService {
         List<DuesPaymentEntity> counted = records.stream().filter(d -> d.getStatus() == DuesStatus.RECORDED).toList();
         BigDecimal total = counted.stream().map(DuesPaymentEntity::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new DuesCourseResponse(course.getId(), null, null, CURRENCY, period, records.stream().map(mapper::record).toList(), List.of(), counted.size(),
-                total, true);
+                total, true, mapper.reminder(course));
     }
 
     @Override

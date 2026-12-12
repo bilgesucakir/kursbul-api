@@ -1,0 +1,21 @@
+meta {
+  name: Get dues reminder
+  type: http
+  seq: 13
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/reminder
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The monthly payment reminder of the course: {enabled, startDay, endDay}, nulls when it is off. OWNER and STAFF. A read, never gated. The same value is in the list answer (reminder). Errors: 403 FORBIDDEN; 404 COURSE_NOT_FOUND.
+}

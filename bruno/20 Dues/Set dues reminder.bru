@@ -1,0 +1,26 @@
+meta {
+  name: Set dues reminder
+  type: http
+  seq: 14
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/reminder
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"startDay":1,"endDay":5}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+    expect(res.body.enabled).to.equal(true);
+  });
+}
+
+docs {
+  Turns the monthly payment reminder on or changes it: the kurum's payment period as days of the month ("her ayın 1–5'i arası"). On the first day every active student with no record for the month gets a reminder, on the last day a second one (in-app and email for a linked account, an email to the address the kurum entered otherwise). startDay and endDay are 1 to 31, start not after end; a day past the month's last day means the last day. Only for a MONTHLY course with aidat. Needs DUES. Errors: 400 DUES_REMINDER_MONTHLY_ONLY, VALIDATION_FAILED, INVALID_REQUEST; 403 PLAN_FEATURE_NOT_INCLUDED; 404 COURSE_NOT_FOUND.
+}

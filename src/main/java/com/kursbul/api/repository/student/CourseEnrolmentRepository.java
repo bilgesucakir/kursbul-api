@@ -61,4 +61,13 @@ public interface CourseEnrolmentRepository extends JpaRepository<CourseEnrolment
     /** The students with an open enrolment in the course (equipment: "give to a whole course"), each once. */
     @Query("select distinct e.student from CourseEnrolmentEntity e where e.course.id = :courseId and e.endDate is null")
     List<com.kursbul.api.entity.student.StudentEntity> findOpenStudents(@Param("courseId") UUID courseId);
+
+    /**
+     * The enrolments of a course that are open on {@code today} (start on or before, no end or an end on or after) of ACTIVE students, with the student
+     * and the linked account (the dues reminder job, doc 33 section 17). Newest start first.
+     */
+    @Query("select e from CourseEnrolmentEntity e join fetch e.student s left join fetch s.linkedAccount "
+            + "where e.course.id = :courseId and s.status = com.kursbul.api.entity.student.enums.StudentStatus.ACTIVE and e.startDate <= :today "
+            + "and (e.endDate is null or e.endDate >= :today) order by e.startDate desc, e.id")
+    List<CourseEnrolmentEntity> findOpenOfActiveStudents(@Param("courseId") UUID courseId, @Param("today") java.time.LocalDate today);
 }

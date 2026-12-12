@@ -580,8 +580,8 @@ class CourseSpaceTest extends ApplicationTestBase {
         Login u = plainUser();
         String url = "/api/v1/accounts/" + u.accountId() + "/notification-preferences";
         String defaults = get(u, url);
-        assertThat((List<?>) JsonPath.read(defaults, "$.preferences")).hasSize(14);
-        for (String type : List.of("APPLICATION_STATUS", "NEW_APPLICATION", "TRYOUT_INVITE", "NEW_MESSAGE", "NEW_ANNOUNCEMENT", "NEW_EVENT")) {
+        assertThat((List<?>) JsonPath.read(defaults, "$.preferences")).hasSize(16);
+        for (String type : List.of("APPLICATION_STATUS", "NEW_APPLICATION", "TRYOUT_INVITE", "NEW_MESSAGE", "NEW_ANNOUNCEMENT", "NEW_EVENT", "DUES_REMINDER")) {
             assertThat(pref(defaults, type, "PUSH")).as(type).isTrue();
             assertThat(pref(defaults, type, "EMAIL")).as(type).isTrue();
         }
@@ -648,7 +648,7 @@ class CourseSpaceTest extends ApplicationTestBase {
 
         // Security mail is never affected: even with every EMAIL switch off a reset code still goes out.
         StringBuilder all = new StringBuilder("{\"preferences\":[");
-        String[] types = {"APPLICATION_STATUS", "NEW_APPLICATION", "TRYOUT_INVITE", "NEW_MESSAGE", "NEW_ANNOUNCEMENT", "NEW_EVENT", "NEW_COURSE_MATCH"};
+        String[] types = {"APPLICATION_STATUS", "NEW_APPLICATION", "TRYOUT_INVITE", "NEW_MESSAGE", "NEW_ANNOUNCEMENT", "NEW_EVENT", "NEW_COURSE_MATCH", "DUES_REMINDER"};
         for (int i = 0; i < types.length; i++) {
             all.append(i == 0 ? "" : ",").append("{\"type\":\"").append(types[i]).append("\",\"channel\":\"EMAIL\",\"enabled\":false}");
         }

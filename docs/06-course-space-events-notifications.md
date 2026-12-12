@@ -53,6 +53,7 @@ Both sides get notifications.
 | **New course in one of your interested branches** (decided 2026-11-28) | User | push |
 | **A course opened near you** (in your location preference: city / district, or within X km) (decided 2026-11-28) | User | push |
 | New chat message | User / provider managers | push (+ web for providers) |
+| **Aidat payment reminder** (decided 2026-12-12, [doc 33](33-api-dues.md) section 17, type `DUES_REMINDER`): on the first and the last day of the kurum's monthly payment period, for students with no aidat record for the month | The account linked to the student (in-app + email, switchable per channel); a student without an account gets an email to the address the kurum entered | in-app, email (push later) |
 
 "New course" notifications are **opt-in** in notification preferences and **rate-limited** (e.g. a daily digest at most), so users aren't spammed when many courses open at once. If a user has both interested branches and a location set, the default is to notify only for courses that match **both**.
 

@@ -20,4 +20,7 @@ public interface EmailSender {
 
     /** Sends the monthly summary PDF as an attachment (doc 24). Throws a runtime exception when the mail could not be handed over. */
     void sendMonthlySummary(MonthlySummaryEmail email);
+
+    /** Sends a monthly aidat payment reminder (doc 33 section 17). Throws a runtime exception when the mail could not be handed over. */
+    void sendDuesReminder(DuesReminderEmail email);
 }
