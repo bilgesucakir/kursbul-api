@@ -18,8 +18,8 @@ import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.multipart.MultipartFile;
 
-/** The logo and the cover photo of a provider (doc 25). Same rights as editing the provider: owners and admins. */
-@Tag(name = "Provider pictures", description = "Logo and cover photo (multipart upload, JPEG or PNG, at most 10 MB)")
+/** The logo of a provider (doc 25; the cover photo was removed 2026-12-13, owner decision). Same rights as editing the provider: owners and admins. */
+@Tag(name = "Provider pictures", description = "Logo (multipart upload, JPEG or PNG, at most 10 MB)")
 @RestController
 @RequestMapping(path = "/api/v1/providers/{providerId}", produces = MediaType.APPLICATION_JSON_VALUE)
 public class ProviderImageController {
@@ -45,20 +45,5 @@ public class ProviderImageController {
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void deleteLogo(@PathVariable UUID providerId) {
         images.deleteProviderImage(providerId, ImageKind.PROVIDER_LOGO);
-    }
-
-    @Operation(summary = "Upload or replace the cover photo (owner). Same rules as the logo, but always saved as JPEG")
-    @PutMapping(path = "/cover", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
-    @PreAuthorize(MEMBER)
-    public ImageResponse putCover(@PathVariable UUID providerId, @RequestPart("file") MultipartFile file) {
-        return images.setProviderImage(providerId, ImageKind.PROVIDER_COVER, file);
-    }
-
-    @Operation(summary = "Remove the cover photo (owner); 404 IMAGE_NOT_FOUND when there is none")
-    @DeleteMapping("/cover")
-    @PreAuthorize(MEMBER)
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    public void deleteCover(@PathVariable UUID providerId) {
-        images.deleteProviderImage(providerId, ImageKind.PROVIDER_COVER);
     }
 }

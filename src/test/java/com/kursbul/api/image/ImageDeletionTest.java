@@ -106,18 +106,17 @@ class ImageDeletionTest extends SearchTestBase {
     }
 
     @Test
-    void aCascadeFromAProviderQueuesLogoCoverAndAllPhotos() throws Exception {
+    void aCascadeFromAProviderQueuesTheLogoAndAllPhotos() throws Exception {
         Fx f = fixture();
         upload(HttpMethod.PUT, f.base() + "/logo", f.owner());
-        upload(HttpMethod.PUT, f.base() + "/cover", f.owner());
         upload(HttpMethod.POST, f.base() + "/courses/" + f.courseId() + "/photos", f.owner());
         upload(HttpMethod.POST, f.base() + "/locations/" + f.locationId() + "/photos", f.owner());
         // Deleting a provider removes its rows through the cascades of the schema; images are among them.
-        jdbc.update("delete from image where provider_id = ?::uuid and kind in ('PROVIDER_LOGO','PROVIDER_COVER')", f.providerId());
-        assertThat(queued()).hasSize(2);
+        jdbc.update("delete from image where provider_id = ?::uuid and kind = 'PROVIDER_LOGO'", f.providerId());
+        assertThat(queued()).hasSize(1);
         jdbc.update("delete from course where provider_id = ?::uuid", f.providerId());
         jdbc.update("delete from location where provider_id = ?::uuid", f.providerId());
-        assertThat(queued()).hasSize(4);
+        assertThat(queued()).hasSize(3);
         jdbc.update("delete from provider_member where provider_id = ?::uuid", f.providerId());
         // The provider row itself: image rows reference it with ON DELETE CASCADE (checked here on a provider that has only a picture).
         Login owner = manager();

@@ -31,13 +31,13 @@ public class PublicVisibilityChecker {
     }
 
     /**
-     * Can the public see this picture? A logo or cover: the provider is active. A course photo: the course is public. A venue photo:
+     * Can the public see this picture? A logo: the provider is active. A course photo: the course is public. A venue photo:
      * the venue shows its exact address and the provider is active (a photo of the building would reveal a hidden venue, doc 25).
      */
     public boolean imageIsPublic(UUID imageId) {
         return count("select count(*) from image i join provider p on p.id = i.provider_id left join course c on c.id = i.course_id "
                 + "left join location l on l.id = i.location_id where i.id = :id and " + publicSql.providerActive() + " and ("
-                + "i.kind in ('PROVIDER_LOGO', 'PROVIDER_COVER') or (i.kind = 'COURSE_PHOTO' and c.status = 'PUBLISHED') "
+                + "i.kind = 'PROVIDER_LOGO' or (i.kind = 'COURSE_PHOTO' and c.status = 'PUBLISHED') "
                 + "or (i.kind = 'LOCATION_PHOTO' and " + PublicVenuePhotos.VISIBLE + "))", imageId, null);
     }
 

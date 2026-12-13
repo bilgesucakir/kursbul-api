@@ -194,9 +194,9 @@ The API has **no suggestions endpoint** any more (removed 2026-12-12: the public
 - Local and test profiles do not send mail: the logging sender writes `invitation for provider <uuid>: <token>` (the token on purpose, never the address).
 - Plan limits (`MAX_MANAGERS`) are not checked yet: the `DEFAULT` plan is unlimited, and `EntitlementService` comes with the first limited plan.
 
-## Logo and cover photo (doc 25)
+## Logo (doc 25)
 
-`PUT /providers/{providerId}/logo`, `PUT .../cover` (multipart field `file`, owner or admin) upload or replace; `DELETE` removes. `ProviderResponse` has `logo` and `cover` (`ImageResponse` or null; the old `logoImageId` is gone), the public provider page has them too. Rules, sizes, limits and errors: [doc 25](25-api-images.md). Venue photos are on the location answers (`LocationResponse.photos`, always for the provider's own reads), see doc 25.
+`PUT /providers/{providerId}/logo` (multipart field `file`, every manager or admin) uploads or replaces; `DELETE` removes. `ProviderResponse` has `logo` (`ImageResponse` or null; the old `logoImageId` is gone), the public provider page has it too. **There is no cover photo:** the cover routes and the `cover` field were removed on 2026-12-13 (owner decision, V37). Rules, sizes, limits and errors: [doc 25](25-api-images.md). Venue photos are on the location answers (`LocationResponse.photos`, always for the provider's own reads), see doc 25.
 
 ## Deleting a provider
 Owner only, and only after re-authentication, like account deletion: the **current password**, or for accounts **without a password** a 6-digit code sent by `POST .../deletion-code` (purpose `DELETE_PROVIDER`, valid 15 minutes, 5 wrong tries kill it; with a password that call is 409 `PASSWORD_REAUTH_REQUIRED`). Missing: 400 `REAUTHENTICATION_REQUIRED`; wrong password: 403 `REAUTHENTICATION_FAILED`; wrong code: 400 `INVALID_OR_EXPIRED_CODE`. Google / Apple tokens are not accepted here: a social-only owner uses the email code.

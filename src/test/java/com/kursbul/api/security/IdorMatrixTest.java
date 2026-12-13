@@ -2196,8 +2196,6 @@ class IdorMatrixTest extends ProviderTestBase {
         return List.of(
                 new ImgRoute("PUT logo", "PUT", p + "/logo", true, null),
                 new ImgRoute("DELETE logo", "DELETE", p + "/logo", false, null),
-                new ImgRoute("PUT cover", "PUT", p + "/cover", true, null),
-                new ImgRoute("DELETE cover", "DELETE", p + "/cover", false, null),
                 new ImgRoute("POST course photo", "POST", p + "/courses/{course}/photos", true, null),
                 new ImgRoute("DELETE course photo", "DELETE", p + "/courses/{course}/photos/{img}", false, null),
                 new ImgRoute("PUT course photo order", "PUT", p + "/courses/{course}/photos/order", false, order),

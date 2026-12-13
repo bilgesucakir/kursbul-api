@@ -277,7 +277,7 @@ public class ProviderServiceImpl implements ProviderService {
                 p.getAgeMin() == null ? null : p.getAgeMin().intValue(), p.getAgeMax() == null ? null : p.getAgeMax().intValue(),
                 p.getActivitiesText(), p.getActiveAthleteCount(), p.getWorksWithDisabilities(), p.getDisabilityApproach(), types,
                 p.getDisabilityOtherText(), p.getStaffExperienceText(), p.getDisabilityNotes(), people,
-                p.getPlan().getCode(), pictures.get(ImageKind.PROVIDER_LOGO), pictures.get(ImageKind.PROVIDER_COVER), myRole,
+                p.getPlan().getCode(), pictures.get(ImageKind.PROVIDER_LOGO), myRole,
                 completeness(p), p.getCreatedAt(), p.getUpdatedAt());
     }
 

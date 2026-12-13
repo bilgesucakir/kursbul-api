@@ -175,10 +175,10 @@ Individuals without a venue (doc 02).
 | provider_id (cascade), district_id. PK both |
 
 ### `image`
-Logo, cover, course photos and venue photos, stored in R2 ([doc 25](25-api-images.md), **V23**; the first draft of this table from V1 was never used and V23 replaces it, together with `provider.logo_image_id`: the logo is now a row here).
-| id, kind (`PROVIDER_LOGO` \| `PROVIDER_COVER` \| `COURSE_PHOTO` \| `LOCATION_PHOTO`), provider_id (cascade), course_id (cascade, nullable), location_id (cascade, nullable), position (0-based, the order within a course or a venue), width, height (of the stored picture), base_key (unique; the random R2 folder `img/<uuid>`), content_type (`image/jpeg` | `image/png`), created_at, created_by (account, set null) |
+Logo, course photos and venue photos, stored in R2 ([doc 25](25-api-images.md), **V23**; the first draft of this table from V1 was never used and V23 replaces it, together with `provider.logo_image_id`: the logo is now a row here).
+| id, kind (`PROVIDER_LOGO` \| `COURSE_PHOTO` \| `LOCATION_PHOTO`; `PROVIDER_COVER` was removed in **V37**, 2026-12-13), provider_id (cascade), course_id (cascade, nullable), location_id (cascade, nullable), position (0-based, the order within a course or a venue), width, height (of the stored picture), base_key (unique; the random R2 folder `img/<uuid>`), content_type (`image/jpeg` | `image/png`), created_at, created_by (account, set null) |
 
-Rules in the database: `ck_image_parent` ties the kind to its parent (logo and cover: provider only; course photo: a course; venue photo: a location); a provider has at most one logo and one cover (`uq_image_provider_single`, partial unique index). The limit of 8 per course or venue is enforced by the service under a row lock on the parent.
+Rules in the database: `ck_image_parent` ties the kind to its parent (logo: provider only; course photo: a course; venue photo: a location); a provider has at most one logo (`uq_image_provider_single`, partial unique index). The limit of 8 per course or venue is enforced by the service under a row lock on the parent.
 
 ### `image_deletion`
 The queue of R2 key prefixes to delete (**V23**). A trigger on `image` (after delete, per row) inserts `base_key || '/'` for **every** deleted row, so a delete route, a replaced logo, an admin removal and every cascade (course, location, provider, or the provider's account deletion) are all covered. The upload code also queues the files of an upload whose row could not be saved. `ImageDeletionJob` works the queue off and removes a row only after its files are gone.

@@ -16,7 +16,7 @@ import org.springframework.data.repository.query.Param;
  */
 public interface ImageRepository extends JpaRepository<ImageEntity, UUID> {
 
-    /** The logo or cover of a provider. */
+    /** The logo of a provider. */
     Optional<ImageEntity> findByProvider_IdAndKind(UUID providerId, ImageKind kind);
 
     List<ImageEntity> findByProvider_IdAndKindIn(UUID providerId, Collection<ImageKind> kinds);

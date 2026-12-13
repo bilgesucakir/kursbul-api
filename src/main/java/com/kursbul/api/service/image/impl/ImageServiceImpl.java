@@ -102,7 +102,7 @@ public class ImageServiceImpl implements ImageService {
         this.processing = new Semaphore(props.processingConcurrency());
     }
 
-    // ---------------------------------------------------------------- provider logo and cover
+    // ---------------------------------------------------------------- provider logo
 
     @Override
     public ImageResponse setProviderImage(UUID providerId, ImageKind kind, MultipartFile file) {
@@ -117,7 +117,7 @@ public class ImageServiceImpl implements ImageService {
                         .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "PROVIDER_NOT_FOUND", "Provider not found."));
                 images.findByProvider_IdAndKind(providerId, kind).ifPresent(old -> {
                     images.delete(old);
-                    images.flush(); // the old row goes first (one logo / cover per provider); the trigger queues its files
+                    images.flush(); // the old row goes first (one logo per provider); the trigger queues its files
                     logRemoved(providerId, old, Map.of("kind", kind.name(), "replaced", true));
                 });
                 ImageEntity e = newRow(kind, provider, stored);
@@ -391,7 +391,7 @@ public class ImageServiceImpl implements ImageService {
     }
 
     private static void requireProviderKind(ImageKind kind) {
-        if (kind != ImageKind.PROVIDER_LOGO && kind != ImageKind.PROVIDER_COVER) {
+        if (kind != ImageKind.PROVIDER_LOGO) {
             throw new IllegalArgumentException("Not a provider picture kind");
         }
     }

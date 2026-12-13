@@ -86,18 +86,16 @@ class ImageModerationTest extends AdminTestBase {
     }
 
     @Test
-    void theNoteIsOptionalAndLogoCoverAndVenuePhotosCanBeRemovedToo() throws Exception {
+    void theNoteIsOptionalAndLogoAndVenuePhotosCanBeRemovedToo() throws Exception {
         Login admin = admin();
         Club c = club(true);
         String base = "/api/v1/providers/" + c.org().providerId();
         String logo = upload(HttpMethod.PUT, base + "/logo", c.org().owner());
-        String cover = upload(HttpMethod.PUT, base + "/cover", c.org().owner());
         String venue = venuePhoto(c);
         assertThat(read(ok("DELETE", admin, A + "/images/" + logo, null, 200), "$.kind")).isEqualTo("PROVIDER_LOGO");
-        assertThat(read(ok("DELETE", admin, A + "/images/" + cover, "{}", 200), "$.kind")).isEqualTo("PROVIDER_COVER");
         assertThat(read(ok("DELETE", admin, A + "/images/" + venue, "{\"note\":\"x\"}", 200), "$.kind")).isEqualTo("LOCATION_PHOTO");
         assertThat(count("select count(*) from image where provider_id = ?::uuid", c.org().providerId())).isZero();
-        assertThat(count("select count(*) from image_deletion where key_prefix like 'img/%'") ).isGreaterThanOrEqualTo(3);
+        assertThat(count("select count(*) from image_deletion where key_prefix like 'img/%'") ).isGreaterThanOrEqualTo(2);
         // The provider's team sees the removal in its own activity history, without keys.
         String history = ok("GET", c.org().owner(), base + "/activity?size=50", null, 200);
         assertThat(history).contains("ADMIN_IMAGE_REMOVED").doesNotContain("img/");

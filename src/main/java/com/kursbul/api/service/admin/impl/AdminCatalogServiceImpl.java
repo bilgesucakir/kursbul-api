@@ -175,7 +175,7 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
             p.addValue("providerId", providerId);
         }
         // The same rule as PublicVisibilityChecker.imageIsPublic: the provider is public and the picture's parent shows it.
-        String visible = "(" + publicSql.providerActive() + " and (i.kind in ('PROVIDER_LOGO', 'PROVIDER_COVER') or (i.kind = 'COURSE_PHOTO' and c.status = 'PUBLISHED') "
+        String visible = "(" + publicSql.providerActive() + " and (i.kind = 'PROVIDER_LOGO' or (i.kind = 'COURSE_PHOTO' and c.status = 'PUBLISHED') "
                 + "or (i.kind = 'LOCATION_PHOTO' and " + PublicVenuePhotos.VISIBLE + ")))";
         String from = " from image i join provider p on p.id = i.provider_id left join course c on c.id = i.course_id "
                 + "left join location l on l.id = i.location_id" + whereOf(where);

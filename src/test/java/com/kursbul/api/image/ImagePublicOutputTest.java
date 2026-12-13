@@ -16,7 +16,7 @@ import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * Where pictures show up (doc 25): the provider's logo and cover, the photos of a course, the thumbnail on the cards (search, map,
+ * Where pictures show up (doc 25): the provider's logo, the photos of a course, the thumbnail on the cards (search, map,
  * saved), and the venue photos, which the public only gets when the venue shows its exact address. Every address is built from the
  * public base address; the bucket endpoint never appears.
  */
@@ -33,7 +33,7 @@ class ImagePublicOutputTest extends SearchTestBase {
     }
 
     @Test
-    void logoCoverCoursePhotosAndThumbnailsReachThePublic() throws Exception {
+    void logoCoursePhotosAndThumbnailsReachThePublic() throws Exception {
         Login owner = manager();
         String tag = newTag();
         String providerId = createProviderNamed(owner, "CLUB", "Pics " + tag);
@@ -46,7 +46,6 @@ class ImagePublicOutputTest extends SearchTestBase {
         String base = "/api/v1/providers/" + providerId;
 
         String logo = upload(HttpMethod.PUT, base + "/logo", owner, 200);
-        String cover = upload(HttpMethod.PUT, base + "/cover", owner, 200);
         String first = upload(HttpMethod.POST, base + "/courses/" + course + "/photos", owner, 201);
         String second = upload(HttpMethod.POST, base + "/courses/" + course + "/photos", owner, 201);
         String venuePhoto = upload(HttpMethod.POST, base + "/locations/" + shown + "/photos", owner, 201);
@@ -57,10 +56,10 @@ class ImagePublicOutputTest extends SearchTestBase {
         assertThat(read(page, "$.photos[0].urls.small")).isEqualTo(read(first, "$.urls.small"));
         assertThat(JsonPath.<List<String>>read(page, "$.venuePhotos[*].id")).containsExactly(read(venuePhoto, "$.id"));
 
-        // The public provider page: logo, cover, venues with photos.
+        // The public provider page: logo, venues with photos, and no cover (removed 2026-12-13).
         String provider = publicOk("/api/v1/providers/" + providerId + "/public");
         assertThat(read(provider, "$.logo.id")).isEqualTo(read(logo, "$.id"));
-        assertThat(read(provider, "$.cover.id")).isEqualTo(read(cover, "$.id"));
+        assertThat(provider).doesNotContain("\"cover\"");
         assertThat(JsonPath.<List<String>>read(provider, "$.venues[0].photos[*].id")).containsExactly(read(venuePhoto, "$.id"));
 
         // Cards: the first photo, small size, in search, on the map and in the saved list.
@@ -141,12 +140,12 @@ class ImagePublicOutputTest extends SearchTestBase {
     }
 
     @Test
-    void theProviderAnswersOfTheOwnerShowLogoAndCoverAsImageObjects() throws Exception {
+    void theProviderAnswerOfTheOwnerShowsTheLogoAsAnImageObject() throws Exception {
         Login owner = manager();
         String providerId = createProviderNamed(owner, "CLUB", "Own pics " + newTag());
         String before = mvc.perform(authed(getReq("/api/v1/providers/" + providerId), owner.token())).andReturn().getResponse().getContentAsString();
         assertThat((Object) JsonPath.read(before, "$.logo")).isNull();
-        assertThat((Object) JsonPath.read(before, "$.cover")).isNull();
+        assertThat(before).doesNotContain("\"cover\"");
         assertThat(before).doesNotContain("logoImageId");
         String logo = upload(HttpMethod.PUT, "/api/v1/providers/" + providerId + "/logo", owner, 200);
         String after = mvc.perform(authed(getReq("/api/v1/providers/" + providerId), owner.token())).andReturn().getResponse().getContentAsString();

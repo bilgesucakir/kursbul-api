@@ -1,13 +1,14 @@
-# 25. Images API (logo, cover, course photos, venue photos)
+# 25. Images API (logo, course photos, venue photos)
 
 Built on `feature/images` (2026-12-05, V23). Pictures live in **Cloudflare R2**; the API is the only way in (no direct uploads, no signed URLs for the apps). Setup of the bucket: [setup/r2.md](setup/r2.md). Privacy rules: [doc 07](07-privacy-kvkk.md). Table: [doc 12](12-data-model.md) (`image`, `image_deletion`).
+
+> **Cover photo removed (2026-12-13, owner decision, V37).** The provider cover photo (kapak fotoğrafı) was never shown anywhere, so it is no longer collected or stored. `PUT` / `DELETE /providers/{p}/cover`, the `cover` field of `ProviderResponse` and of the public provider page, and the kind `PROVIDER_COVER` are gone. V37 deleted every cover row; the deletion trigger queued their files and `ImageDeletionJob` deletes them from R2 (see "Deletion: the queue"). Clients must not build a cover photo.
 
 ## What exists
 
 | Picture | Count | Who may change it | Sizes (small / medium / large, wide side in px) | Format |
 |---|---|---|---|---|
 | Provider **logo** | 1 | every manager (owner and STAFF), admin | 128 / 256 / 512 | PNG when the upload has transparency, else JPEG |
-| Provider **cover** | 1 | every manager (owner and STAFF), admin | 320 / 800 / 1600 | JPEG |
 | **Course photos** | up to 8, ordered | owner **and STAFF**, admin | 320 / 800 / 1600 | JPEG |
 | **Venue (location) photos** | up to 8, ordered | every manager (owner and STAFF), admin | 320 / 800 / 1600 | JPEG |
 
@@ -17,15 +18,15 @@ No profile photos of users, applicants or children. Not built: messages with pic
 
 | Route | Answer |
 |---|---|
-| `PUT /providers/{p}/logo`, `PUT /providers/{p}/cover` | 200 `ImageResponse`. Replaces the old one (its files are queued for deletion) |
-| `DELETE /providers/{p}/logo`, `DELETE /providers/{p}/cover` | 204; 404 `IMAGE_NOT_FOUND` when there is none |
+| `PUT /providers/{p}/logo` | 200 `ImageResponse`. Replaces the old one (its files are queued for deletion) |
+| `DELETE /providers/{p}/logo` | 204; 404 `IMAGE_NOT_FOUND` when there is none |
 | `POST /providers/{p}/courses/{c}/photos` | 201 `ImageResponse`, added at the end. 409 `PHOTO_LIMIT` at 8 |
 | `DELETE /providers/{p}/courses/{c}/photos/{imageId}` | 204 |
 | `PUT /providers/{p}/courses/{c}/photos/order` | body `{"imageIds":[...]}` = every photo id of the course exactly once; 200 with the photos in the new order; 400 `INVALID_IMAGE_ORDER` otherwise |
 | `POST /providers/{p}/locations/{l}/photos`, `DELETE .../photos/{imageId}`, `PUT .../photos/order` | the same three for a venue |
 | `DELETE /admin/images/{imageId}` | admin only, optional `{"note":"..."}` (doc 23). Works for every kind. 200 `{id, kind, providerId}` |
 
-Uploads are `multipart/form-data` with **one part named `file`**. Guards are the same as for editing the parent: a course photo like a course (every manager), the logo, the cover and venue photos like the provider and the venue (every manager since 2026-12-06, when STAFF got the right to edit the provider and its venues; a foreign manager gets 403 `FORBIDDEN`). A foreign provider id is 403 `FORBIDDEN`; an unknown or foreign course, venue or picture id under your own provider is 404. An archived course cannot change its photos (409 `COURSE_ARCHIVED`).
+Uploads are `multipart/form-data` with **one part named `file`**. Guards are the same as for editing the parent: a course photo like a course (every manager), the logo and venue photos like the provider and the venue (every manager since 2026-12-06, when STAFF got the right to edit the provider and its venues; a foreign manager gets 403 `FORBIDDEN`). A foreign provider id is 403 `FORBIDDEN`; an unknown or foreign course, venue or picture id under your own provider is 404. An archived course cannot change its photos (409 `COURSE_ARCHIVED`).
 
 ## Upload rules and processing
 
@@ -61,7 +62,7 @@ One shape everywhere (`ImageResponse`):
 
 | Where | Field |
 |---|---|
-| Provider answers (`ProviderResponse`) and the public provider page | `logo`, `cover` (each an `ImageResponse` or null). `logoImageId` is gone |
+| Provider answers (`ProviderResponse`) and the public provider page | `logo` (an `ImageResponse` or null). `logoImageId` is gone, and so is `cover` (2026-12-13) |
 | Course answers (`CourseResponse`) and the public course page | `photos`, in order |
 | Course cards (search, map list rows, saved courses) | `thumbnailUrl` = the **first photo, small size** (null without a photo). Read in the same query as the card: no N+1 |
 | Provider's own location answers (`LocationResponse`) | `photos`, always |
@@ -91,7 +92,7 @@ Settings (`ImageProperties`, prefix `kursbul.images`): `R2_ENDPOINT`, `R2_ACCESS
 
 ## Reports and admin
 
-- `IMAGE` is a report target type ([doc 21](21-api-chat-and-reports.md)). The picture must be publicly visible (provider active; logo and cover always, a course photo only of a published course, a venue photo only when the venue shows its address), else 404 `IMAGE_NOT_FOUND`, the same answer as for an unknown id.
+- `IMAGE` is a report target type ([doc 21](21-api-chat-and-reports.md)). The picture must be publicly visible (provider active; the logo always, a course photo only of a published course, a venue photo only when the venue shows its address), else 404 `IMAGE_NOT_FOUND`, the same answer as for an unknown id.
 - The admin report detail has `target.image` with kind, provider, course or venue, the three addresses and `publiclyVisible` ([doc 23](23-api-admin.md)).
 - `DELETE /admin/images/{imageId}` removes the row (the trigger queues the files) and writes `ADMIN_IMAGE_REMOVED` (kind and note, no key) scoped to the provider.
 
