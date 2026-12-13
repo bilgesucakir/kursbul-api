@@ -1,6 +1,7 @@
 package com.kursbul.api.image;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 
 import com.jayway.jsonpath.JsonPath;
@@ -22,7 +23,7 @@ import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 
 /**
- * The picture routes (docs/25-api-images.md): logo, cover, course photos, venue photos. Pictures go to an in-memory storage:
+ * The picture routes (docs/25-api-images.md): logo, course photos, venue photos (the cover photo was removed 2026-12-13). Pictures go to an in-memory storage:
  * no network, no R2, no disk. The processing itself is tested in {@link ImageProcessorTest}.
  */
 class ImageApiTest extends SearchTestBase {
@@ -151,26 +152,25 @@ class ImageApiTest extends SearchTestBase {
         assertThat(count("select count(*) from image where provider_id = ?::uuid and kind = 'PROVIDER_LOGO'", UUID.fromString(f.providerId()))).isEqualTo(1);
         // The old files are queued, not deleted inside the request.
         assertThat(count("select count(*) from image_deletion where key_prefix = ?", oldBase + "/")).isEqualTo(1);
-        // The provider answer shows the new logo, and no cover yet.
+        // The provider answer shows the new logo.
         String provider = mvc.perform(authed(getReq(f.base()), f.owner().token())).andReturn().getResponse().getContentAsString();
         assertThat(read(provider, "$.logo.id")).isEqualTo(read(second, "$.id"));
-        assertThat((Object) JsonPath.read(provider, "$.cover")).isNull();
         assertThat(logRows(f.providerId(), "IMAGE_ADDED")).isEqualTo(2);
         assertThat(logRows(f.providerId(), "IMAGE_REMOVED")).isEqualTo(1);
     }
 
     @Test
-    void theCoverIsAlwaysJpegAndCanBeDeleted() throws Exception {
+    void theCoverPhotoIsGoneFromTheRoutesTheAnswersAndTheSchema() throws Exception {
+        // Removed 2026-12-13 (owner decision, V37): no route, no field, and the database refuses the kind.
         Fx f = fixture();
-        String body = ok(upload(HttpMethod.PUT, f.base() + "/cover", f.owner(), "file", "cover.png", TestImages.png(TestImages.halfTransparent(900, 300))), 200);
-        assertThat(read(body, "$.urls.small")).endsWith("/320.jpg");
-        assertThat(read(body, "$.urls.large")).endsWith("/1600.jpg");
-        String provider = mvc.perform(authed(getReq(f.base()), f.owner().token())).andReturn().getResponse().getContentAsString();
-        assertThat(read(provider, "$.cover.id")).isEqualTo(read(body, "$.id"));
-        assertThat(mvc.perform(authed(deleteReq(f.base() + "/cover"), f.owner().token())).andReturn().getResponse().getStatus()).isEqualTo(204);
+        assertThat(upload(HttpMethod.PUT, f.base() + "/cover", f.owner(), photo()).getResponse().getStatus()).isIn(404, 405);
+        assertThat(mvc.perform(authed(deleteReq(f.base() + "/cover"), f.owner().token())).andReturn().getResponse().getStatus()).isIn(404, 405);
         assertThat(count("select count(*) from image where provider_id = ?::uuid", UUID.fromString(f.providerId()))).isZero();
-        assertThat(mvc.perform(authed(deleteReq(f.base() + "/cover"), f.owner().token())).andReturn().getResponse().getStatus()).isEqualTo(404);
-        assertThat(logRows(f.providerId(), "IMAGE_REMOVED")).isEqualTo(1);
+        String provider = mvc.perform(authed(getReq(f.base()), f.owner().token())).andReturn().getResponse().getContentAsString();
+        assertThat(provider).doesNotContain("\"cover\"");
+        assertThatThrownBy(() -> jdbc.update("insert into image (id, kind, provider_id, width, height, base_key, content_type) "
+                + "values (gen_random_uuid(), 'PROVIDER_COVER', ?::uuid, 10, 10, ?, 'image/jpeg')", f.providerId(), "img/" + UUID.randomUUID()))
+                .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
     }
 
     // ---------------------------------------------------------------- limit and order
@@ -252,7 +252,7 @@ class ImageApiTest extends SearchTestBase {
     // ---------------------------------------------------------------- guards
 
     @Test
-    void staffMayManageCoursePhotosAndTheLogoCoverAndVenuePhotos() throws Exception {
+    void staffMayManageCoursePhotosAndTheLogoAndVenuePhotos() throws Exception {
         Fx f = fixture();
         String photo = addCoursePhoto(f, f.staff());
         String course = f.base() + "/courses/" + f.courseId() + "/photos";
@@ -261,7 +261,6 @@ class ImageApiTest extends SearchTestBase {
 
         // Editing the provider is open to the staff, so are its pictures (doc 25: the same guard as for the parent).
         assertThat(upload(HttpMethod.PUT, f.base() + "/logo", f.staff(), photo()).getResponse().getStatus()).isEqualTo(200);
-        assertThat(upload(HttpMethod.PUT, f.base() + "/cover", f.staff(), photo()).getResponse().getStatus()).isEqualTo(200);
         assertThat(upload(HttpMethod.POST, f.base() + "/locations/" + f.locationId() + "/photos", f.staff(), photo()).getResponse().getStatus())
                 .isEqualTo(201);
         assertThat(mvc.perform(authed(deleteReq(f.base() + "/logo"), f.staff().token())).andReturn().getResponse().getStatus()).isEqualTo(204);
@@ -384,7 +383,7 @@ class ImageApiTest extends SearchTestBase {
         String photo = addCoursePhoto(f, f.owner());
         storage.available = false;
         for (MvcResult r : List.of(upload(HttpMethod.POST, f.base() + "/courses/" + f.courseId() + "/photos", f.owner(), photo()),
-                upload(HttpMethod.PUT, f.base() + "/logo", f.owner(), photo()), upload(HttpMethod.PUT, f.base() + "/cover", f.owner(), photo()),
+                upload(HttpMethod.PUT, f.base() + "/logo", f.owner(), photo()),
                 upload(HttpMethod.POST, f.base() + "/locations/" + f.locationId() + "/photos", f.owner(), photo()))) {
             assertThat(r.getResponse().getStatus()).isEqualTo(503);
             assertThat(read(r.getResponse().getContentAsString(), "$.code")).isEqualTo("IMAGES_NOT_CONFIGURED");

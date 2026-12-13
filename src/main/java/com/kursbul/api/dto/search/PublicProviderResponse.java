@@ -35,7 +35,6 @@ public record PublicProviderResponse(
         String disabilityNotes,
         String disabilityOtherText,
         ImageResponse logo,
-        ImageResponse cover,
         List<VenueResponse> venues,
         List<PlaceResponse> serviceAreas,
         long publishedCourseCount,

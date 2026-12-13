@@ -41,7 +41,7 @@ public interface AdminModerationService {
     AdminMessageResponse removeMessage(UUID messageId, String rawNote);
 
     /**
-     * Removes a picture (a logo, a cover, a course photo or a venue photo): the row is deleted and its files are queued for deletion
+     * Removes a picture (a logo, a course photo or a venue photo): the row is deleted and its files are queued for deletion
      * from the image storage. The provider can upload another one. 404 IMAGE_NOT_FOUND when it does not exist (a double click).
      */
     AdminImageResponse removeImage(UUID imageId, String rawNote);

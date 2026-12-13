@@ -61,10 +61,10 @@ public class ImageViews {
 
     // ---------------------------------------------------------------- reads
 
-    /** The logo and the cover of a provider (a missing one is not in the map). One query. */
+    /** The logo of a provider (not in the map when there is none). One query. */
     public Map<ImageKind, ImageResponse> providerImages(UUID providerId) {
         Map<ImageKind, ImageResponse> out = new EnumMap<>(ImageKind.class);
-        for (ImageEntity e : images.findByProvider_IdAndKindIn(providerId, List.of(ImageKind.PROVIDER_LOGO, ImageKind.PROVIDER_COVER))) {
+        for (ImageEntity e : images.findByProvider_IdAndKindIn(providerId, List.of(ImageKind.PROVIDER_LOGO))) {
             out.put(e.getKind(), response(e));
         }
         return out;

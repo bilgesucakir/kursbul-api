@@ -12,7 +12,7 @@ import java.util.UUID;
 
 /**
  * A provider as its managers (and admins) see it. {@code myRole} is the caller's own role (null for an admin who is
- * not a member). {@code logo} and {@code cover} are the pictures (null when there is none, doc 25). {@code completeness} says whether the provider may publish courses (step 3).
+ * not a member). {@code logo} is the picture (null when there is none, doc 25; the cover photo was removed 2026-12-13). {@code completeness} says whether the provider may publish courses (step 3).
  */
 public record ProviderResponse(
         UUID id,
@@ -41,7 +41,6 @@ public record ProviderResponse(
         List<KeyPersonResponse> keyPeople,
         String planCode,
         ImageResponse logo,
-        ImageResponse cover,
         ProviderMemberRole myRole,
         Completeness completeness,
         Instant createdAt,

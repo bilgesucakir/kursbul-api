@@ -33,10 +33,10 @@ class ImageRateLimitTest extends SearchTestBase {
         String q = createProviderNamed(other, "CLUB", "Limit2 " + newTag());
         byte[] jpeg = TestImages.jpeg(TestImages.quadrants(400, 300));
         assertThat(upload(HttpMethod.PUT, "/api/v1/providers/" + p + "/logo", owner, jpeg).getResponse().getStatus()).isEqualTo(200);
-        assertThat(upload(HttpMethod.PUT, "/api/v1/providers/" + p + "/cover", owner, jpeg).getResponse().getStatus()).isEqualTo(200);
+        assertThat(upload(HttpMethod.PUT, "/api/v1/providers/" + p + "/logo", owner, jpeg).getResponse().getStatus()).isEqualTo(200);
         assertThat(upload(HttpMethod.PUT, "/api/v1/providers/" + p + "/logo", owner, jpeg).getResponse().getStatus()).isEqualTo(200);
         int files = storage.fileCount();
-        MvcResult limited = upload(HttpMethod.PUT, "/api/v1/providers/" + p + "/cover", owner, jpeg);
+        MvcResult limited = upload(HttpMethod.PUT, "/api/v1/providers/" + p + "/logo", owner, jpeg);
         assertThat(limited.getResponse().getStatus()).isEqualTo(429);
         assertThat(read(limited.getResponse().getContentAsString(), "$.code")).isEqualTo("TOO_MANY_REQUESTS");
         assertThat(limited.getResponse().getHeader("Retry-After")).isNotNull();

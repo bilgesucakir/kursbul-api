@@ -157,7 +157,7 @@ public class PublicProviderServiceImpl implements PublicProviderService {
                 WorkingHoursRules.toResponse(e.getPublicHolidaysClosed(), workingDays.findByProviderId(providerId)),
                 e.getWorkingHoursText(), e.getAgeMin(), e.getAgeMax(), e.getActivitiesText(), e.getActiveAthleteCount(),
                 e.getWorksWithDisabilities(), e.getDisabilityApproach(), types, e.getStaffExperienceText(), e.getDisabilityNotes(),
-                e.getDisabilityOtherText(), pictures.get(ImageKind.PROVIDER_LOGO), pictures.get(ImageKind.PROVIDER_COVER), venues(p), serviceAreas(p), courseCount, courses);
+                e.getDisabilityOtherText(), pictures.get(ImageKind.PROVIDER_LOGO), venues(p), serviceAreas(p), courseCount, courses);
     }
 
     // ---------------------------------------------------------------- helpers

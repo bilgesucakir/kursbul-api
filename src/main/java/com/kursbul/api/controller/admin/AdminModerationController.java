@@ -75,7 +75,7 @@ public class AdminModerationController {
         return moderation.removeMessage(messageId, note(request));
     }
 
-    @Operation(summary = "Remove a picture (logo, cover, course photo or venue photo): the row is deleted and its files are queued for deletion from the image storage. Optional note; 404 IMAGE_NOT_FOUND")
+    @Operation(summary = "Remove a picture (logo, course photo or venue photo): the row is deleted and its files are queued for deletion from the image storage. Optional note; 404 IMAGE_NOT_FOUND")
     @DeleteMapping("/images/{imageId}")
     public AdminImageResponse removeImage(@PathVariable UUID imageId, @Valid @RequestBody(required = false) AdminActionRequest request) {
         return moderation.removeImage(imageId, note(request));
