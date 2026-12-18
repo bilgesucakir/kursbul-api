@@ -33,7 +33,7 @@
   | Growing (hundreds of daily users) | ~$15 | ~$27 | ~$40 |
   | Worst realistic (thousands, ~4 GB RAM DB, 20 GB, 400 GB egress) | ~$46–84 | ~$87 | ~$100 (no PITR) / ~$200 (with PITR) |
 
-- **Test:** Neon **Free** plan, project `kursbul-test`, region Frankfurt. $0, 100 compute-hours a month, sleeps after 5 min idle and **wakes automatically** on the next connection.
+- **Test:** Neon **Free** plan, project `kursbul-test`, region Frankfurt. $0, 100 compute-hours a month, sleeps after 5 min idle and **wakes automatically** on the next connection. **Update 2026-12-18:** the Free allowance ran out, so the project was moved to Neon **Launch** (~$16 / month estimate, see [COSTS.md](COSTS.md)).
 - **Prod:** Neon **Launch** (pay per use: ~$0.106 per compute-unit-hour, storage $0.35/GB-month, 500 GB egress included then $0.10/GB, no per-query fees, no minimum). Created just before real users, after the KVKK legal check.
 - **Trade-off:** waking from sleep adds a short delay to the first query after an idle period. Acceptable for test. For prod, decide whether to turn scale-to-zero off (then it costs like the "always on" scenario, ~$20+).
 - No per-operation fees (unlike Atlas Flex). Storage and egress are minor for us because images live in R2.

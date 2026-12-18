@@ -2,7 +2,7 @@
 
 What Kursbul costs to build and run. Update this file whenever something is bought, a plan changes, or a free tier is outgrown. Prices in US dollars unless noted.
 
-_Last updated: 2026-12-03_
+_Last updated: 2026-12-18_
 
 ## Paid so far
 
@@ -21,7 +21,7 @@ _Last updated: 2026-12-03_
 | Domain `kursbul.app` | Cloudflare Registrar | $14.20 / year from 2027-12 | Current domain. |
 | Domain `courseman.app` | Cloudflare Registrar | $14.20 / year from 2027-12 | Old name, kept or dropped at the owner's choice. |
 | Apple Developer Program | Existing membership | 600 TL / year | Türkiye pricing (not the $99 list price). Already held by the owner (shared with other apps), so not an extra cost for Kursbul. Needed for Sign in with Apple and the iOS app. |
-| Neon (PostgreSQL + PostGIS) | Free (test) | $0 | Prod planned on Neon Launch (usage-based, roughly from $19 / month). See doc 08. |
+| Neon (PostgreSQL + PostGIS) | Launch (paid, usage-based) | ~$16 / month (Neon's estimate) | Upgraded 2026-12-18: the Free plan's 100 compute-hour monthly allowance was used up and the database was at risk of suspension. Billed by use (compute-hours, storage), so the real bill can differ. See doc 08. |
 | Cloudflare DNS + Email Routing | Free | $0 | info@kursbul.app forwards to the owner. |
 | Google Cloud (Sign in with Google) | Free | $0 | OAuth sign-in has no charge. |
 | GitHub (repos, project board) | Free | $0 | |
@@ -35,5 +35,4 @@ _Last updated: 2026-12-03_
 
 - Render: a separate prod service later if test and prod are split.
 - Brevo (email): likely paid once Kursbul sends more than 300 emails a day (codes, application and chat notices, monthly summaries); paid plans from about $9 / month.
-- Neon (database): likely Neon Launch for prod, usage-based, roughly from $19 / month.
-- Expected monthly total at launch, roughly: Render $7–8 + Neon ~$19 + Brevo ~$9 + Claude $24 = **about $60 / month**, plus the domains and the Apple membership yearly.
+- Expected monthly total at launch, roughly: Render $7–8 + Neon ~$16 + Brevo ~$9 + Claude $24 = **about $57 / month**, plus the domains and the Apple membership yearly.
