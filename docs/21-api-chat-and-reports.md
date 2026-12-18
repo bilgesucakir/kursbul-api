@@ -29,7 +29,7 @@ Every endpoint needs a logged-in account with a **verified email** (doc 13). JSO
 | `POST /conversations/{conversationId}/block` / `unblock` | 200 the conversation |
 | `POST /reports`, `GET /reports?page=&size=` | reports, below |
 
-Conversation (user view): `id, providerId, providerName, courseId, courseName, startedBy (USER|PROVIDER), lastMessageAt, lastMessage {preview (first 100 characters), side, createdAt}, unreadCount, blockedByMe, canSend, createdAt`. `canSend` is false while either side has blocked (who did is not said; `blockedByMe` says only whether it was this side).
+Conversation (user view): `id, providerId, providerName, providerLogo (the provider's logo as an image object like `logo` of the public provider page, null without one; the logos of a page are read in one query), courseId, courseName, startedBy (USER|PROVIDER), lastMessageAt, lastMessage {preview (first 100 characters), side, createdAt}, unreadCount, blockedByMe, canSend, createdAt`. `canSend` is false while either side has blocked (who did is not said; `blockedByMe` says only whether it was this side).
 
 ### Provider side (`/api/v1/providers/{providerId}`, OWNER and STAFF only; an admin gets 403 as well)
 

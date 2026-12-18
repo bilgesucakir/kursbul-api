@@ -39,6 +39,9 @@ public interface ImageRepository extends JpaRepository<ImageEntity, UUID> {
             + "order by i.position, i.createdAt, i.id")
     List<ImageEntity> findLocationPhotos(@Param("locationIds") Collection<UUID> locationIds);
 
+    @Query("select i from ImageEntity i where i.provider.id in :providerIds and i.kind = com.kursbul.api.entity.image.enums.ImageKind.PROVIDER_LOGO")
+    List<ImageEntity> findLogosOfProviders(@Param("providerIds") Collection<UUID> providerIds);
+
     long countByCourse_Id(UUID courseId);
 
     long countByLocation_Id(UUID locationId);

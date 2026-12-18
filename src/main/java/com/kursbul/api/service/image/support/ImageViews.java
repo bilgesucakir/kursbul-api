@@ -70,6 +70,18 @@ public class ImageViews {
         return out;
     }
 
+    /** The logos of several providers by provider id (a provider without a logo is not in the map). One query. */
+    public Map<UUID, ImageResponse> providerLogos(Collection<UUID> providerIds) {
+        Map<UUID, ImageResponse> out = new HashMap<>();
+        if (providerIds.isEmpty()) {
+            return out;
+        }
+        for (ImageEntity e : images.findLogosOfProviders(providerIds)) {
+            out.put(e.getProvider().getId(), response(e));
+        }
+        return out;
+    }
+
     /** The photos of one course in their order. */
     public List<ImageResponse> coursePhotos(UUID courseId) {
         return images.findCoursePhotos(courseId).stream().map(this::response).toList();

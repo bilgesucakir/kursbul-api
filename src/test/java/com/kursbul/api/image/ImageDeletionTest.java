@@ -127,7 +127,7 @@ class ImageDeletionTest extends SearchTestBase {
         jdbc.update("delete from provider where id = ?::uuid", lone);
         assertThat(queued()).contains(key + "/");
         assertThat(count("select count(*) from image where provider_id = ?::uuid", lone)).isZero();
-        assertThat(deletion.run().deleted()).isEqualTo(5);
+        assertThat(deletion.run().deleted()).isEqualTo(4); // 2 logos + 1 course photo + 1 venue photo (no cover since V37)
         assertThat(storage.keys()).isEmpty();
     }
 

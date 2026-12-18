@@ -2315,7 +2315,7 @@ class IdorMatrixTest extends ProviderTestBase {
         ensureImages();
         List<String> problems = new ArrayList<>();
         // The three course routes are open to STAFF: upload, order, delete.
-        MvcResult added = sendImage(staff1.token(), imageRoutes().get(4), "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/photos");
+        MvcResult added = sendImage(staff1.token(), imageRoutes().get(2), "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/photos");
         assertThat(added.getResponse().getStatus()).as(added.getResponse().getContentAsString()).isEqualTo(201);
         String id = read(added.getResponse().getContentAsString(), "$.id");
         assertThat(send(staff1.token(), "PUT", "/api/v1/providers/" + p1.id() + "/courses/" + p1.courseId() + "/photos/order", "{\"imageIds\":[\"" + id + "\"]}")

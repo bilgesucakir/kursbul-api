@@ -38,6 +38,7 @@ import com.kursbul.api.security.ratelimit.RateLimiter;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.chat.ChatService;
 import com.kursbul.api.service.chat.support.ChatNotifier;
+import com.kursbul.api.service.image.support.ImageViews;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.service.search.support.PublicVisibilityChecker;
 import com.kursbul.api.util.SortSupport;
@@ -119,6 +120,7 @@ public class ChatServiceImpl implements ChatService {
     private final PublicVisibilityChecker visibility;
     private final ProviderAccess access;
     private final ChatNotifier notifier;
+    private final ImageViews imageViews;
     private final ActivityLogService activity;
     private final RateLimiter rateLimiter;
     private final RateLimitProperties limits;
@@ -127,7 +129,7 @@ public class ChatServiceImpl implements ChatService {
     public ChatServiceImpl(ConversationRepository conversations, MessageRepository messages, ConversationReadStateRepository readStates,
                            NotificationRepository notifications, ApplicationRepository applications, AccountRepository accounts,
                            ProviderRepository providers, ProviderMemberRepository members, CourseRepository courses,
-                           PublicVisibilityChecker visibility, ProviderAccess access, ChatNotifier notifier, ActivityLogService activity,
+                           PublicVisibilityChecker visibility, ProviderAccess access, ChatNotifier notifier, ImageViews imageViews, ActivityLogService activity,
                            RateLimiter rateLimiter, RateLimitProperties limits, Clock clock) {
         this.conversations = conversations;
         this.messages = messages;
@@ -141,6 +143,7 @@ public class ChatServiceImpl implements ChatService {
         this.visibility = visibility;
         this.access = access;
         this.notifier = notifier;
+        this.imageViews = imageViews;
         this.activity = activity;
         this.rateLimiter = rateLimiter;
         this.limits = limits;
@@ -525,9 +528,10 @@ public class ChatServiceImpl implements ChatService {
         Map<UUID, Long> unread = unread(list, ChatSide.PROVIDER, accountId);
         Map<UUID, LastMessageResponse> last = lastMessages(list);
         Map<UUID, LastEventResponse> lastEvents = lastEvents(list);
+        Map<UUID, com.kursbul.api.dto.image.ImageResponse> logos = imageViews.providerLogos(list.stream().map(c -> c.getProvider().getId()).distinct().toList());
         List<ConversationResponse> out = new ArrayList<>(list.size());
         for (ConversationEntity c : list) {
-            out.add(new ConversationResponse(c.getId(), c.getProvider().getId(), c.getProvider().getName(),
+            out.add(new ConversationResponse(c.getId(), c.getProvider().getId(), c.getProvider().getName(), logos.get(c.getProvider().getId()),
                     c.getCourse() == null ? null : c.getCourse().getId(), c.getCourse() == null ? null : c.getCourse().getName(),
                     c.getStartedBy(), c.getLastMessageAt(), last.get(c.getId()), lastEvents.get(c.getId()), unread.getOrDefault(c.getId(), 0L),
                     c.getUserBlockedAt() != null, canSend(c), c.getCreatedAt()));
