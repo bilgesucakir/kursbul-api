@@ -21,6 +21,7 @@ import org.springframework.security.oauth2.server.resource.web.DefaultBearerToke
 import org.springframework.security.oauth2.server.resource.web.authentication.BearerTokenAuthenticationFilter;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.header.writers.ReferrerPolicyHeaderWriter;
+import org.springframework.security.web.header.writers.StaticHeadersWriter;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.OrRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
@@ -62,6 +63,8 @@ public class SecurityConfig {
                 // App Store Server Notifications V2 (docs/27): called by Apple, no token; the signed payload is verified.
                 PATHS.matcher(HttpMethod.POST, "/api/v1/store/apple/notifications"),
                 PATHS.matcher(HttpMethod.GET, "/actuator/health"),
+                // robots.txt for search engines (RobotsController): which public read endpoints may be fetched.
+                PATHS.matcher(HttpMethod.GET, "/robots.txt"),
                 // Reference lists (doc 14): cities, districts, branches, enums. The public search needs them for its filters.
                 PATHS.matcher(HttpMethod.GET, "/api/v1/reference/**"),
                 // Current legal text versions (docs/26): the sign-up screens need them before there is a token.
@@ -110,7 +113,9 @@ public class SecurityConfig {
                 .requestCache(rc -> rc.disable())
                 .headers(h -> h
                         .contentSecurityPolicy(csp -> csp.policyDirectives("default-src 'none'; frame-ancestors 'none'"))
-                        .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER)))
+                        .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.NO_REFERRER))
+                        // No API URL belongs in search results (Search Console listed https://api.kursbul.app/ as a 401 page).
+                        .addHeaderWriter(new StaticHeadersWriter("X-Robots-Tag", "noindex, nofollow")))
                 .authorizeHttpRequests(a -> a
                         .requestMatchers(publicMatcher).permitAll()
                         .anyRequest().authenticated())

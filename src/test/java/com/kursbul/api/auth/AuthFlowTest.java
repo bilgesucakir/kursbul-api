@@ -331,6 +331,16 @@ class AuthFlowTest extends AuthTestBase {
     }
 
     @Test
+    void robotsTxtIsPublicAndEveryAnswerIsNoindex() throws Exception {
+        mvc.perform(getReq("/robots.txt"))
+                .andExpect(status().isOk())
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.content().string(org.hamcrest.Matchers.containsString("Allow: /api/v1/courses/*/public")))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Robots-Tag", "noindex, nofollow"));
+        mvc.perform(getReq("/actuator/info"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.header().string("X-Robots-Tag", "noindex, nofollow"));
+    }
+
+    @Test
     void healthIsPublicButOtherActuatorPathsAreNot() throws Exception {
         mvc.perform(getReq("/actuator/health")).andExpect(status().isOk());
         mvc.perform(getReq("/actuator/info")).andExpect(status().isUnauthorized());
