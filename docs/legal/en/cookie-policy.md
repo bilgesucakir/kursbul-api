@@ -15,6 +15,7 @@ kursbul.app uses only entries that are **necessary** for the site to work. No ad
 | `kursbul.rt` | sessionStorage | Necessary | Keeping you signed in (the session refresh key). The sign-in key itself is held only in the page's memory. | Until you close the tab or sign out |
 | `kursbul.returnTo` | sessionStorage | Necessary | Taking you back, after you sign in, to the course you were looking at and the action you started (save, apply, message) | Deleted once you have signed in; at the latest when the tab closes |
 | `kursbul.lang` | localStorage | Necessary (functional) | Remembering your choice of Turkish or English | Until you delete it or change the language |
+| `kursbul.theme` | localStorage | Necessary (functional) | Remembering your appearance choice (follow the device, dark or light) | Until you delete it or change the appearance |
 | `__cf_bm` and similar | Cookie (Cloudflare) | Necessary (security) | Lets Cloudflare, which hosts the site, protect it from automated attacks and malicious traffic | 30 minutes at most |
 
 ## 3. Third-party services

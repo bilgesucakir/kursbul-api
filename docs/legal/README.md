@@ -25,7 +25,7 @@ Every text has the version `2026-12-06-taslak` until it is published; the publis
 - The texts themselves hold only what the user reads. Placeholders left: the publication date (the address is Maltepe / İstanbul only; a full address before launch).
 - **Health data consent** and the **guardian declaration** are **separate, unticked** checkboxes on the application form, right below the health section / guardian block, never bundled with the privacy notice. The consent checkbox is only shown when health data is entered; the guardian checkbox only for under-18 participants.
 - The English texts are translations; each says the Turkish text prevails.
-- **Web app rules (cookie policy):** the web app sets no cookies of its own and uses only `kursbul.rt` (sessionStorage, exists), `kursbul.returnTo` (sessionStorage) and `kursbul.lang` (localStorage); a new entry goes into the cookie policy first. Fonts are self-hosted (no Google Fonts), the map uses OpenFreeMap, no analytics or advertising tools; adding one needs a consent banner first and a new version of the cookie policy.
+- **Web app rules (cookie policy):** the web app sets no cookies of its own and uses only `kursbul.rt` (sessionStorage, exists), `kursbul.returnTo` (sessionStorage), `kursbul.lang` and `kursbul.theme` (localStorage); a new entry goes into the cookie policy first. Fonts are self-hosted (no Google Fonts), the map uses OpenFreeMap, no analytics or advertising tools; adding one needs a consent banner first and a new version of the cookie policy.
 - **Terms of use:** fee, refund and app store sections are added when paid membership arrives.
 - **Before launch (owner):** sign the KVKK standard contract with each service provider abroad (Render, Neon, Cloudflare, Brevo, Google, Apple, OpenFreeMap) and notify the Authority within 5 business days, as the privacy notice says; create the support@kursbul.app mailbox.
 
@@ -38,7 +38,7 @@ Every text has the version `2026-12-06-taslak` until it is published; the publis
 
 - **Height and weight are optional** for sports courses too (no health data is required anywhere). Code and docs 03, 07, 09, 19 changed with this branch.
 - **Providers can never export health data:** the applicant export has no health columns any more (doc 24).
-- **Cookies:** the web app sets no cookies of its own; only `kursbul.rt` (sessionStorage, exists), `kursbul.returnTo` (sessionStorage) and `kursbul.lang` (localStorage) are allowed, plus Cloudflare's security cookie. Fonts are self-hosted, the map uses OpenFreeMap (no cookies, no key). No analytics. Rules for the web app are in the note at the top of [cerez-politikasi.md](cerez-politikasi.md).
+- **Cookies:** the web app sets no cookies of its own; only `kursbul.rt` (sessionStorage, exists), `kursbul.returnTo` (sessionStorage), `kursbul.lang` and `kursbul.theme` (localStorage) are allowed, plus Cloudflare's security cookie. Fonts are self-hosted, the map uses OpenFreeMap (no cookies, no key). No analytics. Rules for the web app are in the note at the top of [cerez-politikasi.md](cerez-politikasi.md).
 - Password wording: "tek yönlü bir hash algoritmasıyla dönüştürülerek saklanır" (the API uses Argon2).
 
 ## For the lawyer (open points)
