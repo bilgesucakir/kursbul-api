@@ -16,6 +16,9 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.servlet.MvcResult;
 import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
+import org.springframework.mock.web.MockMultipartFile;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
+import com.kursbul.api.support.TestImages;
 
 /**
  * Chat (API step 8, doc 21): who may start a thread and when, reuse, paging and polling, unread counts, block rules,
@@ -124,6 +127,30 @@ class ChatTest extends ApplicationTestBase {
     }
 
     // ---------------------------------------------------------------- starting as a user
+
+    @Test
+    void theUserViewCarriesTheProvidersLogoOrNull() throws Exception {
+        Login u = plainUser();
+        String first = start(u, "Logo check");
+        String id = read(first, "$.id");
+        assertThat((Object) JsonPath.read(first, "$.providerLogo")).as("no logo yet").isNull();
+
+        Org other = org();
+        Login owner = other.owner();
+        MvcResult up = mvc.perform(multipart(HttpMethod.PUT, "/api/v1/providers/" + other.providerId() + "/logo")
+                .file(new MockMultipartFile("file", "p.jpg", "image/jpeg", TestImages.jpeg(TestImages.quadrants(300, 300))))
+                .header("Authorization", "Bearer " + owner.token())).andReturn();
+        assertThat(up.getResponse().getStatus()).as(up.getResponse().getContentAsString()).isEqualTo(200);
+        String logo = up.getResponse().getContentAsString();
+        String second = ok("POST", u, uBase(u), startBody(other.providerId(), null, "Second kurum"), 201);
+
+        String list = ok("GET", u, uBase(u), null, 200);
+        assertThat(read(list, "$.totalElements")).isEqualTo("2");
+        assertThat(values(list, "$.items[?(@.providerId=='" + other.providerId() + "')].providerLogo.id")).containsExactly(read(logo, "$.id"));
+        assertThat(values(list, "$.items[?(@.providerId=='" + org.providerId() + "')].providerLogo")).hasSize(1).containsNull();
+        assertThat(read(ok("GET", u, uBase(u) + "/" + read(second, "$.id"), null, 200), "$.providerLogo.urls.small")).isEqualTo(read(logo, "$.urls.small"));
+        assertThat((Object) JsonPath.read(ok("GET", u, uBase(u) + "/" + id, null, 200), "$.providerLogo")).isNull();
+    }
 
     @Test
     void aUserStartsFromACoursePageAndTheSecondStartReusesTheThread() throws Exception {
