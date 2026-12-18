@@ -13,6 +13,7 @@ kursbul.app yalnızca sitenin çalışması için **zorunlu** olan kayıtları k
 | `kursbul.rt` | sessionStorage | Zorunlu | Oturumunuzun açık kalması (oturum yenileme anahtarı). Giriş anahtarının kendisi yalnızca sayfanın belleğinde tutulur. | Sekmeyi kapatana veya çıkış yapana kadar |
 | `kursbul.returnTo` | sessionStorage | Zorunlu | Giriş yaptıktan sonra incelediğiniz kursa ve yarım kalan işleminize (kaydetme, başvuru, mesaj) dönebilmeniz | Giriş tamamlanınca silinir; en geç sekme kapanınca |
 | `kursbul.lang` | localStorage | Zorunlu (işlevsel) | Türkçe veya İngilizce dil seçiminizin hatırlanması | Siz silene veya dili değiştirene kadar |
+| `kursbul.theme` | localStorage | Zorunlu (işlevsel) | Görünüm seçiminizin (cihaza göre, koyu veya açık) hatırlanması | Siz silene veya görünümü değiştirene kadar |
 | `__cf_bm` ve benzeri | Çerez (Cloudflare) | Zorunlu (güvenlik) | Siteyi barındıran Cloudflare'ın, siteyi otomatik saldırılardan ve kötü amaçlı trafikten koruması | En fazla 30 dakika |
 
 ## 3. Üçüncü taraf hizmetler
