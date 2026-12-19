@@ -31,6 +31,7 @@ class CourseJoinMyCoursesTest extends CourseJoinTestBase {
         assertThat(read(json, "$.totalElements")).isEqualTo("1");
         assertThat(read(json, "$.items[0].courseId")).isEqualTo(course);
         assertThat(read(json, "$.items[0].source")).isEqualTo("ENROLMENT");
+        assertThat(read(json, "$.items[0].providerId")).isEqualTo(org.providerId());
         assertThat(read(json, "$.items[0].studentId")).isEqualTo(studentId);
         assertThat(read(json, "$.items[0].applicantFirstName")).isEqualTo("Ece");
         assertThat(JsonPath.<Object>read(json, "$.items[0].applicationId")).isNull();

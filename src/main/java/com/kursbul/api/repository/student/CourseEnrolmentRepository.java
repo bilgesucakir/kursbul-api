@@ -70,4 +70,9 @@ public interface CourseEnrolmentRepository extends JpaRepository<CourseEnrolment
             + "where e.course.id = :courseId and s.status = com.kursbul.api.entity.student.enums.StudentStatus.ACTIVE and e.startDate <= :today "
             + "and (e.endDate is null or e.endDate >= :today) order by e.startDate desc, e.id")
     List<CourseEnrolmentEntity> findOpenOfActiveStudents(@Param("courseId") UUID courseId, @Param("today") java.time.LocalDate today);
+
+    /** The open enrolments in one course of the students linked to the account (the member side of attendance and dues), with the student, by student name. */
+    @Query("select e from CourseEnrolmentEntity e join fetch e.student s where e.course.id = :courseId and e.endDate is null and s.linkedAccount.id = :accountId "
+            + "order by s.firstName, s.lastName, s.id")
+    List<CourseEnrolmentEntity> findOpenOfLinkedAccountInCourse(@Param("courseId") UUID courseId, @Param("accountId") UUID accountId);
 }

@@ -118,4 +118,9 @@ public interface DuesPaymentRepository extends JpaRepository<DuesPaymentEntity, 
             + "where c.provider.id = :providerId and s.status = com.kursbul.api.entity.student.enums.StudentStatus.ACTIVE and e.startDate <= :today "
             + "and (e.endDate is null or e.endDate >= :today)")
     List<com.kursbul.api.entity.student.CourseEnrolmentEntity> openEnrolmentsOfProvider(@Param("providerId") UUID providerId, @Param("today") LocalDate today);
+
+    /** The RECORDED records (not cancelled ones) of some students in one course, newest period first (the member side, doc 20). */
+    @Query("select d from DuesPaymentEntity d join fetch d.student where d.course.id = :courseId and d.student.id in :studentIds "
+            + "and d.status = com.kursbul.api.entity.dues.enums.DuesStatus.RECORDED order by d.periodStart desc, d.paidOn desc, d.id")
+    List<DuesPaymentEntity> findRecordedOfStudents(@Param("courseId") UUID courseId, @Param("studentIds") Collection<UUID> studentIds);
 }

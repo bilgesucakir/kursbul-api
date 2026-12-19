@@ -285,7 +285,7 @@ public class ApplicationServiceImpl implements ApplicationService {
             listedPeople.add(personKey(a.getCourse().getId(), a.getApplicantFirstName(), a.getApplicantLastName(), a.getApplicantBirthDate()));
             rows.add(new Row(a.getAcceptedAt() != null ? a.getAcceptedAt() : a.getSubmittedAt(), a.getId(), new MyCourseResponse(a.getId(),
                     a.getCourse().getId(), a.getCourse().getType(), a.getCourse().getLessonFormat(), a.getCourseNameSnapshot(),
-                    a.getProviderNameSnapshot(), a.getApplicantFirstName(), a.getApplicantLastName(), MyCourseSource.APPLICATION, null, null)));
+                    a.getCourse().getProvider().getId(), a.getProviderNameSnapshot(), a.getApplicantFirstName(), a.getApplicantLastName(), MyCourseSource.APPLICATION, null, null)));
         }
         for (CourseEnrolmentEntity e : enrolments.findOpenOfLinkedAccount(accountId)) {
             StudentEntity s = e.getStudent();
@@ -295,7 +295,7 @@ public class ApplicationServiceImpl implements ApplicationService {
                 continue;
             }
             rows.add(new Row(e.getCreatedAt(), e.getId(), new MyCourseResponse(null, c.getId(), c.getType(), c.getLessonFormat(), c.getName(),
-                    c.getProvider().getName(), s.getFirstName(), s.getLastName(), MyCourseSource.ENROLMENT, s.getId(), e.getStartDate())));
+                    c.getProvider().getId(), c.getProvider().getName(), s.getFirstName(), s.getLastName(), MyCourseSource.ENROLMENT, s.getId(), e.getStartDate())));
         }
         rows.sort(Comparator.comparing(Row::at, Comparator.nullsLast(Comparator.<Instant>reverseOrder()))
                 .thenComparing(Row::id, Comparator.reverseOrder()));
