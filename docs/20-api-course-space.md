@@ -63,8 +63,39 @@ Every announcement and event of these answers (lists, one item, and the answer o
 | `GET /courses/{courseId}/events/{eventId}` | 200. **Marks it read** for the account (once) |
 | `POST /courses/{courseId}/events/{eventId}/read` | 204, no body, like the announcement one. Also for events seen only in the combined upcoming list below |
 | `GET /events?from=&page=&size=` | 200 page: the **combined "Upcoming events"** of Kurslarım: events of **every course where the account has an `ACCEPTED` application or a linked student with an open enrolment** (doc 31), soonest first, each with `courseId` and `courseName`. `from` (ISO time) defaults to now |
+| `GET /courses/{courseId}/attendance?size=` | 200 `MemberAttendanceResponse`, see "My yoklama and aidat" below |
+| `GET /courses/{courseId}/dues` | 200 `MemberDuesResponse`, see below |
 
 Leaving stays `POST /accounts/{accountId}/applications/{applicationId}/leave` (doc 19). The list of courses is `GET /accounts/{accountId}/courses` (Kurslarım, doc 19).
+
+#### My yoklama and aidat (read only, `feature/member-space-data`)
+
+Membership is the same as for the rest of the space (an `ACCEPTED` application, or a student linked to the account with an open enrolment; anyone else: 404 `COURSE_NOT_FOUND`; another account's id in the path: 403). **Only the students linked to the caller's account with an open enrolment in that course are ever read**: an accepted application without a linked student gives `students: []`. The kurum's notes and staff names are never shown. Both are reads: never gated by a plan.
+
+`GET /api/v1/accounts/{accountId}/courses/{courseId}/attendance?size=50` (`size` 1..200, the sessions per student):
+
+```json
+{ "courseId": "…", "courseName": "Yüzme",
+  "students": [ { "studentId": "…", "firstName": "Ece", "lastName": "Demir",
+      "summary": { "sessionCount": 3, "presentCount": 2, "absentCount": 1 },
+      "sessions": [ { "sessionId": "…", "heldAt": "2026-12-18T15:30:00Z", "heldDate": "2026-12-18", "heldTime": "18:30:00", "present": true } ] } ] }
+```
+
+`summary` counts all marks of the student in the course, `sessions` are the newest first (the Turkish day and clock in `heldDate` / `heldTime`).
+
+`GET /api/v1/accounts/{accountId}/courses/{courseId}/dues`:
+
+```json
+{ "courseId": "…", "courseName": "Yüzme", "billingPeriod": "MONTHLY", "priceAmount": 500.00, "currency": "TRY", "courseFree": false,
+  "reminder": { "enabled": true, "startDay": 1, "endDay": 10 },
+  "students": [ { "studentId": "…", "firstName": "Ece", "lastName": "Demir", "paidUntil": "2026-11-30",
+      "payments": [ { "id": "…", "billingPeriod": "MONTHLY", "periodStart": "2026-11-01", "periodEnd": "2026-11-30", "periodLabel": null, "amount": 500.00, "paidOn": "2026-11-02" } ],
+      "due": [ { "periodStart": "2026-12-01", "periodEnd": "2026-12-31", "dueDate": "2026-12-10", "amount": 500.00, "overdue": false } ] } ] }
+```
+
+- `reminder` is the payment period of the course (days of the month, doc 33 section 17); `enabled: false` with null days when off. `billingPeriod` and `priceAmount` are null and `courseFree` is true for a course without aidat (old payments are still listed, `due` is empty).
+- `payments`: the `RECORDED` records of the student in the course (cancelled ones are not shown), newest period first, at most 200. `periodStart` / `periodEnd` are null for `ONE_TIME`. `paidUntil` is the last day of the latest recorded period of the course's current billing period (null when none, and for `ONE_TIME`).
+- `due`: the periods **not recorded yet**, by the same rule as the kurum's "paid until" view (doc 33 section 8a) so both sides agree: `MONTHLY` every month from the student's first aidat period up to this month (the last 24); `YEARLY` the 12 months that hold today; `ONE_TIME` one row without dates; `PER_TERM` and `PER_SESSION` have no calendar rule, so `due` is empty. `dueDate` is the end day of the payment period (clamped to the month length) when reminders are set, else the last day of the period (null for `ONE_TIME`); `overdue` is true when `dueDate` has passed (always for `ONE_TIME`). `amount` is the student's personal amount, else the course price.
 
 "Upcoming" means **not over yet**: the end time (or the start time, when there is no end) is not before the moment. An event that started an hour ago and ends in an hour is still upcoming; one that started an hour ago without an end time is past. A `courseName` is the course's current name.
 

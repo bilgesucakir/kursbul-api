@@ -17,6 +17,7 @@ public record MyCourseResponse(
         CourseType courseType,
         LessonFormat lessonFormat,
         String courseName,
+        UUID providerId,
         String providerName,
         String applicantFirstName,
         String applicantLastName,
