@@ -1,0 +1,36 @@
+meta {
+  name: Register device
+  type: http
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/devices
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "platform": "ANDROID",
+    "token": "fcm-token-from-the-phone"
+  }
+}
+
+script:post-response {
+  if (res.status === 200) bru.setVar("deviceId", res.body.id);
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Registers this phone's FCM token (doc 35). Idempotent: the same token again refreshes lastSeenAt and keeps the id; a token known on
+  another account moves to this one. 200 {id, platform, lastSeenAt, createdAt}; the token is not echoed. At most 10 phones per account
+  (the least recently seen goes). Self only.
+
+  Errors: 400 VALIDATION_FAILED (token 1-512 of A-Z a-z 0-9 _ : - .), UNSUPPORTED_PLATFORM (WEB); 403 FORBIDDEN.
+}

@@ -87,7 +87,10 @@ kursbul:
   membership:
     # Provider membership (docs/27-api-membership.md). Off until launch: every provider then has the PRO entitlements and nothing is gated.
     enforce: ${MEMBERSHIP_ENFORCE:false}
-    # The free period after a provider is created (doc 09 Q56): an ISO-8601 period.
+  push:
+    # Firebase Cloud Messaging (docs/35-api-push.md): the full JSON key of the Firebase service account. Empty = no push is sent.
+    firebase-service-account-json: ${FIREBASE_SERVICE_ACCOUNT_JSON:}
+    max-devices-per-account: 10
   store:
     apple:
       # Empty bundle id = Apple purchases are not configured (the Apple endpoints answer 503 STORE_NOT_CONFIGURED).

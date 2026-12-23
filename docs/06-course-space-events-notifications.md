@@ -57,7 +57,7 @@ Both sides get notifications.
 
 "New course" notifications are **opt-in** in notification preferences and **rate-limited** (e.g. a daily digest at most), so users aren't spammed when many courses open at once. If a user has both interested branches and a location set, the default is to notify only for courses that match **both**.
 
-Technical note for later: push on iOS uses APNs and on Android FCM (FCM can cover both). **Email already works** through Brevo SMTP (`no-reply@kursbul.app`, used for verification codes and invitations: [doc 13](13-auth.md), [setup/render.md](setup/render.md)). Notifications are **to be built** (API step 7).
+**Push is built (2026-12-23, [doc 35](35-api-push.md)):** every in-app notification of the table also goes to the account's phones through FCM (Android now; iOS through FCM with an APNs key later). **Email already works** through Brevo SMTP (`no-reply@kursbul.app`, used for verification codes and invitations: [doc 13](13-auth.md), [setup/render.md](setup/render.md)). Notifications are **to be built** (API step 7).
 
 ## Contact and messaging
 
