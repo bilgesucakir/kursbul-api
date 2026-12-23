@@ -45,7 +45,8 @@ public final class ImageProcessor {
     }
 
     /**
-     * @param logo      true for a provider logo (sizes 128 / 256 / 512, transparency kept as PNG)
+     * @param logo      true for a provider logo: cut to a square around its centre (owner 2026-12-23: a logo fills its square, no
+     *                  empty sides), sizes 128 / 256 / 512, transparency kept as PNG
      * @param maxPixels most pixels (width x height) accepted before decoding
      * @param maxSide   longest side accepted before decoding
      */
@@ -60,6 +61,9 @@ public final class ImageProcessor {
         boolean keepAlpha = logo && decoded.getColorModel().hasAlpha();
         ImageFormat out = keepAlpha ? ImageFormat.PNG : ImageFormat.JPEG;
         BufferedImage base = normalise(decoded, orientation, keepAlpha);
+        if (logo) {
+            base = centreSquare(base);
+        }
 
         int[] widths = logo ? LOGO_WIDTHS : PHOTO_WIDTHS;
         ProcessedImage.Variant[] variants = new ProcessedImage.Variant[widths.length];
@@ -82,6 +86,21 @@ public final class ImageProcessor {
         }
         ProcessedImage.Variant largest = variants[variants.length - 1];
         return new ProcessedImage(out, List.of(variants), largest.width(), largest.height());
+    }
+
+    /** The largest square around the centre: a wide picture loses its left and right edges, a tall one its top and bottom. */
+    static BufferedImage centreSquare(BufferedImage src) {
+        int w = src.getWidth();
+        int h = src.getHeight();
+        if (w == h) {
+            return src;
+        }
+        int side = Math.min(w, h);
+        BufferedImage out = new BufferedImage(side, side, src.getType());
+        Graphics2D g = out.createGraphics();
+        g.drawImage(src, -(w - side) / 2, -(h - side) / 2, null);
+        g.dispose();
+        return out;
     }
 
     // ---------------------------------------------------------------- decode

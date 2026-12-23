@@ -152,7 +152,31 @@ class ImageProcessorTest {
         ProcessedImage out = logo(TestImages.png(TestImages.quadrants(1_000, 600)));
         assertThat(out.variants()).extracting(ProcessedImage.Variant::nominalWidth).containsExactly(128, 256, 512);
         assertThat(out.variants()).extracting(ProcessedImage.Variant::width).containsExactly(128, 256, 512);
+        assertThat(out.variants()).extracting(ProcessedImage.Variant::height).containsExactly(128, 256, 512); // square
         assertThat(out.format()).isEqualTo(ImageFormat.JPEG); // no transparency: JPEG is smaller
+    }
+
+    @Test
+    void aWideLogoLosesItsSidesAndATallOneItsTopAndBottom() {
+        // 1000 x 600 -> the middle 600 x 600: still the four quadrants, each a quarter of the square
+        BufferedImage wide = TestImages.read(logo(TestImages.png(TestImages.quadrants(1_000, 600))).variants().get(2).bytes());
+        assertThat(wide.getWidth()).isEqualTo(wide.getHeight());
+        assertThat(TestImages.nearest(wide.getRGB(4, 4))).isEqualTo(TestImages.RED);
+        assertThat(TestImages.nearest(wide.getRGB(wide.getWidth() - 5, 4))).isEqualTo(TestImages.GREEN);
+        // 320 x 640 (smaller than 512: never enlarged) -> 320 x 320 from the middle
+        ProcessedImage tall = logo(TestImages.png(TestImages.quadrants(320, 640)));
+        assertThat(tall.variants()).extracting(ProcessedImage.Variant::width).containsExactly(128, 256, 320);
+        assertThat(tall.variants()).extracting(ProcessedImage.Variant::height).containsExactly(128, 256, 320);
+        BufferedImage t = TestImages.read(tall.variants().get(2).bytes());
+        assertThat(TestImages.nearest(t.getRGB(4, 4))).isEqualTo(TestImages.RED);
+        assertThat(TestImages.nearest(t.getRGB(4, t.getHeight() - 5))).isEqualTo(TestImages.BLUE);
+    }
+
+    @Test
+    void aPhotoKeepsItsShape() {
+        ProcessedImage out = photo(TestImages.png(TestImages.quadrants(1_600, 800)));
+        assertThat(out.width()).isEqualTo(1_600);
+        assertThat(out.height()).isEqualTo(800);
     }
 
     // ---------------------------------------------------------------- transparency
@@ -161,7 +185,8 @@ class ImageProcessorTest {
     void aLogoWithTransparencyStaysAPngWithTransparency() {
         ProcessedImage out = logo(TestImages.png(TestImages.halfTransparent(600, 300)));
         assertThat(out.format()).isEqualTo(ImageFormat.PNG);
-        assertThat(out.variants()).extracting(ProcessedImage.Variant::width).containsExactly(128, 256, 512);
+        // cut to the middle 300 x 300 (never enlarged); its left half is still the transparent one
+        assertThat(out.variants()).extracting(ProcessedImage.Variant::width).containsExactly(128, 256, 300);
         for (ProcessedImage.Variant v : out.variants()) {
             BufferedImage decoded = TestImages.read(v.bytes());
             assertThat(decoded.getColorModel().hasAlpha()).isTrue();
