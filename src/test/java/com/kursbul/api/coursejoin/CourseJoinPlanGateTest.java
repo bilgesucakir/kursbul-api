@@ -38,21 +38,22 @@ class CourseJoinPlanGateTest extends MembershipTestBase {
     @Test
     void starterCannotWriteTheCodeOrAnswerButStillReadsAndTheUserCanStillJoin() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month (the store free trial)
         String course = course(org, "SPORTS", b -> {
             b.put("ageMin", 18);
             b.put("ageMax", 60);
         });
         String joins = "/api/v1/providers/" + org.providerId() + "/course-joins";
 
-        // The free period: the code works.
+        // Pro in its free month: the code works.
         String expiresAt = java.time.Instant.now().plus(java.time.Duration.ofDays(10)).toString();
         String code = read(call(org.owner(), "PUT", codeUrl(org, course), Map.of("expiresAt", expiresAt)).getResponse().getContentAsString(), "$.code");
         Login user = plainUser();
         String joinId = read(call(user, "POST", "/api/v1/accounts/" + user.accountId() + "/course-joins", joinBody(code)).getResponse().getContentAsString(), "$.id");
         assertThat(joinId).isNotNull();
 
-        // The free period ends and there is no membership: STARTER rules.
-        ageProvider(org.providerId(), "2 months");
+        // The free month ends and there is no membership: STARTER rules.
+        endFreeMonth(org.providerId());
         MvcResult put = call(org.owner(), "PUT", codeUrl(org, course), Map.of("expiresAt", expiresAt));
         assertThat(put.getResponse().getStatus()).isEqualTo(403);
         assertThat(read(put.getResponse().getContentAsString(), "$.code")).isEqualTo("PLAN_FEATURE_NOT_INCLUDED");

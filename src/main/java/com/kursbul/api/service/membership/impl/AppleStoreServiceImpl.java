@@ -186,6 +186,7 @@ public class AppleStoreServiceImpl implements AppleStoreService {
                 m.setPlan(plan.get());
                 m.setStoreProductId(productId);
                 m.setExpiresAt(expires);
+                m.setFreeTrial(isFreeTrial(tx));
                 m.setGraceExpiresAt(null);
                 m.setAutoRenew(renewal == null || renewal.number("autoRenewStatus") == null || renewal.number("autoRenewStatus") == 1);
                 if (!locked) {
@@ -256,6 +257,7 @@ public class AppleStoreServiceImpl implements AppleStoreService {
         m.setStoreProductId(tx.string("productId"));
         m.setStartsAt(start);
         m.setExpiresAt(expires);
+        m.setFreeTrial(isFreeTrial(tx));
         m.setAutoRenew(true);
         return memberships.saveAndFlush(m);
     }
@@ -324,6 +326,7 @@ public class AppleStoreServiceImpl implements AppleStoreService {
             m.setStoreProductId(productId);
             m.setStartsAt(start);
             m.setExpiresAt(expires);
+            m.setFreeTrial(isFreeTrial(tx));
             m.setGraceExpiresAt(null);
             m.setStatus(MembershipStatus.ACTIVE);
             m.setLastSignedAt(signedAt);
@@ -373,6 +376,22 @@ public class AppleStoreServiceImpl implements AppleStoreService {
         if (!apple.allowsEnvironment(payload.string("environment"))) {
             throw invalid("ENVIRONMENT_NOT_ALLOWED", "This App Store environment is not accepted.");
         }
+    }
+
+    /**
+     * The transaction is the free trial of its plan (doc 27): Apple's introductory offer of the free-trial kind. `offerDiscountType`
+     * FREE_TRIAL says it directly; an older payload has only `offerType` 1 (introductory) with a price of 0.
+     */
+    static boolean isFreeTrial(AppleSignedPayload tx) {
+        if (tx == null) {
+            return false;
+        }
+        if ("FREE_TRIAL".equals(tx.string("offerDiscountType"))) {
+            return true;
+        }
+        Long offerType = tx.number("offerType");
+        Long price = tx.number("price");
+        return offerType != null && offerType == 1L && price != null && price == 0L;
     }
 
     private Optional<PlanEntity> planOf(StoreProperties.Apple apple, String productId) {

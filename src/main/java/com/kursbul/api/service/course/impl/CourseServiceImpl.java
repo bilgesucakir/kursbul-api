@@ -312,7 +312,7 @@ public class CourseServiceImpl implements CourseService {
             throw invalidState(c.getStatus() == CourseStatus.ARCHIVED
                     ? "An archived course cannot be published. Duplicate it instead." : "The course is already published.");
         }
-        // The paywall (doc 27): publishing needs the free period or a membership, and room under MAX_COURSES. Both do nothing while enforcement is off.
+        // The paywall (doc 27): publishing needs a running membership (a free month counts), and room under MAX_COURSES. Both do nothing while enforcement is off.
         membership.requirePublishing(providerId);
         entitlements.requireBelowLimit(providerId, FeatureKey.MAX_COURSES, courses.countByProvider_IdAndStatus(providerId, CourseStatus.PUBLISHED));
         if (c.getAdminHoldAt() != null) {

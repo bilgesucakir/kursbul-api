@@ -47,6 +47,7 @@ class DuesReminderPlanGateTest extends MembershipTestBase {
     @Test
     void theFreePeriodAndProMaySetAndSendButAStarterPlanMayOnlyRead() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month (the store free trial)
         String reminder = "/api/v1/providers/" + org.providerId() + "/courses/";
         String course = course(org, "SPORTS", b -> {
             b.put("free", false);
@@ -63,13 +64,13 @@ class DuesReminderPlanGateTest extends MembershipTestBase {
         jdbc.update("insert into course_enrolment (id, course_id, student_id, start_date, source) values (gen_random_uuid(), ?::uuid, ?::uuid, '2026-06-01', 'MANUAL')",
                 course, student);
 
-        // The free period has the PRO entitlements.
+        // Pro in its free month has the PRO entitlements.
         assertThat(status(call(org.owner(), "PUT", url, Map.of("startDay", 1, "endDay", 5)))).isEqualTo(200);
         service.run(JAN_1);
         assertThat(mail.duesReminders(email)).hasSize(1);
 
-        // The free period is over and nothing is bought: STARTER has no DUES.
-        ageProvider(org.providerId(), "2 months");
+        // The free month is over and nothing is bought: STARTER has no DUES.
+        endFreeMonth(org.providerId());
         assertThat(status(call(org.staff(), "GET", url, null))).isEqualTo(200);
         MvcResult put = call(org.owner(), "PUT", url, Map.of("startDay", 2, "endDay", 6));
         assertThat(status(put)).isEqualTo(403);

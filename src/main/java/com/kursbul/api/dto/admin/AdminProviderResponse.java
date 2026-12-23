@@ -14,7 +14,7 @@ public record AdminProviderResponse(UUID id, String name, ProviderType providerT
                                     List<Member> members, Membership membership, Instant createdAt, Instant updatedAt) {
 
     /** The membership as of now. The payer is not shown. Admins cannot grant or switch plans (doc 09 Q57). */
-    public record Membership(MembershipState state, String planCode, Instant freePeriodEndsAt, Instant expiresAt, MembershipSource source, Boolean autoRenew) {
+    public record Membership(MembershipState state, String planCode, boolean freeTrial, Instant expiresAt, MembershipSource source, Boolean autoRenew) {
     }
 
     public record Member(UUID accountId, String firstName, String lastName, ProviderMemberRole role, AccountStatus accountStatus, Instant joinedAt) {

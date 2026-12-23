@@ -67,6 +67,10 @@ public class ProviderMembershipEntity extends AuditedEntity {
     @Column(name = "auto_renew", nullable = false)
     private boolean autoRenew = true;
 
+    /** The current store period is the plan's free trial (the first month, no payment yet; doc 27). */
+    @Column(name = "free_trial", nullable = false)
+    private boolean freeTrial;
+
     /** The signed date of the newest store event applied; older events are ignored. */
     @Column(name = "last_signed_at")
     private Instant lastSignedAt;
@@ -157,6 +161,14 @@ public class ProviderMembershipEntity extends AuditedEntity {
 
     public void setAutoRenew(boolean autoRenew) {
         this.autoRenew = autoRenew;
+    }
+
+    public boolean isFreeTrial() {
+        return freeTrial;
+    }
+
+    public void setFreeTrial(boolean freeTrial) {
+        this.freeTrial = freeTrial;
     }
 
     public Instant getLastSignedAt() {

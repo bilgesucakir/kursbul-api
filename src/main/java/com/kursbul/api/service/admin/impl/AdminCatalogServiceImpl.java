@@ -198,13 +198,13 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<AdminMembershipItem> memberships(MembershipState state, String plan, MembershipSource source, int page, int size) {
-        // Same rules as MembershipResolver (doc 27): a running ACTIVE / GRACE row wins, else the free period (created_at + period), else NONE
-        // (with the newest bought membership shown for its end date and source). The period text comes from Period.toString(), never from input.
-        String freeEnds = "((p.created_at at time zone 'UTC' + interval '" + membership.freePeriod() + "') at time zone 'UTC')";
+    public PageResponse<AdminMembershipItem> memberships(MembershipState state, String plan, Boolean freeTrial, MembershipSource source, int page, int size) {
+        // Same rules as MembershipResolver (doc 27): a running ACTIVE / GRACE row gives the state, its plan and its free trial flag, else NONE
+        // (with the newest bought membership shown for its end date and source). There is no free month without a membership any more.
         String current = "(m.status = 'ACTIVE' and m.expires_at > now()) or (m.status = 'GRACE' and m.grace_expires_at > now())";
-        String stateSql = "case when m.id is not null and (" + current + ") then m.status when " + freeEnds + " > now() then 'FREE_PERIOD' else 'NONE' end";
-        String planSql = "case when m.id is not null and (" + current + ") then pl.code when " + freeEnds + " > now() then 'FREE_PERIOD' else null end";
+        String stateSql = "case when m.id is not null and (" + current + ") then m.status else 'NONE' end";
+        String planSql = "case when m.id is not null and (" + current + ") then pl.code else null end";
+        String trialSql = "(m.id is not null and (" + current + ") and m.free_trial)";
         String from = " from provider p left join lateral (select pm.* from provider_membership pm where pm.provider_id = p.id order by "
                 + "case when (pm.status = 'ACTIVE' and pm.expires_at > now()) or (pm.status = 'GRACE' and pm.grace_expires_at > now()) then 0 else 1 end, "
                 + "pm.expires_at desc limit 1) m on true left join plan pl on pl.id = m.plan_id";
@@ -218,6 +218,10 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
             where.add("(" + planSql + ") = :plan");
             p.addValue("plan", plan);
         }
+        if (freeTrial != null) {
+            where.add("coalesce(" + trialSql + ", false) = :freeTrial");
+            p.addValue("freeTrial", freeTrial);
+        }
         if (source != null) {
             where.add("m.source = :source");
             p.addValue("source", source.name());
@@ -225,15 +229,15 @@ public class AdminCatalogServiceImpl implements AdminCatalogService {
         String filter = from + whereOf(where);
         long total = count("select count(*)" + filter, p);
         p.addValue("limit", size).addValue("offset", (long) page * size);
-        List<AdminMembershipItem> items = jdbc.query("select p.id, p.name, " + stateSql + " state, " + planSql + " plan_code, m.source, "
-                + "case when m.id is not null and (" + current + ") then (case when m.status = 'GRACE' then m.grace_expires_at else m.expires_at end) "
-                + "when " + freeEnds + " > now() then " + freeEnds + " else m.expires_at end expires, m.auto_renew, m.id mid" + filter
+        List<AdminMembershipItem> items = jdbc.query("select p.id, p.name, " + stateSql + " state, " + planSql + " plan_code, coalesce(" + trialSql
+                + ", false) free_trial, m.source, case when m.id is not null and (" + current + ") then (case when m.status = 'GRACE' then m.grace_expires_at "
+                + "else m.expires_at end) else m.expires_at end expires, m.auto_renew, m.id mid" + filter
                 + " order by p.created_at desc, p.id desc limit :limit offset :offset", p, (rs, i) -> {
                     boolean bought = rs.getObject("mid") != null;
                     String src = rs.getString("source");
                     return new AdminMembershipItem(rs.getObject("id", UUID.class), rs.getString("name"), MembershipState.valueOf(rs.getString("state")),
-                            rs.getString("plan_code"), src == null ? null : MembershipSource.valueOf(src), instant(rs, "expires"),
-                            bought && !"FREE_PERIOD".equals(rs.getString("state")) ? rs.getBoolean("auto_renew") : null);
+                            rs.getString("plan_code"), rs.getBoolean("free_trial"), src == null ? null : MembershipSource.valueOf(src), instant(rs, "expires"),
+                            bought ? rs.getBoolean("auto_renew") : null);
                 });
         return page(items, page, size, total);
     }

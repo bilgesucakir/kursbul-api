@@ -30,8 +30,9 @@ class StudentPlanGateTest extends MembershipTestBase {
     @Test
     void freePeriodAndProMayWriteStarterMayOnlyRead() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month (the store free trial)
         assertThat(status(org.owner(), "POST", url(org), adult("Free"))).isEqualTo(201); // FREE_PERIOD
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "PRO", "ACTIVE", 10, null);
         String id = read(mvc.perform(authed(MockMvcRequestBuilders
                 .post(url(org)).contentType("application/json").content(toJson(adult("Pro"))), org.owner().token()))
@@ -57,10 +58,11 @@ class StudentPlanGateTest extends MembershipTestBase {
     @Test
     void acceptingAnApplicationCreatesTheStudentEvenOnStarter() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month (the store free trial)
         String course = course(org, "SPORTS", null);
         Login user = plainUser();
         String app = applicationId(submit(user, childBody(course, "Star", "Ter")));
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "STARTER", "ACTIVE", 10, null);
         act(org.owner(), org, app, "accept");
         assertThat(jdbc.queryForObject("select count(*) from student where provider_id = ?::uuid", Integer.class, org.providerId())).isEqualTo(1);

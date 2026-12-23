@@ -121,9 +121,20 @@ public abstract class MembershipTestBase extends ApplicationTestBase {
         return read(membership(who, providerId), "$.state");
     }
 
-    /** Moves the provider's creation date back, so its free period is over (or still running). */
-    protected void ageProvider(String providerId, String interval) {
-        jdbc.update("update provider set created_at = now() - ?::interval where id = ?::uuid", interval, providerId);
+    /**
+     * The kurum is in the free month of {@code planCode} (the store's free trial, no payment yet; doc 27): an ACTIVE store row with
+     * {@code free_trial}, ending in 20 days. A new kurum has no membership at all.
+     */
+    protected String giveTrial(String providerId, String planCode) {
+        String id = giveMembership(providerId, planCode, "ACTIVE", 20, null);
+        jdbc.update("update provider_membership set free_trial = true where id = ?::uuid", id);
+        return id;
+    }
+
+    /** The free month ends without a purchase: the kurum's free-trial rows expire. Nothing happens to a kurum without one. */
+    protected void endFreeMonth(String providerId) {
+        jdbc.update("update provider_membership set status = 'EXPIRED', expires_at = now() - interval '1 minute' where provider_id = ?::uuid and free_trial",
+                providerId);
     }
 
     /** Inserts a membership row directly (no store involved). {@code status} ACTIVE / GRACE / EXPIRED / REVOKED, ends in {@code daysLeft} days. */

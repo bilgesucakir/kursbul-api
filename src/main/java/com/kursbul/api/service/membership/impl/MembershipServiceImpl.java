@@ -4,7 +4,6 @@ import com.kursbul.api.config.MembershipProperties;
 import com.kursbul.api.dto.membership.MembershipResponse;
 import com.kursbul.api.entity.activitylog.enums.ActorRole;
 import com.kursbul.api.entity.membership.ProviderMembershipEntity;
-import com.kursbul.api.entity.membership.enums.MembershipState;
 import com.kursbul.api.entity.membership.enums.MembershipStatus;
 import com.kursbul.api.entity.provider.enums.ProviderMemberRole;
 import com.kursbul.api.exception.ApiException;
@@ -55,8 +54,8 @@ public class MembershipServiceImpl implements MembershipService {
     public MembershipResponse get(UUID providerId) {
         MembershipSnapshot s = resolver.snapshot(providerId);
         boolean mine = s.payerId() != null && s.payerId().equals(Caller.accountId());
-        return new MembershipResponse(s.state(), s.planCode(), s.freePeriodEndsAt(), s.expiresAt(),
-                s.source() != null ? s.source().name() : s.state() == MembershipState.FREE_PERIOD ? "FREE_PERIOD" : null, s.autoRenew(), mine,
+        return new MembershipResponse(s.state(), s.planCode(), s.freeTrial(), s.expiresAt(),
+                s.source() != null ? s.source().name() : null, s.autoRenew(), mine,
                 entitlements.list(providerId), props.enforce(), "app");
     }
 
@@ -69,7 +68,7 @@ public class MembershipServiceImpl implements MembershipService {
         if (!resolver.snapshot(providerId).hasAccess()) {
             // 403, not 402: 402 is not used anywhere else in this API.
             throw new ApiException(HttpStatus.FORBIDDEN, "MEMBERSHIP_REQUIRED",
-                    "To publish a course you need a membership or the free period. Get your membership in the app.");
+                    "To publish a course you need a membership (the first month is free). Get your membership in the app.");
         }
     }
 

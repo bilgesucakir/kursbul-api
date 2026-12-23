@@ -79,13 +79,14 @@ public class AdminCatalogController {
         return catalog.images(kind, providerId, page, size);
     }
 
-    @Operation(summary = "The membership of every provider (filters state, plan = STARTER, PRO or FREE_PERIOD, source). No payer")
+    @Operation(summary = "The membership of every provider (filters state, plan = STARTER or PRO, freeTrial = in the plan's free month, source). No payer")
     @GetMapping("/memberships")
     public PageResponse<AdminMembershipItem> memberships(@RequestParam(required = false) MembershipState state,
-                                                         @RequestParam(required = false) @Pattern(regexp = "^(STARTER|PRO|FREE_PERIOD)$") String plan,
+                                                         @RequestParam(required = false) @Pattern(regexp = "^(STARTER|PRO)$") String plan,
+                                                         @RequestParam(required = false) Boolean freeTrial,
                                                          @RequestParam(required = false) MembershipSource source,
                                                          @RequestParam(defaultValue = "0") @Min(0) int page,
                                                          @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return catalog.memberships(state, plan, source, page, size);
+        return catalog.memberships(state, plan, freeTrial, source, page, size);
     }
 }

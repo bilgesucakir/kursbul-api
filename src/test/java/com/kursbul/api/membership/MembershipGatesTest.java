@@ -54,47 +54,64 @@ class MembershipGatesTest extends MembershipTestBase {
         return jdbc.queryForObject("select count(*) from course where provider_id = ?::uuid and status = 'PUBLISHED'", Integer.class, providerId);
     }
 
-    // ---------------------------------------------------------------- the free period
+    // ---------------------------------------------------------------- the plans and the free month
 
     @Test
-    void aNewProviderIsInItsFreePeriodWithTheProEntitlements() throws Exception {
+    void aNewProviderHasNoMembershipAndTheSmallestLimits() throws Exception {
         Org org = org();
-        String json = membership(org.owner(), org.providerId());
-        assertThat(read(json, "$.state")).isEqualTo("FREE_PERIOD");
-        assertThat(read(json, "$.planCode")).isEqualTo("FREE_PERIOD");
-        assertThat(read(json, "$.enforce")).isEqualTo("true");
-        assertThat(read(json, "$.purchaseHint")).isEqualTo("app");
-        assertThat(read(json, "$.source")).isEqualTo("FREE_PERIOD");
-        Instant ends = Instant.parse(read(json, "$.freePeriodEndsAt"));
-        assertThat(ends).isBetween(Instant.now().plusSeconds(3600L * 24 * 27), Instant.now().plusSeconds(3600L * 24 * 32));
-        assertThat(ent(json, "MAX_COURSES", "limit")).isNull();
-        assertThat(ent(json, "MAX_MANAGERS", "limit")).isEqualTo(10);
-        assertThat(ent(json, "MAX_MANAGERS", "used")).isEqualTo(2); // the owner and the staff member
-        assertThat(ent(json, "MAX_LOCATIONS", "used")).isEqualTo(1);
-        assertThat(ent(json, "STATS_FUNNEL", "enabled")).isEqualTo(true);
-        assertThat(ent(json, "FEATURED_PLACEMENT", "key")).isEqualTo("FEATURED_PLACEMENT");
-        assertThat((List<?>) JsonPath.read(json, "$.entitlements")).hasSize(14);
-    }
-
-    @Test
-    void anOlderProviderWithoutAMembershipIsInStateNone() throws Exception {
-        Org org = org();
-        ageProvider(org.providerId(), "2 months");
         String json = membership(org.owner(), org.providerId());
         assertThat(read(json, "$.state")).isEqualTo("NONE");
         assertThat(JsonPath.<Object>read(json, "$.planCode")).isNull();
+        assertThat(JsonPath.<Boolean>read(json, "$.freeTrial")).isFalse();
+        assertThat(JsonPath.<Object>read(json, "$.source")).isNull();
+        assertThat(read(json, "$.enforce")).isEqualTo("true");
+        assertThat(read(json, "$.purchaseHint")).isEqualTo("app");
         // Nothing runs: the limits of the smallest plan apply to what the owner prepares.
         assertThat(ent(json, "MAX_COURSES", "limit")).isEqualTo(10);
         assertThat(ent(json, "STATS_FUNNEL", "enabled")).isEqualTo(false);
+        assertThat(ent(json, "MAX_MANAGERS", "used")).isEqualTo(2); // the owner and the staff member
+        assertThat((List<?>) JsonPath.read(json, "$.entitlements")).hasSize(14);
+    }
+
+    /** The four cases (owner 2026-12-23): Başlangıç, Başlangıç in its free month, Pro, Pro in its free month. The free month has its plan's entitlements. */
+    @Test
+    void theFreeMonthBelongsToAPlanAndHasThatPlansEntitlements() throws Exception {
+        for (String plan : new String[] {"STARTER", "PRO"}) {
+            for (boolean trial : new boolean[] {true, false}) {
+                Org org = org();
+                if (trial) {
+                    giveTrial(org.providerId(), plan);
+                } else {
+                    giveMembership(org.providerId(), plan, "ACTIVE", 20, null);
+                }
+                String json = membership(org.owner(), org.providerId());
+                String what = plan + (trial ? " in its free month" : "");
+                assertThat(read(json, "$.state")).as(what).isEqualTo("ACTIVE");
+                assertThat(read(json, "$.planCode")).as(what).isEqualTo(plan);
+                assertThat(JsonPath.<Boolean>read(json, "$.freeTrial")).as(what).isEqualTo(trial);
+                assertThat(read(json, "$.source")).as(what).isEqualTo("APP_STORE");
+                Instant ends = Instant.parse(read(json, "$.expiresAt"));
+                assertThat(ends).as(what).isBetween(Instant.now().plusSeconds(3600L * 24 * 19), Instant.now().plusSeconds(3600L * 24 * 21));
+                boolean pro = plan.equals("PRO");
+                assertThat(ent(json, "STATS_FUNNEL", "enabled")).as(what).isEqualTo(pro);
+                assertThat(ent(json, "STUDENT_MANAGEMENT", "enabled")).as(what).isEqualTo(pro);
+                assertThat(ent(json, "MAX_COURSES", "limit")).as(what).isEqualTo(pro ? null : 10);
+                // Either way the kurum may publish: the free month is a running membership.
+                String courseId = draftCourse(org);
+                courseAction(org.owner(), org.providerId(), courseId, "publish", 200);
+            }
+        }
     }
 
     @Test
-    void theFreePeriodSettingIsOneMonthFromCreation() throws Exception {
+    void whenTheFreeMonthEndsWithoutAPurchaseTheStateIsNone() throws Exception {
         Org org = org();
-        ageProvider(org.providerId(), "20 days");
-        assertThat(stateOf(org.owner(), org.providerId())).isEqualTo("FREE_PERIOD");
-        ageProvider(org.providerId(), "40 days");
-        assertThat(stateOf(org.owner(), org.providerId())).isEqualTo("NONE");
+        giveTrial(org.providerId(), "PRO");
+        assertThat(stateOf(org.owner(), org.providerId())).isEqualTo("ACTIVE");
+        endFreeMonth(org.providerId());
+        String json = membership(org.owner(), org.providerId());
+        assertThat(read(json, "$.state")).isEqualTo("NONE");
+        assertThat(JsonPath.<Boolean>read(json, "$.freeTrial")).isFalse();
     }
 
     // ---------------------------------------------------------------- the publishing gate
@@ -103,7 +120,7 @@ class MembershipGatesTest extends MembershipTestBase {
     void publishingNeedsTheFreePeriodOrAMembershipButDraftsStayOpen() throws Exception {
         Org org = org();
         String courseId = draftCourse(org);
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
 
         assertThat(errorCode(call(org.owner(), "POST", "/api/v1/providers/" + org.providerId() + "/courses/" + courseId + "/publish", null), 403))
                 .isEqualTo("MEMBERSHIP_REQUIRED");
@@ -131,7 +148,7 @@ class MembershipGatesTest extends MembershipTestBase {
     void aGraceMembershipStillPublishesAndShowsState() throws Exception {
         Org org = org();
         String courseId = draftCourse(org);
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "PRO", "GRACE", 3, null);
         assertThat(stateOf(org.owner(), org.providerId())).isEqualTo("GRACE");
         courseAction(org.owner(), org.providerId(), courseId, "publish", 200);
@@ -147,13 +164,18 @@ class MembershipGatesTest extends MembershipTestBase {
             ids.add(draftCourse(org));
         }
         giveMembership(org.providerId(), "STARTER", "ACTIVE", 10, null);
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         for (int i = 0; i < 10; i++) {
             courseAction(org.owner(), org.providerId(), ids.get(i), "publish", 200);
         }
         MvcResult blocked = call(org.owner(), "POST", "/api/v1/providers/" + org.providerId() + "/courses/" + ids.get(10) + "/publish", null);
         assertThat(errorCode(blocked, 403)).isEqualTo("PLAN_LIMIT_REACHED");
-        assertThat(read(blocked.getResponse().getContentAsString(), "$.message")).contains("MAX_COURSES");
+        String body = blocked.getResponse().getContentAsString();
+        // The details name the limit, so the apps can say "Başlangıç: 10 kurs" (owner 2026-12-23)
+        assertThat(read(body, "$.details.feature")).isEqualTo("MAX_COURSES");
+        assertThat(read(body, "$.details.limit")).isEqualTo("10");
+        assertThat(read(body, "$.details.planCode")).isEqualTo("STARTER");
+        assertThat(read(body, "$.message")).contains("Starter plan (10)");
         String json = membership(org.owner(), org.providerId());
         assertThat(ent(json, "MAX_COURSES", "used")).isEqualTo(10);
         assertThat(ent(json, "MAX_COURSES", "limit")).isEqualTo(10);
@@ -165,11 +187,12 @@ class MembershipGatesTest extends MembershipTestBase {
     @Test
     void courseDataAboveTheLimitAfterADowngradeStaysAndOnlyNewAdditionsAreBlocked() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month
         for (int i = 0; i < 12; i++) {
-            publish(org.owner(), org.providerId(), courseBody("ART", "Kurs " + newTag())); // free period: no limit
+            publish(org.owner(), org.providerId(), courseBody("ART", "Kurs " + newTag())); // Pro in its free month: no limit
         }
         assertThat(publishedCount(org.providerId())).isEqualTo(12);
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "STARTER", "ACTIVE", 10, null);
         assertThat(publishedCount(org.providerId())).isEqualTo(12); // nothing was unpublished
         String extra = draftCourse(org);
@@ -181,14 +204,14 @@ class MembershipGatesTest extends MembershipTestBase {
     void maxLocationsBlocksAnotherVenue() throws Exception {
         Org org = org(); // one venue already
         giveMembership(org.providerId(), "STARTER", "ACTIVE", 10, null);
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         String body = locationBody(districtId(34, 0), 40.99, 29.03, false, ALL_ANSWERS, null);
         assertThat(call(org.owner(), "POST", "/api/v1/providers/" + org.providerId() + "/locations", body).getResponse().getStatus()).isEqualTo(201); // STARTER: 2 venues
         assertThat(errorCode(call(org.owner(), "POST", "/api/v1/providers/" + org.providerId() + "/locations", body), 403)).isEqualTo("PLAN_LIMIT_REACHED");
 
         Org big = org();
         giveMembership(big.providerId(), "PRO", "ACTIVE", 10, null);
-        ageProvider(big.providerId(), "2 months");
+        endFreeMonth(big.providerId());
         assertThat(call(big.owner(), "POST", "/api/v1/providers/" + big.providerId() + "/locations", body).getResponse().getStatus()).isEqualTo(201);
         assertThat(call(big.owner(), "POST", "/api/v1/providers/" + big.providerId() + "/locations", body).getResponse().getStatus()).isEqualTo(201);
     }
@@ -196,11 +219,12 @@ class MembershipGatesTest extends MembershipTestBase {
     @Test
     void afterADowngradeWhatExistsStaysAndOnlyNewAdditionsAreBlocked() throws Exception {
         Org org = org(); // owner + staff = 2 managers, 1 venue
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month
         String body = locationBody(districtId(34, 0), 40.99, 29.03, false, ALL_ANSWERS, null);
-        for (int i = 0; i < 2; i++) { // 3 venues during the free period
+        for (int i = 0; i < 2; i++) { // 3 venues during the free month
             assertThat(call(org.owner(), "POST", "/api/v1/providers/" + org.providerId() + "/locations", body).getResponse().getStatus()).isEqualTo(201);
         }
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "STARTER", "ACTIVE", 10, null); // limits: 2 venues, 1 manager
         String json = membership(org.owner(), org.providerId());
         assertThat(ent(json, "MAX_LOCATIONS", "used")).isEqualTo(3);
@@ -218,20 +242,23 @@ class MembershipGatesTest extends MembershipTestBase {
     void maxManagersCountsMembersAndOpenInvitations() throws Exception {
         Org small = org(); // owner + staff = 2
         giveMembership(small.providerId(), "STARTER", "ACTIVE", 10, null);
-        ageProvider(small.providerId(), "2 months");
+        endFreeMonth(small.providerId());
         String invite = json("email", uniqueEmail(), "role", "STAFF");
         assertThat(errorCode(call(small.owner(), "POST", "/api/v1/providers/" + small.providerId() + "/invitations", invite), 403)).isEqualTo("PLAN_LIMIT_REACHED");
 
         Org big = org();
         giveMembership(big.providerId(), "PRO", "ACTIVE", 10, null);
-        ageProvider(big.providerId(), "2 months");
+        endFreeMonth(big.providerId());
         for (int i = 0; i < 8; i++) { // 2 members + 8 invitations = 10
             MvcResult r = call(big.owner(), "POST", "/api/v1/providers/" + big.providerId() + "/invitations", json("email", uniqueEmail(), "role", "STAFF"));
             assertThat(r.getResponse().getStatus()).as("invitation " + i + " " + r.getResponse().getContentAsString()).isEqualTo(201);
         }
         assertThat(ent(membership(big.owner(), big.providerId()), "MAX_MANAGERS", "used")).isEqualTo(10);
-        assertThat(errorCode(call(big.owner(), "POST", "/api/v1/providers/" + big.providerId() + "/invitations", json("email", uniqueEmail(), "role", "STAFF")), 403))
-                .isEqualTo("PLAN_LIMIT_REACHED");
+        MvcResult proFull = call(big.owner(), "POST", "/api/v1/providers/" + big.providerId() + "/invitations", json("email", uniqueEmail(), "role", "STAFF"));
+        assertThat(errorCode(proFull, 403)).isEqualTo("PLAN_LIMIT_REACHED");
+        // Pro only hears that the limit for this is reached, the plan is not named
+        assertThat(read(proFull.getResponse().getContentAsString(), "$.message")).isEqualTo("You have reached the limit for this.");
+        assertThat(read(proFull.getResponse().getContentAsString(), "$.details.planCode")).isEqualTo("PRO");
     }
 
     // ---------------------------------------------------------------- feature gates
@@ -239,9 +266,10 @@ class MembershipGatesTest extends MembershipTestBase {
     @Test
     void featuresThePlanLacksAre403AndTheBasicStatsStayOpen() throws Exception {
         Org org = org();
-        String courseId = course(org, "ART", null); // published during the free period
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month
+        String courseId = course(org, "ART", null); // published during the free month
         String p = "/api/v1/providers/" + org.providerId();
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "STARTER", "ACTIVE", 10, null);
         // STARTER has the Excel exports and announcements but no course-space events, funnel, demand or PDF (owner 2026-12-06).
         assertThat(errorCode(call(org.owner(), "POST", p + "/courses/" + courseId + "/events", "{\"title\":\"Match\",\"startsAt\":\"" + Instant.now().plusSeconds(86400) + "\"}"), 403))
@@ -262,9 +290,10 @@ class MembershipGatesTest extends MembershipTestBase {
     @Test
     void courseSpaceEventsAreGatedByTheirOwnEntitlement() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month
         String courseId = course(org, "ART", null);
         String p = "/api/v1/providers/" + org.providerId();
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), testPlan("CHAT"), "ACTIVE", 10, null);
         String event = "{\"title\":\"Match\",\"startsAt\":\"" + Instant.now().plusSeconds(86400) + "\"}";
         assertThat(errorCode(call(org.owner(), "POST", p + "/courses/" + courseId + "/events", event), 403)).isEqualTo("PLAN_FEATURE_NOT_INCLUDED");
@@ -276,9 +305,10 @@ class MembershipGatesTest extends MembershipTestBase {
     @Test
     void aPlanWithTheFeaturesOpensEveryGate() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month
         String courseId = course(org, "ART", null);
         String p = "/api/v1/providers/" + org.providerId();
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "PRO", "ACTIVE", 10, null);
         assertThat(call(org.owner(), "POST", p + "/courses/" + courseId + "/events", "{\"title\":\"Match\",\"startsAt\":\"" + Instant.now().plusSeconds(86400) + "\"}")
                 .getResponse().getStatus()).isEqualTo(201);
@@ -294,6 +324,7 @@ class MembershipGatesTest extends MembershipTestBase {
     @Test
     void aProviderWithoutMembershipIsHiddenEverywherePublicAndTheDataIsKept() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month
         String tag = newTag();
         String courseId = publish(org.owner(), org.providerId(), courseBody("ART", tag + " Resim"));
         Login fan = plainUser();
@@ -301,7 +332,7 @@ class MembershipGatesTest extends MembershipTestBase {
         assertThat(status("/api/v1/courses/" + courseId + "/public")).isEqualTo(200);
         assertThat(status("/api/v1/providers/" + org.providerId() + "/public")).isEqualTo(200);
 
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         assertThat(itemNames(publicOk("/api/v1/courses/search?q=" + tag))).isEmpty();
         assertThat(status("/api/v1/courses/" + courseId + "/public")).isEqualTo(404);
         assertThat(status("/api/v1/providers/" + org.providerId() + "/public")).isEqualTo(404);
@@ -325,7 +356,7 @@ class MembershipGatesTest extends MembershipTestBase {
         Org org = org();
         Login payer = manager();
         addMember(org.providerId(), payer.accountId(), "OWNER");
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         String membershipId = giveMembership(org.providerId(), "PRO", "ACTIVE", 10, payer.accountId());
         assertThat(stateOf(org.owner(), org.providerId())).isEqualTo("ACTIVE");
 
@@ -363,7 +394,7 @@ class MembershipGatesTest extends MembershipTestBase {
         Org org = org();
         Login payer = manager();
         addMember(org.providerId(), payer.accountId(), "OWNER");
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         String membershipId = giveMembership(org.providerId(), "PRO", "ACTIVE", 10, payer.accountId());
         MvcResult r = mvc.perform(authed(deleteJson("/api/v1/accounts/" + payer.accountId(), json("password", PASSWORD)), payer.token())).andReturn();
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(204);
@@ -410,12 +441,14 @@ class MembershipGatesTest extends MembershipTestBase {
     @Test
     void theAdminProviderViewShowsTheMembershipButTheAdminCannotGrantAPlan() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "STARTER"); // Başlangıç in its free month
         Login admin = admin();
         MvcResult r = call(admin, "GET", "/api/v1/admin/providers/" + org.providerId(), null);
         assertThat(r.getResponse().getStatus()).as(r.getResponse().getContentAsString()).isEqualTo(200);
         String json = r.getResponse().getContentAsString();
-        assertThat(read(json, "$.membership.state")).isEqualTo("FREE_PERIOD");
-        assertThat(read(json, "$.membership.planCode")).isEqualTo("FREE_PERIOD");
+        assertThat(read(json, "$.membership.state")).isEqualTo("ACTIVE");
+        assertThat(read(json, "$.membership.planCode")).isEqualTo("STARTER");
+        assertThat(JsonPath.<Boolean>read(json, "$.membership.freeTrial")).isTrue();
         // No grant route exists (Q57): a membership write on the admin paths is not found or not allowed.
         int status = call(admin, "POST", "/api/v1/admin/providers/" + org.providerId() + "/membership", "{\"planCode\":\"PRO\"}").getResponse().getStatus();
         assertThat(status).isIn(404, 405);

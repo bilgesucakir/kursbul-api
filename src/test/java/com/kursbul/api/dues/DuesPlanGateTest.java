@@ -37,6 +37,7 @@ class DuesPlanGateTest extends MembershipTestBase {
     @Test
     void freePeriodAndProMayWriteStarterMayOnlyReadAndExport() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month (the store free trial)
         String p = "/api/v1/providers/" + org.providerId();
         String course = course(org, "SPORTS", b -> {
             b.put("free", false);
@@ -51,11 +52,11 @@ class DuesPlanGateTest extends MembershipTestBase {
         jdbc.update("insert into course_enrolment (id, course_id, student_id, start_date, source) values (gen_random_uuid(), ?::uuid, ?::uuid, '2026-01-01', 'MANUAL')",
                 course, student);
 
-        // The free period has the PRO entitlements.
+        // Pro in its free month has the PRO entitlements.
         MvcResult created = call(org.owner(), "POST", url, Map.of("studentId", student, "period", "2026-03-01", "paidOn", "2026-03-10"));
         assertThat(status(created)).as(created.getResponse().getContentAsString()).isEqualTo(201);
         String id = read(created.getResponse().getContentAsString(), "$.id");
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "PRO", "ACTIVE", 10, null);
         assertThat(status(call(org.owner(), "POST", url, Map.of("studentId", student, "period", "2026-04-01", "paidOn", "2026-04-10")))).isEqualTo(201);
 
