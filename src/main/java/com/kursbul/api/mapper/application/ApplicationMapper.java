@@ -8,12 +8,17 @@ import com.kursbul.api.entity.application.ApplicationHealthEntity;
 import com.kursbul.api.entity.application.enums.ApplicationStatus;
 import com.kursbul.api.repository.application.ApplicationHealthRepository;
 import com.kursbul.api.repository.chat.ConversationRepository;
+import com.kursbul.api.repository.chat.MessageRepository;
 import com.kursbul.api.util.FieldEncryptor;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.Period;
 import java.time.ZoneId;
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.Comparator;
+import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
@@ -35,12 +40,15 @@ public class ApplicationMapper {
     private final FieldEncryptor encryptor;
     private final Clock clock;
     private final ConversationRepository conversations;
+    private final MessageRepository messages;
 
-    public ApplicationMapper(ApplicationHealthRepository healthRows, FieldEncryptor encryptor, Clock clock, ConversationRepository conversations) {
+    public ApplicationMapper(ApplicationHealthRepository healthRows, FieldEncryptor encryptor, Clock clock, ConversationRepository conversations,
+                             MessageRepository messages) {
         this.healthRows = healthRows;
         this.encryptor = encryptor;
         this.clock = clock;
         this.conversations = conversations;
+        this.messages = messages;
     }
 
     public LocalDate today() {
@@ -106,7 +114,36 @@ public class ApplicationMapper {
                         ageOn(a.getApplicantBirthDate(), today()), a.getApplicantGender(), a.getApplicantPhone(), a.getApplicantGrade()),
                 a.getRelationship(), guardian, a.getNotes(), a.getHealthWarningsAcknowledgedAt() != null, health, tryout,
                 a.getRejectionReason(), a.getRejectionNote(), a.getRemovalReasonNote(), a.getSubmittedAt(), a.getUpdatedAt(),
-                providerView ? a.getFirstResponseAt() : null, a.getAcceptedAt(), a.getFinalStatusAt(), conversationIds(List.of(a)).of(a));
+                providerView ? a.getFirstResponseAt() : null, a.getAcceptedAt(), a.getFinalStatusAt(), conversationIds(List.of(a)).of(a),
+                history(messages.stepsOf(a.getId()).stream()
+                        .map(r -> new ApplicationResponse.Step((ApplicationStatus) r[0], (Instant) r[1])).toList(), a));
+    }
+
+    /** The statuses that end an application: {@code finalStatusAt} is the moment it reached one. */
+    private static final Set<ApplicationStatus> ENDED = EnumSet.of(ApplicationStatus.REJECTED, ApplicationStatus.WITHDRAWN,
+            ApplicationStatus.LEFT, ApplicationStatus.REMOVED, ApplicationStatus.COURSE_DELETED);
+
+    /**
+     * Doc 19 `history`, newest first: the step lines of the chat thread (doc 21, one per status change since V35). A step whose line is
+     * missing (an application older than V35, or a thread removed by retention after 2 quiet years) comes from the application's own
+     * dates: {@code submittedAt}, {@code acceptedAt} and, for an ended application, {@code finalStatusAt}. Statuses that keep no date of
+     * their own (IN_REVIEW, TRYOUT_PENDING) then simply do not show.
+     */
+    static List<ApplicationResponse.Step> history(List<ApplicationResponse.Step> lines, ApplicationEntity a) {
+        List<ApplicationResponse.Step> out = new ArrayList<>(lines);
+        Set<ApplicationStatus> seen = EnumSet.noneOf(ApplicationStatus.class);
+        lines.forEach(s -> seen.add(s.status()));
+        if (!seen.contains(ApplicationStatus.SUBMITTED) && a.getSubmittedAt() != null) {
+            out.add(new ApplicationResponse.Step(ApplicationStatus.SUBMITTED, a.getSubmittedAt()));
+        }
+        if (!seen.contains(ApplicationStatus.ACCEPTED) && a.getAcceptedAt() != null) {
+            out.add(new ApplicationResponse.Step(ApplicationStatus.ACCEPTED, a.getAcceptedAt()));
+        }
+        if (ENDED.contains(a.getStatus()) && !seen.contains(a.getStatus()) && a.getFinalStatusAt() != null) {
+            out.add(new ApplicationResponse.Step(a.getStatus(), a.getFinalStatusAt()));
+        }
+        out.sort(Comparator.comparing(ApplicationResponse.Step::at).reversed());
+        return List.copyOf(out);
     }
 
     private ApplicationResponse.Health health(ApplicationHealthEntity h) {

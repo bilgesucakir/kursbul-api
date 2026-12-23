@@ -44,6 +44,14 @@ public interface MessageRepository extends JpaRepository<MessageEntity, UUID> {
             + "and (n.createdAt > m.createdAt or (n.createdAt = m.createdAt and n.id > m.id)))")
     List<MessageEntity> lastItemOf(@Param("ids") Collection<UUID> conversationIds);
 
+    /**
+     * The step lines of one application, newest first (doc 19 `history`): each row is {status, createdAt}. Read by application id, not
+     * through a conversation: the caller already owns the application. Only the status and the time, never the tryout place.
+     */
+    @Query("select m.eventStatus, m.createdAt from MessageEntity m where m.applicationId = :aid and m.kind = com.kursbul.api.entity.chat.enums.MessageKind.APPLICATION_EVENT "
+            + "order by m.createdAt desc, m.id desc")
+    List<Object[]> stepsOf(@Param("aid") UUID applicationId);
+
     /** Unread = messages of the OTHER side that the account has not read (no read state at or after their time). Rows: [conversationId, count]. */
     @Query("select m.conversation.id, count(m) from MessageEntity m where m.conversation.id in :ids and m.kind = com.kursbul.api.entity.chat.enums.MessageKind.TEXT and m.senderSide = :otherSide "
             + "and not exists (select 1 from ConversationReadStateEntity r where r.conversation.id = m.conversation.id "
