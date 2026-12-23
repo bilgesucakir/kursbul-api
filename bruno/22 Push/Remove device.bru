@@ -1,0 +1,23 @@
+meta {
+  name: Remove device
+  type: http
+  seq: 2
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/accounts/{{accountId}}/devices/{{deviceId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Stops push to one phone; the app calls it at sign-out, before the session ends (doc 35). 204. Self only.
+
+  Errors: 404 DEVICE_NOT_FOUND (unknown, or another account's); 403 FORBIDDEN.
+}

@@ -22,6 +22,7 @@ import org.hibernate.type.SqlTypes;
  * In-app notification list (doc 12, section 11). Payload holds ids for deep links, no sensitive values. Deleted after 90 days (Q-DM6, a job).
  */
 @Entity
+@jakarta.persistence.EntityListeners(com.kursbul.api.service.notification.support.PushOnCreate.class)
 @Table(name = "notification")
 public class NotificationEntity extends CreatedEntity {
 
