@@ -39,6 +39,7 @@ import tools.jackson.databind.json.JsonMapper;
 @Component
 public class FcmPushSender implements PushSender {
 
+    static final String CLICK_ACTION = "com.kursbul.app.OPEN_NOTIFICATION";
     static final String SCOPE = "https://www.googleapis.com/auth/firebase.messaging";
     private static final Logger log = LoggerFactory.getLogger(FcmPushSender.class);
 
@@ -101,21 +102,7 @@ public class FcmPushSender implements PushSender {
         if (credentials == null) {
             return Result.NOT_CONFIGURED;
         }
-        Map<String, Object> notification = new LinkedHashMap<>();
-        notification.put("title", m.title());
-        if (m.body() != null && !m.body().isBlank()) {
-            notification.put("body", m.body());
-        }
-        Map<String, Object> androidNotification = new LinkedHashMap<>();
-        androidNotification.put("channel_id", m.channel());
-        if (m.tag() != null) {
-            androidNotification.put("tag", m.tag());
-        }
-        Map<String, Object> message = new LinkedHashMap<>();
-        message.put("token", token);
-        message.put("notification", notification);
-        message.put("data", m.data());
-        message.put("android", Map.of("priority", "HIGH", "notification", androidNotification));
+        Map<String, Object> message = message(token, m);
         try {
             rest.post().uri("https://fcm.googleapis.com/v1/projects/" + credentials.projectId() + "/messages:send")
                     .header("Authorization", "Bearer " + accessToken())
@@ -128,6 +115,29 @@ public class FcmPushSender implements PushSender {
             log.warn("push could not be sent ({})", e.getClass().getSimpleName());
             return Result.FAILED;
         }
+    }
+
+    /** The FCM v1 `message` (docs/35-api-push.md). */
+    static Map<String, Object> message(String token, PushMessage m) {
+        Map<String, Object> notification = new LinkedHashMap<>();
+        notification.put("title", m.title());
+        if (m.body() != null && !m.body().isBlank()) {
+            notification.put("body", m.body());
+        }
+        Map<String, Object> androidNotification = new LinkedHashMap<>();
+        androidNotification.put("channel_id", m.channel());
+        // A tap opens the app through this action, also when it is already running (the app has an intent filter for it).
+        androidNotification.put("click_action", CLICK_ACTION);
+        if (m.tag() != null) {
+            androidNotification.put("tag", m.tag());
+        }
+        Map<String, Object> message = new LinkedHashMap<>();
+        // The apps register Firebase Installation IDs (firebase-messaging 25.1+); "fid" replaces the deprecated "token" field.
+        message.put("fid", token);
+        message.put("notification", notification);
+        message.put("data", m.data());
+        message.put("android", Map.of("priority", "HIGH", "notification", androidNotification));
+        return message;
     }
 
     /** 404 UNREGISTERED, or 400 INVALID_ARGUMENT naming the token: the token will never work again. */
