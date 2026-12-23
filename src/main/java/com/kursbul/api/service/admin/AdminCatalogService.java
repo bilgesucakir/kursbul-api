@@ -30,6 +30,6 @@ public interface AdminCatalogService {
 
     PageResponse<AdminImageItem> images(ImageKind kind, UUID providerId, int page, int size);
 
-    /** One row per provider. {@code plan} is STARTER, PRO or FREE_PERIOD. */
-    PageResponse<AdminMembershipItem> memberships(MembershipState state, String plan, MembershipSource source, int page, int size);
+    /** One row per provider. {@code plan} is STARTER or PRO; {@code freeTrial} keeps the ones in (true) or out of (false) the free month. */
+    PageResponse<AdminMembershipItem> memberships(MembershipState state, String plan, Boolean freeTrial, MembershipSource source, int page, int size);
 }

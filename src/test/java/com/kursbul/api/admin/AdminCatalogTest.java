@@ -128,16 +128,24 @@ class AdminCatalogTest extends AdminTestBase {
 
     @Test
     void theMembershipListFollowsTheMembershipRules() throws Exception {
-        // A new provider is in its free period.
-        String free = ok("GET", admin, A + "/memberships?state=FREE_PERIOD&size=100", null, 200);
-        List<String> ids = JsonPath.read(free, "$.items[*].providerId");
-        assertThat(ids).contains(org.providerId());
-        assertThat(free).doesNotContain("purchased").doesNotContain("payer");
+        // A new provider has no membership (the free month is the store's free trial of a plan, doc 27).
+        String none0 = ok("GET", admin, A + "/memberships?state=NONE&size=100", null, 200);
+        assertThat(JsonPath.<List<String>>read(none0, "$.items[*].providerId")).contains(org.providerId());
+        assertThat(none0).doesNotContain("purchased").doesNotContain("payer");
 
-        // A paid STARTER membership wins; then a PRO one in grace; then an expired one with nothing else running.
-        jdbc.update("insert into provider_membership (id, provider_id, plan_id, source, status, store_original_transaction_id, store_product_id, starts_at, expires_at) "
-                + "values (gen_random_uuid(), ?::uuid, (select id from plan where code = 'STARTER'), 'APP_STORE', 'ACTIVE', ?, 'p', now() - interval '1 day', now() + interval '30 days')",
+        // STARTER in its free month: ACTIVE, plan STARTER, freeTrial true; the filters find it.
+        jdbc.update("insert into provider_membership (id, provider_id, plan_id, source, status, store_original_transaction_id, store_product_id, starts_at, expires_at, free_trial) "
+                + "values (gen_random_uuid(), ?::uuid, (select id from plan where code = 'STARTER'), 'APP_STORE', 'ACTIVE', ?, 'p', now() - interval '1 day', now() + interval '30 days', true)",
                 org.providerId(), "tx-" + random());
+        String trial = ok("GET", admin, A + "/memberships?plan=STARTER&freeTrial=true&size=100", null, 200);
+        List<String> trialIds = JsonPath.read(trial, "$.items[*].providerId");
+        assertThat(trialIds).contains(org.providerId());
+        assertThat(JsonPath.<Boolean>read(trial, "$.items[" + trialIds.indexOf(org.providerId()) + "].freeTrial")).isTrue();
+        assertThat(JsonPath.<List<String>>read(ok("GET", admin, A + "/memberships?freeTrial=false&size=100", null, 200), "$.items[*].providerId"))
+                .doesNotContain(org.providerId());
+
+        // The paid month: the same row without the flag.
+        jdbc.update("update provider_membership set free_trial = false where provider_id = ?::uuid", org.providerId());
         String active = ok("GET", admin, A + "/memberships?state=ACTIVE&plan=STARTER&source=APP_STORE&size=100", null, 200);
         List<String> activeIds = JsonPath.read(active, "$.items[*].providerId");
         assertThat(activeIds).contains(org.providerId());
@@ -145,14 +153,13 @@ class AdminCatalogTest extends AdminTestBase {
         assertThat((String) JsonPath.read(active, "$.items[" + at + "].planCode")).isEqualTo("STARTER");
         assertThat((String) JsonPath.read(active, "$.items[" + at + "].source")).isEqualTo("APP_STORE");
         assertThat((Object) JsonPath.read(active, "$.items[" + at + "].expiresAt")).isNotNull();
-        List<String> notFree = JsonPath.read(ok("GET", admin, A + "/memberships?state=FREE_PERIOD&size=100", null, 200), "$.items[*].providerId");
-        assertThat(notFree).doesNotContain(org.providerId());
+        assertThat(JsonPath.<Boolean>read(active, "$.items[" + at + "].freeTrial")).isFalse();
 
         jdbc.update("update provider_membership set status = 'EXPIRED', expires_at = now() - interval '1 day' where provider_id = ?::uuid", org.providerId());
-        jdbc.update("update provider set created_at = now() - interval '2 years' where id = ?::uuid", org.providerId());
         List<String> none = JsonPath.read(ok("GET", admin, A + "/memberships?state=NONE&size=100", null, 200), "$.items[*].providerId");
         assertThat(none).contains(org.providerId());
         assertThat(errorCode("GET", admin, A + "/memberships?plan=GOLD", null, 400)).isEqualTo("VALIDATION_FAILED");
+        assertThat(errorCode("GET", admin, A + "/memberships?plan=FREE_PERIOD", null, 400)).isEqualTo("VALIDATION_FAILED");
         assertThat(errorCode("GET", admin, A + "/memberships?state=SOON", null, 400)).isEqualTo("INVALID_REQUEST");
     }
 

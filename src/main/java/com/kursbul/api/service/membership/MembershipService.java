@@ -4,7 +4,7 @@ import com.kursbul.api.dto.membership.MembershipResponse;
 import java.util.UUID;
 
 /**
- * The membership state of a provider (docs/27-api-membership.md): FREE_PERIOD until X, ACTIVE until Y, GRACE, or NONE.
+ * The membership state of a provider (docs/27-api-membership.md): ACTIVE until Y (on STARTER or PRO, possibly in its free trial), GRACE, or NONE.
  * The free period is computed from {@code provider.created_at}, a paid membership is a row of {@code provider_membership}.
  */
 public interface MembershipService {

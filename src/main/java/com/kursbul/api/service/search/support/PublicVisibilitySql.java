@@ -15,7 +15,7 @@ public class PublicVisibilitySql {
     private final String coursePublic;
 
     public PublicVisibilitySql(MembershipProperties props) {
-        String membership = props.enforce() ? PublicVisibility.membershipCondition(props.freePeriod()) : null;
+        String membership = props.enforce() ? PublicVisibility.membershipCondition() : null;
         this.providerActive = PublicVisibility.providerActive(membership);
         this.coursePublic = PublicVisibility.coursePublic(membership);
     }

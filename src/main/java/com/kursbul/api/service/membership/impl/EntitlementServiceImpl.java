@@ -19,6 +19,7 @@ import com.kursbul.api.service.membership.support.MembershipResolver;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.EnumMap;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,7 +29,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 /**
  * Plan gating from data (doc 12 section 12, docs/27-api-membership.md). The effective plan is the running membership's
- * plan, FREE_PERIOD during the free month, STARTER when nothing runs (the provider can still prepare drafts), and PRO
+ * plan (also during its free trial, which has the entitlements of its plan), STARTER when nothing runs (the provider can still prepare drafts), and PRO
  * for everybody while {@code kursbul.membership.enforce} is off. The numbers live in {@code plan_entitlement} and change by data only.
  */
 @Service
@@ -88,23 +89,42 @@ public class EntitlementServiceImpl implements EntitlementService {
     @Override
     @Transactional(readOnly = true)
     public void requireBelowLimit(UUID providerId, FeatureKey key, long current) {
-        if (!props.enforce()) {
-            return;
+        String planCode;
+        if (props.enforce()) {
+            planCode = effectivePlanCode(providerId);
+        } else {
+            // Başlangıç keeps its limits even before launch (owner 2026-12-23): a kurum that chose it meets them from day one.
+            // Everyone else (Pro, no membership yet) stays open until enforce is switched on.
+            MembershipSnapshot s = resolver.snapshot(providerId);
+            if (s.state() == MembershipState.NONE || !STARTER.equals(s.planCode())) {
+                return;
+            }
+            planCode = STARTER;
         }
-        Map<FeatureKey, PlanEntitlementEntity> all = entitlementsOf(providerId);
-        PlanEntitlementEntity e = all.get(key);
+        PlanEntitlementEntity e = entitlementsOfPlan(planCode).get(key);
         boolean closed = e == null || !e.getEnabled();
         Integer limit = e == null ? Integer.valueOf(0) : e.getLimitValue();
         if (closed || (limit != null && current >= limit)) {
-            throw new ApiException(HttpStatus.FORBIDDEN, "PLAN_LIMIT_REACHED",
-                    "Your plan allows " + (closed ? 0 : limit) + " for " + key.name() + ". Upgrade your membership in the app to add more.");
+            int allowed = closed ? 0 : limit;
+            // 403: the request is well formed (not 400) but the plan does not allow one more. details name the limit, so the
+            // apps can say "Başlangıç: 10 kurs"; other plans only hear that the limit for this is reached.
+            Map<String, Object> details = new LinkedHashMap<>();
+            details.put("feature", key.name());
+            details.put("limit", allowed);
+            details.put("planCode", planCode);
+            String message = STARTER.equals(planCode)
+                    ? "You have reached the limit of your Starter plan (" + allowed + "). To add more, consider moving to Pro in the app."
+                    : "You have reached the limit for this.";
+            throw ApiException.withDetails(HttpStatus.FORBIDDEN, "PLAN_LIMIT_REACHED", message, details);
         }
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<EntitlementResponse> list(UUID providerId) {
-        Map<FeatureKey, PlanEntitlementEntity> all = entitlementsOf(providerId);
+        // The kurum's own plan, also while enforce is off: the list says what the plan allows (Üyelik, "Plan limitleri"),
+        // the gates above stay open before launch.
+        Map<FeatureKey, PlanEntitlementEntity> all = entitlementsOfPlan(ownPlanCode(providerId));
         List<EntitlementResponse> out = new ArrayList<>();
         for (FeatureKey key : FeatureKey.values()) {
             PlanEntitlementEntity e = all.get(key);
@@ -118,7 +138,10 @@ public class EntitlementServiceImpl implements EntitlementService {
     // ---------------------------------------------------------------- internals
 
     private Map<FeatureKey, PlanEntitlementEntity> entitlementsOf(UUID providerId) {
-        String planCode = effectivePlanCode(providerId);
+        return entitlementsOfPlan(effectivePlanCode(providerId));
+    }
+
+    private Map<FeatureKey, PlanEntitlementEntity> entitlementsOfPlan(String planCode) {
         Map<FeatureKey, PlanEntitlementEntity> map = new EnumMap<>(FeatureKey.class);
         plans.findByCode(planCode).ifPresent(plan ->
                 entitlementRows.findByPlanId(plan.getId()).forEach(e -> map.put(e.getId().getFeatureKey(), e)));
@@ -129,6 +152,11 @@ public class EntitlementServiceImpl implements EntitlementService {
         if (!props.enforce()) {
             return PRO;
         }
+        return ownPlanCode(providerId);
+    }
+
+    /** The plan the kurum is on (STARTER when nothing runs), whether or not the rules are enforced. */
+    private String ownPlanCode(UUID providerId) {
         MembershipSnapshot s = resolver.snapshot(providerId);
         return s.state() == MembershipState.NONE ? STARTER : s.planCode();
     }

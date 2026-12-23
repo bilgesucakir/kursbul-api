@@ -39,16 +39,17 @@ class EquipmentPlanGateTest extends MembershipTestBase {
     @Test
     void freePeriodAndProMayWriteStarterMayOnlyReadAndExport() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month (the store free trial)
         String p = "/api/v1/providers/" + org.providerId();
         String url = p + "/equipment";
         String student = read(call(org.owner(), "POST", p + "/students",
                 Map.of("firstName", "Ece", "lastName", "Yilmaz", "birthDate", birthYearsAgo(30))).getResponse().getContentAsString(), "$.id");
 
-        // The free period has the PRO entitlements.
+        // Pro in its free month has the PRO entitlements.
         MvcResult created = call(org.owner(), "POST", url, Map.of("name", "Forma", "quantity", 10));
         assertThat(status(created)).as(created.getResponse().getContentAsString()).isEqualTo(201);
         String id = read(created.getResponse().getContentAsString(), "$.id");
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         giveMembership(org.providerId(), "PRO", "ACTIVE", 10, null);
         MvcResult loan = call(org.owner(), "POST", url + "/" + id + "/loans", Map.of("returnable", true, "students", List.of(Map.of("studentId", student, "quantity", 2))));
         assertThat(status(loan)).as(loan.getResponse().getContentAsString()).isEqualTo(201);

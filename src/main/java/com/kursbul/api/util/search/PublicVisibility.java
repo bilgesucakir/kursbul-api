@@ -1,6 +1,5 @@
 package com.kursbul.api.util.search;
 
-import java.time.Period;
 
 /**
  * The one place that says what the public may see (doc 18, doc 27). Every public query includes these fragments, so a new
@@ -25,15 +24,10 @@ public final class PublicVisibility {
     private PublicVisibility() {
     }
 
-    /**
-     * The membership part (alias {@code p}): inside the free period, or a running ACTIVE / GRACE membership. The free period is
-     * added in UTC so the answer does not depend on the session time zone. The period text comes from {@link Period#toString()}
-     * (digits and letters only), never from user input.
-     */
-    public static String membershipCondition(Period freePeriod) {
-        return "((p.created_at at time zone 'UTC' + interval '" + freePeriod + "') at time zone 'UTC' > now() or exists ("
-                + "select 1 from provider_membership pmem where pmem.provider_id = p.id and ("
-                + "(pmem.status = 'ACTIVE' and pmem.expires_at > now()) or (pmem.status = 'GRACE' and pmem.grace_expires_at > now()))))";
+    /** The membership part (alias {@code p}): a running ACTIVE or GRACE store membership (a free trial counts; doc 27). */
+    public static String membershipCondition() {
+        return "exists (select 1 from provider_membership pmem where pmem.provider_id = p.id and ("
+                + "(pmem.status = 'ACTIVE' and pmem.expires_at > now()) or (pmem.status = 'GRACE' and pmem.grace_expires_at > now())))";
     }
 
     /** The provider is public. {@code membership} is null when membership is not enforced. */

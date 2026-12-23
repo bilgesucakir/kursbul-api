@@ -34,7 +34,7 @@ class AppleAttachTest extends MembershipTestBase {
     @Test
     void theOwnerAttachesAPurchaseAndBecomesThePayer() throws Exception {
         Org org = org();
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         String id = newOriginalId();
         String json = attachOk(org.owner(), org.providerId(), tx(org.providerId(), id, PRO, in(30)));
         assertThat(read(json, "$.state")).isEqualTo("ACTIVE");
@@ -75,7 +75,7 @@ class AppleAttachTest extends MembershipTestBase {
         Map<String, Object> junk = tx(org.providerId(), newOriginalId(), PRO, in(30));
         junk.put("appAccountToken", "not-a-uuid");
         assertThat(attachCode(org.owner(), org.providerId(), junk, 400)).isEqualTo("APP_ACCOUNT_TOKEN_MISMATCH");
-        assertThat(read(membership(org.owner(), org.providerId()), "$.state")).isEqualTo("FREE_PERIOD");
+        assertThat(read(membership(org.owner(), org.providerId()), "$.state")).isEqualTo("NONE"); // no free month without a purchase
     }
 
     @Test
@@ -179,7 +179,7 @@ class AppleAttachTest extends MembershipTestBase {
         Org org = org();
         Org other = org();
         attachOk(other.owner(), other.providerId(), tx(other.providerId(), newOriginalId(), PRO, in(30)));
-        assertThat(read(membership(org.owner(), org.providerId()), "$.state")).isEqualTo("FREE_PERIOD");
+        assertThat(read(membership(org.owner(), org.providerId()), "$.state")).isEqualTo("NONE"); // no free month without a purchase
         assertThat(mvc.perform(authed(getReq("/api/v1/providers/" + other.providerId() + "/membership"), org.owner().token())).andReturn().getResponse().getStatus()).isEqualTo(403);
         assertThat(UUID.fromString(org.providerId())).isNotEqualTo(UUID.fromString(other.providerId()));
     }

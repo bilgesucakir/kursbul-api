@@ -21,8 +21,9 @@ class MigrationsTest extends PostgisTestBase {
                 .filter(m -> m.getVersion() != null) // skip the "schema creation" marker row
                 .toArray(MigrationInfo[]::new);
 
-        // V1-V37: every migration on main plus V35 (application steps in the chat thread), V36 (dues reminders) and V37 (cover photo removed).
-        assertThat(applied).hasSize(37);
+        // V1-V38: every migration on main, the newest V35 (application steps in the chat thread), V36 (dues reminders), V37 (cover photo
+        // removed) and V38 (the free month is a flag on a STARTER or PRO membership).
+        assertThat(applied).hasSize(38);
         assertThat(applied).allSatisfy(m -> assertThat(m.getState()).isEqualTo(MigrationState.SUCCESS));
     }
 }

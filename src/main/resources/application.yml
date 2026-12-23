@@ -88,7 +88,6 @@ kursbul:
     # Provider membership (docs/27-api-membership.md). Off until launch: every provider then has the PRO entitlements and nothing is gated.
     enforce: ${MEMBERSHIP_ENFORCE:false}
     # The free period after a provider is created (doc 09 Q56): an ISO-8601 period.
-    free-period: ${MEMBERSHIP_FREE_PERIOD:P1M}
   store:
     apple:
       # Empty bundle id = Apple purchases are not configured (the Apple endpoints answer 503 STORE_NOT_CONFIGURED).

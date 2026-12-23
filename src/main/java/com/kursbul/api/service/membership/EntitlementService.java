@@ -7,7 +7,7 @@ import java.util.UUID;
 
 /**
  * What the plan of a provider allows (doc 12 section 12, doc 27). The plan is the one that applies now: the running
- * membership, else FREE_PERIOD, else (state NONE) STARTER. While {@code kursbul.membership.enforce} is off every
+ * membership (STARTER or PRO, also in its free trial: the trial has the entitlements of its plan), else (state NONE) STARTER. While {@code kursbul.membership.enforce} is off every
  * provider reads as PRO and the {@code require...} gates do nothing. Never hard-code plan or provider-type checks.
  */
 public interface EntitlementService {

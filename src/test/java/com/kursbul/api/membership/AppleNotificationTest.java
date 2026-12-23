@@ -1,5 +1,6 @@
 package com.kursbul.api.membership;
 
+import com.jayway.jsonpath.JsonPath;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.kursbul.api.support.AppleTestPki;
@@ -50,7 +51,7 @@ class AppleNotificationTest extends MembershipTestBase {
     @Test
     void aVerifiedSubscribedNotificationMakesTheMembershipActive() throws Exception {
         Org org = org();
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         assertThat(stateOf(org.owner(), org.providerId())).isEqualTo("NONE");
 
         String id = newOriginalId();
@@ -139,7 +140,7 @@ class AppleNotificationTest extends MembershipTestBase {
     @Test
     void aFailedRenewalWithGraceKeepsAccessAndTheGraceEndsInExpired() throws Exception {
         Org org = org();
-        ageProvider(org.providerId(), "2 months");
+        endFreeMonth(org.providerId());
         String id = newOriginalId();
         subscribe(org.providerId(), id, PRO, in(1));
         Map<String, Object> grace = new java.util.LinkedHashMap<>(renewal(id, 1));
@@ -182,11 +183,12 @@ class AppleNotificationTest extends MembershipTestBase {
     @Test
     void whenTheMembershipExpiresTheCoursesLeaveThePublicSearchAndComeBackOnRenewal() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month
         String tag = newTag();
         String courseId = publish(org.owner(), org.providerId(), courseBody("ART", tag + " Resim"));
         assertThat(itemNames(publicOk("/api/v1/courses/search?q=" + tag))).hasSize(1);
 
-        ageProvider(org.providerId(), "2 months"); // the free period is over, nothing bought
+        endFreeMonth(org.providerId()); // the free month is over, nothing bought
         assertThat(itemNames(publicOk("/api/v1/courses/search?q=" + tag))).isEmpty();
         assertThat(status("/api/v1/courses/" + courseId + "/public")).isEqualTo(404);
         assertThat(status("/api/v1/providers/" + org.providerId() + "/public")).isEqualTo(404);
@@ -211,13 +213,14 @@ class AppleNotificationTest extends MembershipTestBase {
     @Test
     void applicationsToACourseOfAProviderWithoutMembershipAreRefused() throws Exception {
         Org org = org();
+        giveTrial(org.providerId(), "PRO"); // Pro in its free month
         String courseId = course(org, "ART", b -> {
             b.put("ageMin", 3);
             b.put("ageMax", 90);
         });
         Login applicant = plainUser();
-        submit(applicant, adultBody(courseId, "Ada", "Test")); // fine while the free period runs
-        ageProvider(org.providerId(), "2 months");
+        submit(applicant, adultBody(courseId, "Ada", "Test")); // fine while the free month runs
+        endFreeMonth(org.providerId());
         Login other = plainUser();
         assertThat(refused(other, adultBody(courseId, "Bob", "Test"), 404)).isEqualTo("COURSE_NOT_FOUND");
     }
@@ -335,5 +338,38 @@ class AppleNotificationTest extends MembershipTestBase {
     void theEndpointNeedsNoTokenAndAGarbageTokenIsIgnoredOnIt() throws Exception {
         assertThat(mvc.perform(postJson("/api/v1/store/apple/notifications", "{\"signedPayload\":\"x.y.z\"}")
                 .header("Authorization", "Bearer not-a-token")).andReturn().getResponse().getStatus()).isEqualTo(400);
+    }
+
+    /** The free month is Apple's free trial of the plan bought (owner 2026-12-23): Başlangıç in its free month, then the first paid month. */
+    @Test
+    void aFreeTrialIsTheFreeMonthOfItsPlanAndEndsAtTheFirstPaidRenewal() throws Exception {
+        Org org = org();
+        String id = newOriginalId();
+        Map<String, Object> trial = tx(org.providerId(), id, STARTER, in(30));
+        trial.put("offerType", 1);
+        trial.put("offerDiscountType", "FREE_TRIAL");
+        trial.put("price", 0);
+        assertThat(postNotification(notification("SUBSCRIBED", "INITIAL_BUY", trial, renewal(id, 1))).getResponse().getStatus()).isEqualTo(200);
+        String json = membership(org.owner(), org.providerId());
+        assertThat(read(json, "$.state")).isEqualTo("ACTIVE");
+        assertThat(read(json, "$.planCode")).isEqualTo("STARTER");
+        assertThat(JsonPath.<Boolean>read(json, "$.freeTrial")).isTrue();
+
+        // The first paid month: a renewal without an offer.
+        Map<String, Object> paid = tx(org.providerId(), id, STARTER, in(60));
+        paid.put("price", 250000);
+        assertThat(postNotification(notification("DID_RENEW", null, paid, renewal(id, 1))).getResponse().getStatus()).isEqualTo(200);
+        json = membership(org.owner(), org.providerId());
+        assertThat(read(json, "$.planCode")).isEqualTo("STARTER");
+        assertThat(JsonPath.<Boolean>read(json, "$.freeTrial")).isFalse();
+
+        // An older payload without offerDiscountType: offerType 1 at price 0 is the free trial too.
+        Org pro = org();
+        String proId = newOriginalId();
+        Map<String, Object> oldTrial = tx(pro.providerId(), proId, "test.pro.monthly", in(30));
+        oldTrial.put("offerType", 1);
+        oldTrial.put("price", 0);
+        assertThat(postNotification(notification("SUBSCRIBED", "INITIAL_BUY", oldTrial, renewal(proId, 1))).getResponse().getStatus()).isEqualTo(200);
+        assertThat(JsonPath.<Boolean>read(membership(pro.owner(), pro.providerId()), "$.freeTrial")).isTrue();
     }
 }

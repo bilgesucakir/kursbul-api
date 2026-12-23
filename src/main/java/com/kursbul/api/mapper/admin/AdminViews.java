@@ -76,7 +76,7 @@ public class AdminViews {
 
     private AdminProviderResponse.Membership membership(UUID providerId) {
         MembershipSnapshot s = memberships.snapshot(providerId);
-        return new AdminProviderResponse.Membership(s.state(), s.planCode(), s.freePeriodEndsAt(), s.expiresAt(), s.source(), s.autoRenew());
+        return new AdminProviderResponse.Membership(s.state(), s.planCode(), s.freeTrial(), s.expiresAt(), s.source(), s.autoRenew());
     }
 
     public AdminProviderResponse provider(ProviderEntity p) {
