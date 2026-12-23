@@ -36,6 +36,8 @@ All routes under `/api/v1/accounts/{accountId}`, self only (`@access.isSelf`), l
 | `dues` | DUES_REMINDER |
 | `courses` | NEW_COURSE_MATCH |
 
+- **Address:** `message.fid`: the apps send Firebase Installation IDs (firebase-messaging 25.1+), and `fid` replaces the deprecated `token` field (changed 2026-12-23).
+- **Tap:** `android.notification.click_action` = `com.kursbul.app.OPEN_NOTIFICATION`. The app has an intent filter for it, so a tap reaches the running app with the data and opens the page (without it a tap only brought the app to the front).
 - Priority `HIGH`. The in-app row is still written and marked read in the app as before; a push changes nothing there.
 
 ## 3. FCM and failures
@@ -46,4 +48,4 @@ All routes under `/api/v1/accounts/{accountId}`, self only (`@access.isSelf`), l
 
 ## 4. Tests
 
-`PushTest` (FCM replaced by a fake, `kursbul.push.async=false`): registering only for oneself, never WEB, a token moving to the account that registered it last; the kurum's "Yeni başvuru" (side manager) and the applicant's "Başvurunuz inceleniyor" (side user) with the course name and the data fields; the PUSH switch stopping the pushes of a type; a dead token removed and a signed-out phone getting nothing.
+`FcmPushSenderTest`: the message (fid, click_action, channel, tag, no empty body) and which FCM errors remove a token. `PushTest` (FCM replaced by a fake, `kursbul.push.async=false`): registering only for oneself, never WEB, a token moving to the account that registered it last; the kurum's "Yeni başvuru" (side manager) and the applicant's "Başvurunuz inceleniyor" (side user) with the course name and the data fields; the PUSH switch stopping the pushes of a type; a dead token removed and a signed-out phone getting nothing.
