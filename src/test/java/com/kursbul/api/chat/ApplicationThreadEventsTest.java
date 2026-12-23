@@ -286,4 +286,36 @@ class ApplicationThreadEventsTest extends ApplicationTestBase {
         assertThat(count("select count(*) from message where conversation_id = ?::uuid", threadId)).isZero();
         assertThat(count("select count(*) from conversation where id = ?::uuid", threadId)).isZero();
     }
+
+    @Test
+    void theApplicationDetailListsEveryStepNewestFirstForBothSides() throws Exception {
+        Org o = org();
+        String courseId = course(o, "ART", null);
+        Login u = plainUser();
+        String app = apply(u, courseId);
+        act(o.owner(), o, app, "review");
+        act(o.owner(), o, app, "accept");
+
+        String mine = ok("GET", u, accountBase(u) + app, null, 200);
+        assertThat(values(mine, "$.history[*].status")).containsExactly("ACCEPTED", "IN_REVIEW", "SUBMITTED");
+        assertThat(values(mine, "$.history[*].at")).doesNotContainNull();
+        String theirs = ok("GET", o.owner(), providerBase(o) + app, null, 200);
+        assertThat(values(theirs, "$.history[*].status")).containsExactly("ACCEPTED", "IN_REVIEW", "SUBMITTED");
+    }
+
+    @Test
+    void withoutItsLinesTheHistoryFallsBackToTheApplicationDates() throws Exception {
+        Org o = org();
+        String courseId = course(o, "ART", null);
+        Login u = plainUser();
+        String app = apply(u, courseId);
+        act(o.owner(), o, app, "review");
+        act(o.owner(), o, app, "accept");
+        assertThat(applicantPost(u, app, "leave").getResponse().getStatus()).isEqualTo(200);
+        // As after retention removed the quiet thread (or for an application older than V35): no lines at all.
+        jdbc.update("delete from message where application_id = ?::uuid", app);
+
+        String mine = ok("GET", u, accountBase(u) + app, null, 200);
+        assertThat(values(mine, "$.history[*].status")).as("IN_REVIEW keeps no date of its own").containsExactly("LEFT", "ACCEPTED", "SUBMITTED");
+    }
 }
