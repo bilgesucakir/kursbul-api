@@ -210,7 +210,7 @@ Per IP (doc 13 mechanism, in memory), settings `kursbul.rate-limit.*`: **search 
 - Price conversion factors as in the price table (52/12 weeks per month, term length from the course dates).
 
 ## Deferred
-- Reviews, "featured" placement (not planned), saved searches (a user-visible search history; the anonymous `search_log` is written, see below), `NEW_COURSE_MATCH` notifications, HTTP caching headers, a shared (Redis) rate limiter for several instances. A real provider status (pending / suspended) is still not built; `active` (admin switch, doc 23) is the only switch.
+- Reviews, "featured" placement (not planned), saved searches (a user-visible search history; the anonymous `search_log` is written, see below), HTTP caching headers, a shared (Redis) rate limiter for several instances. A real provider status (pending / suspended) is still not built; `active` (admin switch, doc 23) is the only switch.
 
 ## Anonymous tracking (added in step 9a, doc 22)
 
