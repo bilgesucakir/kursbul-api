@@ -50,12 +50,14 @@ Both sides get notifications.
 | New announcement in course space | Course members | push |
 | New event in course space | Course members | push |
 | Student left the course / was removed | Provider / the user | push (+ email to a removed user) |
-| **New course in one of your interested branches** (decided 2026-11-28) | User | push |
+| **New course in one of your interested branches** (decided 2026-11-28; **weekly digest since the owner's decision of 2026-12-24**, built: [doc 20](20-api-course-space.md), type `NEW_COURSE_MATCH`): "Bu hafta ilgilendiğiniz branşlarda N yeni kurs açıldı", Monday 10:00 | User (opt-in) | push + in-app |
 | **A course opened near you** (in your location preference: city / district, or within X km) (decided 2026-11-28) | User | push |
 | New chat message | User / provider managers | push (+ web for providers) |
 | **Aidat payment reminder** (decided 2026-12-12, [doc 33](33-api-dues.md) section 17, type `DUES_REMINDER`): on the first and the last day of the kurum's monthly payment period, for students with no aidat record for the month | The account linked to the student (in-app + email, switchable per channel); a student without an account gets an email to the address the kurum entered | in-app, email (push later) |
 
-"New course" notifications are **opt-in** in notification preferences and **rate-limited** (e.g. a daily digest at most), so users aren't spammed when many courses open at once. If a user has both interested branches and a location set, the default is to notify only for courses that match **both**.
+"New course" notifications are **opt-in** in notification preferences and **rate-limited**, so users aren't spammed when many courses open at once. If a user has both interested branches and a location set, the default is to notify only for courses that match **both**.
+
+**Changed 2026-12-24 (owner decision): a weekly digest, not daily.** This paragraph first said "rate-limited (e.g. a daily digest at most)" (2026-11-28). The owner then chose one push a week: **"Bu hafta ilgilendiğiniz branşlarda N yeni kurs açıldı"**, every Monday 10:00 Turkish time, counting the courses published in the seven days before; nothing when N = 0; at most one per user per week. Tapping it opens the search filtered to those branches (and the user's district / city). Built in the API ([doc 20](20-api-course-space.md), "Weekly course match digest"); the switch is `NEW_COURSE_MATCH` on `PUSH`, off by default. "A course opened near you" without a branch interest is not part of it (not built).
 
 **Push is built (2026-12-23, [doc 35](35-api-push.md)):** every in-app notification of the table also goes to the account's phones through FCM (Android now; iOS through FCM with an APNs key later). **Email already works** through Brevo SMTP (`no-reply@kursbul.app`, used for verification codes and invitations: [doc 13](13-auth.md), [setup/render.md](setup/render.md)). Notifications are **to be built** (API step 7).
 

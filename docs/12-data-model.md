@@ -512,6 +512,9 @@ One aidat record: "this student paid this period of this course" (Kursbul only r
 ### `dues_reminder_sent` (V36, doc 33 section 17)
 Idempotency of the daily payment reminder job. enrolment_id (FK course_enrolment, cascade), period_start (first day of the month), kind (`FIRST` / `LAST`), sent_at (timestamptz). **PK (enrolment_id, period_start, kind)**; the job inserts and ignores a conflict, so a rerun or a second instance never sends the same reminder twice. No name and no address is stored. V36 also adds `DUES_REMINDER` to the check constraints of `notification.type` and `notification_preference.notification_type`.
 
+### `course_match_digest_sent` (V39, doc 20 "Weekly course match digest")
+Idempotency of the weekly `NEW_COURSE_MATCH` digest (owner decision 2026-12-24: weekly). account_id (FK account, cascade), week_start (date: the Monday of the week, Turkish calendar), course_count (integer, > 0), sent_at (timestamptz). **PK (account_id, week_start)**; the job inserts and ignores a conflict, so a rerun or a second instance never sends a week twice. No course, branch or place is stored. V39 also adds the partial index `ix_notification_preference_course_match` (the opted-in accounts).
+
 ### `equipment_item` (V34, doc 34)
 One Malzeme tipi of a kurum. id, provider_id (FK, cascade), name (varchar 100, as typed, trimmed), name_key (varchar 100: trimmed, NFC, Turkish lower-case; the only match rule), total_quantity (int, check 0 to 10 000 000), note (varchar 500, nullable), created_by, updated_by (FK account, SET NULL), created_at, updated_at, version. **Unique index (provider_id, name_key).** Rows are locked (`PESSIMISTIC_WRITE`) while the stock changes.
 

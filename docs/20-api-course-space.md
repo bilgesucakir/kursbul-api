@@ -107,8 +107,8 @@ Membership is the same as for the rest of the space (an `ACCEPTED` application, 
 | `GET /notifications/unread-count` | 200 `{unread}` |
 | `POST /notifications/{notificationId}/read` | 200 the row. Idempotent (the first `readAt` stays) |
 | `POST /notifications/read-all` | 200 `{updated}` (only this account's) |
-| `GET /notification-preferences` | 200 `{preferences: [{type, channel, enabled}]}`: all 7 types on `PUSH` and `EMAIL` (14 entries) |
-| `PUT /notification-preferences` `{preferences: [{type, channel, enabled}]}` | 200 the full list. **Only the listed switches change**; 1 to 14 entries; the same type and channel twice is 400 `DUPLICATE_PREFERENCE` |
+| `GET /notification-preferences` | 200 `{preferences: [{type, channel, enabled}]}`: all 8 types on `PUSH` and `EMAIL` (16 entries) |
+| `PUT /notification-preferences` `{preferences: [{type, channel, enabled}]}` | 200 the full list. **Only the listed switches change**; 1 to 16 entries (was 14 until 2026-12-24, which refused the full list once `DUES_REMINDER` was added); the same type and channel twice is 400 `DUPLICATE_PREFERENCE` |
 
 ## Validation
 
@@ -136,6 +136,7 @@ Push does not exist yet. Each event writes **in-app `notification` rows** in the
 | New announcement | every member account (deduplicated per account, active accounts only) | `NEW_ANNOUNCEMENT` | `{courseId, announcementId}` | no (doc 06: push only) |
 | New event | the same | `NEW_EVENT` | `{courseId, eventId}` | no |
 | Aidat payment reminder (monthly, 2026-12-12, [doc 33](33-api-dues.md) section 17) | the account linked to a student without a record for the month, on the first and the last day of the kurum's payment period | `DUES_REMINDER` | `{kind (FIRST or LAST), courseId, courseName, providerId, providerName, periodStart, startDay, endDay, dueDay}` | yes, when the `EMAIL` switch is on (default on); students without an account get an email only |
+| **Weekly course match digest** (2026-12-24, see below) | every account whose `NEW_COURSE_MATCH` `PUSH` switch is on and that has at least one new matching course | `NEW_COURSE_MATCH` | `{kind: WEEKLY_DIGEST, courseCount, weekStart, branchIds ("3,7"), districtId?, cityId?, searchQuery}` | no (doc 06: push only) |
 
 - **Not backfilled:** someone who is accepted later does not get notifications for older posts (they read the list).
 - Titles and bodies are **not** in the payload (they can be edited or deleted later; the client opens the announcement by id with `GET .../announcements/{announcementId}`). Adding the title is a small change if the inbox needs it.
@@ -150,6 +151,20 @@ Per account, notification type and channel (`PUSH`, `EMAIL`). **A missing row is
 - **Security and account mail is never affected**: verification codes, password reset, the account and provider deletion codes and manager invitations do not look at the preferences at all (they are sent by `EmailSender.sendCode` / `sendProviderInvitation`, which never read the table).
 - **The aidat reminder email respects the `EMAIL` switch of `DUES_REMINDER`** (doc 33 section 17): off means no email, the in-app row is still written. A student without an account has no switches: the email goes to the address the kurum entered.
 - The `PUSH` switches and `NEW_ANNOUNCEMENT` / `NEW_EVENT` / `NEW_MESSAGE` are stored and returned, and wait for the push step.
+- **`NEW_COURSE_MATCH` on `PUSH` is the opt-in of the weekly digest** (off by default): on means the account gets the in-app row **and** the push; off means neither (unlike the other types, its in-app row is not written for an account that did not opt in, because the digest only exists for those who asked). The `EMAIL` switch of `NEW_COURSE_MATCH` is stored but not used (no digest email). A settings screen shows one toggle, "İlgilendiğim branşlarda yeni kurslar (haftalık)", that sends `{type: NEW_COURSE_MATCH, channel: PUSH, enabled}`.
+
+### Weekly course match digest (`NEW_COURSE_MATCH`, owner decision 2026-12-24)
+
+"Bu hafta ilgilendiğiniz branşlarda N yeni kurs açıldı." (doc 06: weekly, replacing the earlier "daily digest at most").
+
+- **When:** `CourseMatchDigestJob`, Monday 10:00 Europe/Istanbul (`kursbul.course-match.digest-cron`, default `0 0 10 * * MON`), only where `kursbul.stats.jobs-enabled=true` (prod), like the other jobs.
+- **Which week:** a digest belongs to the week named by its Monday (`weekStart`) and counts the courses whose `published_at` is in the **seven days before that Monday 00:00 Turkish time** (`[Monday − 7 days, Monday)`). The window does not depend on the hour the job runs. A course first published, unpublished and published again counts in the week of its last publish.
+- **Who:** `ACTIVE` accounts with the `NEW_COURSE_MATCH` `PUSH` switch on and at least one interested branch (`account_branch_interest`, doc 17).
+- **Which courses:** public courses (the search's visibility rules: `PUBLISHED`, provider active, membership when enforced) whose `branch_id` is one of the account's interested branches. **When the account has a location preference** (`homeDistrictId` and / or `homeCityId`, doc 17), the course must also be there by the search's own place rule (doc 18): a `VENUE` course whose venue is in the district / city, or a `CLIENT_HOME` / `OUTDOORS` course whose provider serves it; online and to-be-agreed courses are then left out, so the count matches the search the digest opens. Without a location preference every matching course counts (online included).
+- **What is sent:** one in-app `notification` row per account and week with N > 0; the push follows it (doc 35, Android channel `courses`), title as above (English: "N new courses opened in your interested branches this week"), no body. **N = 0 sends nothing.**
+- **Tap / deep link:** the payload holds `searchQuery`, the query string of the search to open with the doc 18 parameter names: `branchIds=3,7` (the branches of the new courses, sorted) plus `&districtId=12` / `&cityId=34` when the account has them. The web opens `/courses?<searchQuery>`; Android opens its search with the same filters. `branchIds`, `districtId` and `cityId` are also in the payload on their own.
+- **Once per week, on any number of instances:** `course_match_digest_sent` (V39, PK `account_id, week_start`, only the count is stored) is claimed with `insert … on conflict do nothing` in the same transaction as the in-app row. A rerun of the job, or a second instance, finds the claim and sends nothing. Each account is delivered in its own transaction; one failure is logged (account id and exception type only) and the run goes on.
+- **Not built:** a "near me" digest without branches, choosing "branches only, ignore my location" (the default of doc 06 is used: both must match), an email digest.
 
 ## Read marks ("x people read this")
 
@@ -221,7 +236,7 @@ Posting is limited **per account: 60 new announcements and events per hour toget
 
 ## Not built
 
-- **"New course in one of your interested branches / near you"** (`NEW_COURSE_MATCH`): nothing generates these notifications yet. The type exists in the inbox and the preference can be stored (off by default); the matching, the daily digest and the opt-in screen are for later.
+- ~~"New course in one of your interested branches" (`NEW_COURSE_MATCH`): nothing generates these notifications yet~~ **built 2026-12-24 as the weekly digest** (section "Weekly course match digest"). Still not built: "a course opened near you" without a branch interest, and the opt-in toggle in the web and Android apps.
 - Push (APNs / FCM) and **device tokens** (the `device_token` table exists, no endpoints), so the `PUSH` switches change nothing today.
 - Email for announcements and events (doc 06 says push only).
 - Replies, comments and reactions (step 8 chat, or later).

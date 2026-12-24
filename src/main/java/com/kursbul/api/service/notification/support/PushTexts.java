@@ -2,6 +2,7 @@ package com.kursbul.api.service.notification.support;
 
 import com.kursbul.api.entity.account.enums.AccountLanguage;
 import com.kursbul.api.entity.common.enums.NotificationType;
+import com.kursbul.api.util.notification.CourseMatchRules;
 import java.util.Map;
 
 /**
@@ -53,7 +54,7 @@ public final class PushTexts {
             case NEW_EVENT -> tr ? "Yeni etkinlik" : "New event";
             case TRYOUT_INVITE -> tr ? "Seçmeye çağrıldınız" : "You are invited to a tryout";
             case NEW_MESSAGE -> tr ? "Yeni mesaj" : "New message";
-            case NEW_COURSE_MATCH -> tr ? "İlgilendiğiniz bir alanda yeni kurs var" : "A new course in a field you follow";
+            case NEW_COURSE_MATCH -> courseMatch(p, tr);
             case NEW_APPLICATION -> tr ? "Yeni başvuru" : "New application";
             case APPLICATION_STATUS -> applicationStatus(status, manager, tr);
         };
@@ -98,6 +99,16 @@ public final class PushTexts {
                     : "This month's dues for " + course + " are paid between day " + a.intValue() + " and day " + b.intValue() + ".";
         }
         return other(tr);
+    }
+
+    /** The weekly digest (doc 20): "Bu hafta ilgilendiğiniz branşlarda 3 yeni kurs açıldı". */
+    private static String courseMatch(Map<String, Object> p, boolean tr) {
+        if (CourseMatchRules.KIND_WEEKLY.equals(p.get("kind")) && p.get("courseCount") instanceof Number n) {
+            int count = n.intValue();
+            return tr ? "Bu hafta ilgilendiğiniz branşlarda " + count + " yeni kurs açıldı"
+                    : count + (count == 1 ? " new course" : " new courses") + " opened in your interested branches this week";
+        }
+        return tr ? "İlgilendiğiniz bir alanda yeni kurs var" : "A new course in a field you follow";
     }
 
     private static String other(boolean tr) {
