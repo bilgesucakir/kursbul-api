@@ -26,7 +26,10 @@ import org.springframework.test.web.servlet.MvcResult;
         "kursbul.store.apple.bundle-id=app.kursbul.test",
         "kursbul.store.apple.environments=Sandbox,Production",
         "kursbul.store.apple.products.STARTER=test.starter.monthly",
-        "kursbul.store.apple.products.PRO=test.pro.monthly,test.pro.yearly"})
+        "kursbul.store.apple.products.PRO=test.pro.monthly,test.pro.yearly",
+        "kursbul.store.google.allow-test-purchases=false",
+        "kursbul.store.google.products.STARTER=test_starter",
+        "kursbul.store.google.products.PRO=test_pro"})
 public abstract class MembershipTestBase extends ApplicationTestBase {
 
     public static final String BUNDLE = "app.kursbul.test";
@@ -37,6 +40,12 @@ public abstract class MembershipTestBase extends ApplicationTestBase {
         @Primary
         AppleTrustedRoot testAppleRoot() {
             return new AppleTrustedRoot(AppleTestPki.DEFAULT.root());
+        }
+
+        @Bean
+        @Primary
+        FakeGooglePlay fakeGooglePlay() {
+            return new FakeGooglePlay();
         }
     }
 
