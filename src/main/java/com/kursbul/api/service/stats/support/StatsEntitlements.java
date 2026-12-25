@@ -35,6 +35,11 @@ public class StatsEntitlements {
         this.entitlements = entitlements;
     }
 
+    /** Whether the plan shows page views (STATS_FUNNEL); basic stats leave them out otherwise. Every plan has them while enforce is off. */
+    public boolean showsViews(UUID providerId) {
+        return entitlements.check(providerId, FeatureKey.STATS_FUNNEL);
+    }
+
     public void requireStats(UUID providerId, StatsFeature feature) {
         switch (feature) {
             case FUNNEL -> entitlements.require(providerId, FeatureKey.STATS_FUNNEL);

@@ -53,7 +53,7 @@ public class OverviewStatsServiceImpl implements OverviewStatsService {
         StatsPeriod period = StatsPeriod.resolve(from, to, clock);
         List<Course> list = courses.load(providerId, filter);
         if (list.isEmpty()) {
-            return new OverviewResponse(PeriodResponse.of(period), List.of(), new Totals(null, 0, 0, 0, 0, 0, 0, 0, 0, 0));
+            return new OverviewResponse(PeriodResponse.of(period), List.of(), totals(List.of(), entitlements.showsViews(providerId)));
         }
         List<UUID> ids = StatsCourses.ids(list);
         MapSqlParameterSource p = new MapSqlParameterSource("ids", ids).addValue("from", period.startAt()).addValue("to", period.endAt())
@@ -96,20 +96,23 @@ public class OverviewStatsServiceImpl implements OverviewStatsService {
                     views.getOrDefault(c.id(), 0L), saves.getOrDefault(c.id(), 0L)));
         }
         List<CourseRow> rows = new ArrayList<>();
+        // Page views belong to STATS_FUNNEL: without it they are not sent, and they do not decide the rank either.
+        boolean showViews = entitlements.showsViews(providerId);
         // Most applications first, then most page views.
-        Comparator<Draft> popularity = Comparator.comparingLong((Draft x) -> x.c().applications()).thenComparingLong(Draft::views).reversed();
+        Comparator<Draft> popularity = Comparator.comparingLong((Draft x) -> x.c().applications()).thenComparingLong(x -> showViews ? x.views() : 0).reversed();
         for (Draft d : drafts) {
             // Competition ranking: 1 + the number of courses that are strictly more popular.
             int rank = 1 + (int) drafts.stream().filter(o -> popularity.compare(o, d) < 0).count();
             long rejectedTotal = d.byReason().values().stream().mapToLong(Long::longValue).sum();
             rows.add(new CourseRow(d.course().id(), d.course().name(), d.course().type(), d.course().lessonFormat(), d.course().status(),
                     d.course().capacity(), d.c().accepted(), d.c().applications(), d.c().submitted(), d.c().inReview(),
-                    d.course().sportsTryout() ? d.c().tryout() : null, new Rejected(rejectedTotal, d.byReason()), d.c().leftRemoved(), d.views(), d.saves(), rank));
+                    d.course().sportsTryout() ? d.c().tryout() : null, new Rejected(rejectedTotal, d.byReason()), d.c().leftRemoved(),
+                    showViews ? d.views() : null, d.saves(), rank));
         }
-        return new OverviewResponse(PeriodResponse.of(period), rows, totals(rows));
+        return new OverviewResponse(PeriodResponse.of(period), rows, totals(rows, showViews));
     }
 
-    private static Totals totals(List<CourseRow> rows) {
+    private static Totals totals(List<CourseRow> rows, boolean showViews) {
         Long capacity = null;
         long accepted = 0, applications = 0, submitted = 0, inReview = 0, tryout = 0, rejected = 0, left = 0, views = 0, saves = 0;
         for (CourseRow r : rows) {
@@ -123,10 +126,10 @@ public class OverviewStatsServiceImpl implements OverviewStatsService {
             tryout += r.waitingForTryout() == null ? 0 : r.waitingForTryout();
             rejected += r.rejected().total();
             left += r.leftOrRemoved();
-            views += r.pageViews();
+            views += r.pageViews() == null ? 0 : r.pageViews();
             saves += r.saveCount();
         }
-        return new Totals(capacity, accepted, applications, submitted, inReview, tryout, rejected, left, views, saves);
+        return new Totals(capacity, accepted, applications, submitted, inReview, tryout, rejected, left, showViews ? views : null, saves);
     }
 
 }

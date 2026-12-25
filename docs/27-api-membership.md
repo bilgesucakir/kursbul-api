@@ -46,8 +46,8 @@ Plans are named by their features (doc 09 Q59), never "for organisations": **`ST
 
 | Key | STARTER | PRO | Status |
 |---|---|---|---|
-| price (not in our DB, the stores own it) | 250 TL / month | 500 TL / month | decided; the nearest Apple TRY price tier applies |
-| `MAX_MANAGERS` | 1 (the owner only, no invitations) | 10 | STARTER decided; PRO number is a **placeholder** (more than one manager is decided) |
+| price (not in our DB, the stores own it) | 349,99 TL / month | 699,99 TL / month | owner 2026-12-25 (was 250 / 500), KDV included; the same price in both stores |
+| `MAX_MANAGERS` | 1 (the owner only, no invitations) | 10 | STARTER decided; PRO 10 is named in the Google Play benefits (owner 2026-12-25), so do not lower it after the first sale |
 | `MAX_COURSES` (published) | 10 | unlimited | decided |
 | `MAX_LOCATIONS` | 2 | unlimited | decided |
 | `STATS_FUNNEL` | off | on | decided |
@@ -185,6 +185,6 @@ Stored per membership: provider, plan, original transaction id, product id, date
 
 ## Not built
 
-- **Google Play** is built but not yet tried with a real test purchase (2026-12-25): the subscriptions do not exist in Play Console yet.
+- **Google Play** is built but not yet tried with a real test purchase (2026-12-25): the subscriptions exist in Play Console (`kursbul_starter`, `kursbul_pro`, base plan `monthly`, offer `free-trial`; values in the Android repo, `docs/setup.md` section 5).
 - Asking Apple for the current state (App Store Server API); renewals come by notification only.
 - Admin list/filter of providers by membership (no admin provider list endpoint exists yet).
