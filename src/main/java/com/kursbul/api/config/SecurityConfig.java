@@ -62,6 +62,7 @@ public class SecurityConfig {
                 PATHS.matcher(HttpMethod.POST, "/api/v1/auth/apple/handoff"),
                 // App Store Server Notifications V2 (docs/27): called by Apple, no token; the signed payload is verified.
                 PATHS.matcher(HttpMethod.POST, "/api/v1/store/apple/notifications"),
+                PATHS.matcher(HttpMethod.POST, "/api/v1/store/google/notifications"),
                 PATHS.matcher(HttpMethod.GET, "/actuator/health"),
                 // robots.txt for search engines (RobotsController): which public read endpoints may be fetched.
                 PATHS.matcher(HttpMethod.GET, "/robots.txt"),

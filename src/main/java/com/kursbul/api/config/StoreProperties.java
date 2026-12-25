@@ -9,11 +9,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.bind.DefaultValue;
 
 /**
- * Store settings ({@code kursbul.store.*}, docs/27-api-membership.md). Apple only for now (Google Play comes later).
- * Without {@code bundle-id} the Apple endpoints answer 503 {@code STORE_NOT_CONFIGURED}.
+ * Store settings ({@code kursbul.store.*}, docs/27-api-membership.md). App Store and Google Play.
+ * Without {@code bundle-id} (Apple) or the service account key (Google) that store's endpoints answer 503 {@code STORE_NOT_CONFIGURED}.
  */
 @ConfigurationProperties("kursbul.store")
-public record StoreProperties(@DefaultValue Apple apple) {
+public record StoreProperties(@DefaultValue Apple apple, @DefaultValue Google google) {
 
     /**
      * @param bundleId     the bundle id of the iOS app ({@code APPLE_BUNDLE_ID}); empty = not configured
@@ -26,11 +26,7 @@ public record StoreProperties(@DefaultValue Apple apple) {
         public Apple {
             bundleId = bundleId == null ? "" : bundleId.trim();
             environments = clean(environments);
-            Map<String, List<String>> normalised = new HashMap<>();
-            if (products != null) {
-                products.forEach((plan, ids) -> normalised.put(plan.trim().toUpperCase(Locale.ROOT), clean(ids)));
-            }
-            products = Map.copyOf(normalised);
+            products = byPlan(products);
         }
 
         public boolean configured() {
@@ -43,11 +39,50 @@ public record StoreProperties(@DefaultValue Apple apple) {
 
         /** The plan code that sells this product id, if any. */
         public Optional<String> planCodeOf(String productId) {
-            if (productId == null) {
-                return Optional.empty();
-            }
-            return products.entrySet().stream().filter(e -> e.getValue().contains(productId)).map(Map.Entry::getKey).sorted().findFirst();
+            return planOf(products, productId);
         }
+    }
+
+    /**
+     * @param packageName        the application id of the Android app
+     * @param serviceAccountJson the JSON key of the service account {@code kursbul-play} ({@code GOOGLE_PLAY_SERVICE_ACCOUNT_JSON}); empty = not configured
+     * @param allowTestPurchases accept purchases of license testers (no money moves); on only while testing
+     * @param products           plan code ({@code STARTER}, {@code PRO}) to the Google Play subscription ids that sell it
+     */
+    public record Google(@DefaultValue("com.kursbul.app") String packageName, @DefaultValue("") String serviceAccountJson,
+                         @DefaultValue("false") boolean allowTestPurchases, @DefaultValue Map<String, List<String>> products) {
+
+        public Google {
+            packageName = packageName == null ? "" : packageName.trim();
+            serviceAccountJson = serviceAccountJson == null ? "" : serviceAccountJson.trim();
+            products = byPlan(products);
+        }
+
+        /** The plan code that sells this subscription, if any. */
+        public Optional<String> planCodeOf(String productId) {
+            return planOf(products, productId);
+        }
+
+        /** Without the key, so it can never end up in a log. */
+        @Override
+        public String toString() {
+            return "Google[packageName=" + packageName + ", allowTestPurchases=" + allowTestPurchases + ", products=" + products + "]";
+        }
+    }
+
+    private static Map<String, List<String>> byPlan(Map<String, List<String>> products) {
+        Map<String, List<String>> normalised = new HashMap<>();
+        if (products != null) {
+            products.forEach((plan, ids) -> normalised.put(plan.trim().toUpperCase(Locale.ROOT), clean(ids)));
+        }
+        return Map.copyOf(normalised);
+    }
+
+    private static Optional<String> planOf(Map<String, List<String>> products, String productId) {
+        if (productId == null) {
+            return Optional.empty();
+        }
+        return products.entrySet().stream().filter(e -> e.getValue().contains(productId)).map(Map.Entry::getKey).sorted().findFirst();
     }
 
     private static List<String> clean(List<String> values) {

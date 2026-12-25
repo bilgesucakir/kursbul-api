@@ -46,8 +46,8 @@ Plans are named by their features (doc 09 Q59), never "for organisations": **`ST
 
 | Key | STARTER | PRO | Status |
 |---|---|---|---|
-| price (not in our DB, the stores own it) | 250 TL / month | 500 TL / month | decided; the nearest Apple TRY price tier applies |
-| `MAX_MANAGERS` | 1 (the owner only, no invitations) | 10 | STARTER decided; PRO number is a **placeholder** (more than one manager is decided) |
+| price (not in our DB, the stores own it) | 349,99 TL / month | 699,99 TL / month | owner 2026-12-25 (was 250 / 500), KDV included; the same price in both stores |
+| `MAX_MANAGERS` | 1 (the owner only, no invitations) | 10 | STARTER decided; PRO 10 is named in the Google Play benefits (owner 2026-12-25), so do not lower it after the first sale |
 | `MAX_COURSES` (published) | 10 | unlimited | decided |
 | `MAX_LOCATIONS` | 2 | unlimited | decided |
 | `STATS_FUNNEL` | off | on | decided |
@@ -70,7 +70,7 @@ Switching between STARTER and PRO is allowed, the Apple way. In App Store Connec
 
 - **Upgrade** (STARTER to PRO) is immediate. Apple sends `DID_CHANGE_RENEWAL_PREF` with subtype `UPGRADE`; the signed transaction carries the new `productId` with the same `originalTransactionId`. The API applies the new plan and expiry at once. The owner can also send the upgraded transaction to the attach endpoint (same original transaction, same payer): the plan is updated.
 - **Downgrade** (PRO to STARTER) takes effect at the next renewal. `DID_CHANGE_RENEWAL_PREF` with subtype `DOWNGRADE` is noted (result `NOTED_RENEWAL_PREF`) and changes nothing (no pending-plan column; the app can show the renewal product from the store). The `DID_RENEW` that carries the STARTER product then switches the plan.
-- Google Play (later): the same idea with two base plans (or two subscriptions with an upgrade/downgrade path), not two unrelated subscriptions.
+- Google Play: two subscriptions (`kursbul_starter`, `kursbul_pro`). The app replaces the running one: up at once, down at the next renewal. Google gives the new purchase a new token and names the old one in `linkedPurchaseToken`, so the API moves the same row.
 
 **After a downgrade what exists stays.** Published courses above `MAX_COURSES`, venues above `MAX_LOCATIONS` and managers above `MAX_MANAGERS` are neither hidden nor deleted; the extra managers keep their access. Only **new actions** are blocked (publish another course, add a location, invite a manager: 403 `PLAN_LIMIT_REACHED`).
 
@@ -138,6 +138,20 @@ Public (no token; the signature is the proof). App Store Server Notifications V2
 - Out-of-order events are ignored by `last_signed_at`. A REVOKED row is lifted only by the owner's attach call, never by a notification.
 - A notification for an unknown transaction creates the row only for `SUBSCRIBED` / `DID_RENEW` / an `UPGRADE` and only when `appAccountToken` is an existing provider id (the payer is set later by the attach call).
 
+### `POST /api/v1/providers/{providerId}/membership/google`
+
+Owner only. Body `{ "purchaseToken": "…" }`, answers the same body as `GET membership`. The app sends the token right after a purchase, and again when it finds a paid purchase that is not acknowledged.
+
+- **Google's own answer is the only proof** (`purchases.subscriptionsv2.get`); nothing the app says about the plan or dates is used.
+- The purchase must carry the kurum: the app sets `obfuscatedAccountId` = `providerId`.
+- After saving, the API **acknowledges** the purchase. Google refunds a purchase that is not acknowledged in 3 days, so one refused as a second membership is refunded by itself.
+- The purchase token is stored only as its SHA-256 (`store_original_transaction_id`) and never logged.
+- Errors: 400 `INVALID_PURCHASE_TOKEN`, `ENVIRONMENT_NOT_ALLOWED`, `APP_ACCOUNT_TOKEN_MISMATCH`, `UNKNOWN_PRODUCT`, `PURCHASE_NOT_ACTIVE`; 403 `OWNER_ONLY`; 409 `PURCHASE_ALREADY_USED`, `MEMBERSHIP_ALREADY_ACTIVE`; 429; 503 `STORE_NOT_CONFIGURED`, `STORE_UNAVAILABLE`.
+
+### `POST /api/v1/store/google/notifications`
+
+Public: the Pub/Sub push of Real-time developer notifications. The body is not believed; it only says which purchase to ask Google about again. 503 when Google cannot be asked, so Pub/Sub sends it again.
+
 ### Verifying the signature
 
 `AppleSignedDataVerifier` checks, in this order: ES256 algorithm; `x5c` has the leaf and the intermediate (a third certificate must be the root); the chain is validated (PKIX, no revocation checks) against the **bundled Apple Root CA G3** (`src/main/resources/apple/AppleRootCA-G3.cer`) at the `signedDate` of the payload (rejected if more than 10 minutes in the future); Apple's marker OIDs are present (leaf `1.2.840.113635.100.6.11.1`, intermediate `1.2.840.113635.100.6.2.1`); the JWS signature is valid for the leaf key; the nested `signedTransactionInfo` and `signedRenewalInfo` are verified the same way. Input is capped at 60,000 characters. At startup the SHA-256 fingerprint of the bundled root is asserted (`63:34:3A:BF:...:91:79`); a different file stops the app. Tests replace the trusted root with their own test PKI.
@@ -157,12 +171,20 @@ The `APPLE_IAP_*` keys (App Store Server API credentials) are for a later step (
 
 A paid membership is **ended (REVOKED)** when its payer stops being an owner of the provider: the payer leaves, is removed, is changed to STAFF (ownership handed over), or the payer's account is deleted. The new owner buys their own membership. This is a working rule (Q58) to think through again before launch. Account suspension by an admin does not end it. The activity log gets `MEMBERSHIP_REVOKED` entries.
 
+### Google Play settings
+
+| Env | Default | Meaning |
+|---|---|---|
+| `GOOGLE_PLAY_SERVICE_ACCOUNT_JSON` | empty | JSON key of the service account `kursbul-play` (secret). Empty: 503 `STORE_NOT_CONFIGURED` |
+| `GOOGLE_PLAY_ALLOW_TEST_PURCHASES` | `false` | `true` accepts purchases of license testers. **Only while testing**: a tester gets a membership without paying |
+| `GOOGLE_PLAY_PRODUCTS_STARTER`, `GOOGLE_PLAY_PRODUCTS_PRO` | `kursbul_starter`, `kursbul_pro` | subscription ids per plan, comma separated |
+
 ## Privacy
 
 Stored per membership: provider, plan, original transaction id, product id, dates, auto-renew, payer account id. **No card or payment data ever reaches us**, the stores handle payment. The payer id is deleted (set null) with the account and is never returned by an endpoint. See [07-privacy-kvkk.md](07-privacy-kvkk.md).
 
 ## Not built
 
-- **Google Play**: TODO. The table has `source = GOOGLE_PLAY` ready; needs Real-time developer notifications and the Play Developer API (a later step, with Android).
+- **Google Play** is built but not yet tried with a real test purchase (2026-12-25): the subscriptions exist in Play Console (`kursbul_starter`, `kursbul_pro`, base plan `monthly`, offer `free-trial`; values in the Android repo, `docs/setup.md` section 5).
 - Asking Apple for the current state (App Store Server API); renewals come by notification only.
 - Admin list/filter of providers by membership (no admin provider list endpoint exists yet).

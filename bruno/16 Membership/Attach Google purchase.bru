@@ -1,0 +1,28 @@
+meta {
+  name: Attach Google purchase
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/membership/google
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "purchaseToken": "{{purchaseToken}}"
+  }
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Owner only. The app sends the purchase token of a Google Play subscription bought with obfuscatedAccountId = providerId. Set the "purchaseToken" environment variable by hand; the API asks Google about it, so a made-up value gives 400 INVALID_PURCHASE_TOKEN. Needs GOOGLE_PLAY_SERVICE_ACCOUNT_JSON, else 503 STORE_NOT_CONFIGURED.
+  Errors: 400 INVALID_PURCHASE_TOKEN, ENVIRONMENT_NOT_ALLOWED, APP_ACCOUNT_TOKEN_MISMATCH, UNKNOWN_PRODUCT, PURCHASE_NOT_ACTIVE; 403 OWNER_ONLY; 409 PURCHASE_ALREADY_USED, MEMBERSHIP_ALREADY_ACTIVE; 429; 503 STORE_NOT_CONFIGURED, STORE_UNAVAILABLE.
+}

@@ -40,9 +40,9 @@ Needed before anything can be sold.
 2. **Bank account:** use the **separate account for app store income** (the 20/B exemption needs it; see section 5). Enter the IBAN. Google later sends a small test deposit; you confirm its amount in the same page.
 3. **Tax information (US tax form):** same answers as for Apple. Individual, not a US person, form **W-8BEN**, country Türkiye, treaty article as Google suggests. Name exactly as on your ID.
 
-- [ ] Payments profile created
-- [ ] Bank account added (and test deposit confirmed later)
-- [ ] Tax form submitted
+- [x] Payments profile created (2026-12-25)
+- [ ] Bank account added (2026-12-25); test deposit still to confirm
+- [x] Tax form submitted (Türkiye and W-8BEN accepted, 2026-12-25)
 
 ### 2.3 Give the Kursbul server read access (service account)
 Lets our API check Google Play purchases later. The key itself is already in Render.

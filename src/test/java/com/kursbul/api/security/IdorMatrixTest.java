@@ -57,7 +57,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  *                        /email-change/confirm POST . /blocks GET . /data-export GET
  * saved courses       accounts/{a}/saved-courses GET . /ids GET . /{courseId} PUT,DELETE
  * exports (step 9c)     providers/{p}/courses/{course}/exports/applicants.xlsx GET . providers/{p}/exports/stats.xlsx GET . providers/{p}/exports/summary.pdf GET
- * membership (step 10)   providers/{p}/membership GET (any manager) . providers/{p}/membership/apple POST (owner only). POST store/apple/notifications is public (signature only)
+ * membership (step 10)   providers/{p}/membership GET (any manager) . providers/{p}/membership/apple, /google POST (owner only). POST store/apple/notifications and store/google/notifications are public
  * admin panel step       admin/applications/{app} GET . admin/accounts/{a} PATCH,DELETE . admin/providers/{p} PATCH,DELETE . admin/providers/{p}/locations/{loc} PATCH .
  *                        admin/courses/{course} PATCH,DELETE . admin/providers/{p}/membership/plan POST (admins only; every admin route is also in AdminAccessMatrixTest)
  * sponsor promotions (doc 28)  admin/promotions/{promotion} GET,PUT,DELETE . admin/promotions/{promotion}/end POST (admins only, in the admin panel test below; GET /promotions and GET,POST /admin/promotions take no id)
@@ -313,7 +313,8 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET export stats", "GET", p + "/exports/stats.xlsx", null),
                 new Route("GET export summary", "GET", p + "/exports/summary.pdf", null),
                 new Route("GET membership", "GET", p + "/membership", null),
-                new Route("POST membership/apple", "POST", p + "/membership/apple", "{\"signedTransaction\":\"a.b.c\"}"));
+                new Route("POST membership/apple", "POST", p + "/membership/apple", "{\"signedTransaction\":\"a.b.c\"}"),
+                new Route("POST membership/google", "POST", p + "/membership/google", "{\"purchaseToken\":\"abc\"}"));
     }
 
     private static String fill(String path, String providerId, Prov children, String memberAccountId) {

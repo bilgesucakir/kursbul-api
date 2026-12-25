@@ -287,6 +287,27 @@ class MembershipGatesTest extends MembershipTestBase {
         }
     }
 
+    /** Page views belong to STATS_FUNNEL, so the overview (basic stats) must not carry them for Başlangıç (owner 2026-12-25). */
+    @Test
+    void theOverviewSendsPageViewsOnlyToPlansWithTheFunnel() throws Exception {
+        for (String plan : List.of("STARTER", "PRO")) {
+            Org org = org();
+            giveTrial(org.providerId(), "PRO"); // Pro in its free month
+            String courseId = course(org, "ART", null);
+            jdbc.update("insert into course_daily_counter (course_id, day, impressions, page_views, contact_taps, apply_starts) "
+                    + "values (?::uuid, current_date - 2, 100, 20, 4, 12)", courseId);
+            endFreeMonth(org.providerId());
+            giveMembership(org.providerId(), plan, "ACTIVE", 10, null);
+            MvcResult r = call(org.owner(), "GET", "/api/v1/providers/" + org.providerId() + "/stats/overview", null);
+            String json = r.getResponse().getContentAsString();
+            assertThat(r.getResponse().getStatus()).as(json).isEqualTo(200);
+            Integer expected = "PRO".equals(plan) ? 20 : null;
+            assertThat((Integer) JsonPath.read(json, "$.courses[0].pageViews")).as(plan).isEqualTo(expected);
+            assertThat((Integer) JsonPath.read(json, "$.totals.pageViews")).as(plan).isEqualTo(expected);
+            assertThat((Integer) JsonPath.read(json, "$.courses[0].popularityRank")).as(plan).isEqualTo(1);
+        }
+    }
+
     @Test
     void courseSpaceEventsAreGatedByTheirOwnEntitlement() throws Exception {
         Org org = org();

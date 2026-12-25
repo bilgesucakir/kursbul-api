@@ -101,6 +101,16 @@ kursbul:
       products:
         STARTER: ${APPLE_PRODUCTS_STARTER:}
         PRO: ${APPLE_PRODUCTS_PRO:}
+    google:
+      package-name: com.kursbul.app
+      # The full JSON key of the service account kursbul-play. Empty = the Google endpoints answer 503 STORE_NOT_CONFIGURED.
+      service-account-json: ${GOOGLE_PLAY_SERVICE_ACCOUNT_JSON:}
+      # Purchases of license testers (no money moves). true only while testing before launch.
+      allow-test-purchases: ${GOOGLE_PLAY_ALLOW_TEST_PURCHASES:false}
+      # Google Play subscription ids per plan, comma separated.
+      products:
+        STARTER: ${GOOGLE_PLAY_PRODUCTS_STARTER:kursbul_starter}
+        PRO: ${GOOGLE_PLAY_PRODUCTS_PRO:kursbul_pro}
   images:
     # Cloudflare R2 (docs/setup/r2.md). All five empty = no R2: local profile keeps files in ./local-images, other profiles answer 503.
     endpoint: ${R2_ENDPOINT:}
