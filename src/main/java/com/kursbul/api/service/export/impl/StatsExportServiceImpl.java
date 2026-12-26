@@ -13,7 +13,7 @@ import com.kursbul.api.dto.stats.PrivateCount;
 import com.kursbul.api.dto.stats.StatsFilter;
 import com.kursbul.api.dto.stats.StatsPeriod;
 import com.kursbul.api.dto.stats.WhoAppliesResponse;
-import com.kursbul.api.entity.application.enums.ApplicationStatus;
+import com.kursbul.api.entity.provider.ProviderEntity;
 import com.kursbul.api.security.Caller;
 import com.kursbul.api.service.activitylog.ActivityLogService;
 import com.kursbul.api.service.export.StatsExportService;
@@ -26,26 +26,37 @@ import com.kursbul.api.service.stats.OverviewStatsService;
 import com.kursbul.api.service.stats.WhoAppliesStatsService;
 import com.kursbul.api.service.stats.support.StatsEntitlements;
 import com.kursbul.api.service.stats.support.StatsEntitlements.StatsFeature;
+import com.kursbul.api.util.StatsDays;
 import com.kursbul.api.util.activitylog.ActivityActions;
+import com.kursbul.api.util.dues.DuesRules;
 import com.kursbul.api.util.export.ExportLabels;
 import com.kursbul.api.util.export.ExportNames;
+import com.kursbul.api.util.export.ExportSupport;
+import com.kursbul.api.util.export.XlsxBook;
+import com.kursbul.api.util.export.XlsxChart;
+import com.kursbul.api.util.export.XlsxChart.Series;
 import com.kursbul.api.util.export.XlsxSheet;
-import com.kursbul.api.util.export.XlsxStyles;
-import java.io.ByteArrayOutputStream;
-import java.io.IOException;
-import java.io.UncheckedIOException;
+import com.kursbul.api.util.export.XlsxSheet.Styled;
+import com.kursbul.api.util.export.XlsxStyles.Format;
+import com.kursbul.api.util.export.XlsxStyles.Look;
+import com.kursbul.api.util.export.XlsxSummary;
+import com.kursbul.api.util.export.XlsxSummary.Card;
+import com.kursbul.api.util.stats.StatsSupport;
+import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
+import java.time.YearMonth;
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The raw stats as an Excel file (doc 10 section 2, doc 24). It calls the same stats services as the JSON endpoints and
+ * The stats as an Excel file (doc 10 section 2, doc 24 sections 2 and 4a), in the words of the statistics page. It calls the same stats services as the JSON endpoints and
  * writes what they return, so the numbers are the same (and the groups under 5 of "who applies" are written as "&lt;5").
  * No personal data: the stats are aggregates.
  */
@@ -81,7 +92,7 @@ public class StatsExportServiceImpl implements StatsExportService {
     @Override
     @Transactional
     public ExportFile stats(UUID providerId, LocalDate from, LocalDate to) {
-        access.load(providerId);
+        ProviderEntity provider = access.load(providerId);
         entitlements.requireStats(providerId, StatsFeature.EXPORTS);
         StatsPeriod period = StatsPeriod.resolve(from, to, clock);
         limiter.check();
@@ -91,119 +102,145 @@ public class StatsExportServiceImpl implements StatsExportService {
         ApplicationStatsResponse ap = applications.applications(providerId, period.from(), period.to(), ALL_COURSES);
         WhoAppliesResponse who = whoApplies.whoApplies(providerId, period.from(), period.to(), ALL_COURSES);
 
-        try (XSSFWorkbook book = new XSSFWorkbook()) {
-            XlsxStyles styles = XlsxStyles.of(book);
-            overviewSheet(book, styles, period, ov);
-            funnelCourseSheet(book, styles, fu);
-            funnelMonthSheet(book, styles, providerId, period, fu, ov);
-            applicationsSheet(book, styles, ap);
-            retentionSheet(book, styles, ap);
-            whoSheet(book, styles, who);
+        ApplicationStatsResponse before = applications.applications(providerId, fu.previousPeriod().from(), fu.previousPeriod().to(), ALL_COURSES);
 
-            ByteArrayOutputStream out = new ByteArrayOutputStream();
-            book.write(out);
+        try (XlsxBook book = new XlsxBook()) {
+            XlsxSummary page = book.summary(28, 18, 18, 18, 22, 4, 14, 14, 14);
+            page.banner("İstatistikler", provider.getName() + "  |  " + ExportSupport.range(period.from(), period.to()) + "  |  önceki dönem: "
+                    + ExportSupport.range(fu.previousPeriod().from(), fu.previousPeriod().to()));
+            summary(page, fu, ap, before);
+            coursesSheet(book.sheet("Kurslar"), ov, fu, ap);
+            monthsSheet(book.sheet("Aylar"), providerId, period, fu, ap);
+            whoSheet(book.sheet("Kimler başvuruyor"), who);
+            reasonsSheet(book.sheet("Red nedenleri"), ap);
+            processSheet(book.sheet("Yanıt ve deneme"), ap);
+            book.sheet("Bilgi").title("Dosya").row("Başlangıç tarihi", period.from()).row("Bitiş tarihi", period.to())
+                    .row("Oluşturulma tarihi", StatsDays.today(clock))
+                    .text("Bu dosyada kişi adı yoktur; yalnızca toplam sayılar vardır.")
+                    .text("Öğrenci sayısı ve doluluk bugünkü durumdur; diğer sayılar seçilen döneme aittir.")
+                    .text("Kabul oranı yalnızca sonuçlanan başvurulara bakar: kabul edilenler / (kabul edilenler + reddedilenler).")
+                    .finish();
+            byte[] bytes = book.bytes();
             activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.EXPORT_STATS,
                     ActivityActions.TARGET_PROVIDER, providerId, periodDetails(period));
-            return new ExportFile(out.toByteArray(), ExportNames.stats(period.from(), period.to()), ExportFile.XLSX);
-        } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            return new ExportFile(bytes, ExportNames.stats(StatsDays.today(clock)), ExportFile.XLSX);
         }
     }
 
     // ---------------------------------------------------------------- sheets
 
-    private void overviewSheet(XSSFWorkbook book, XlsxStyles styles, StatsPeriod period, OverviewResponse ov) {
-        XlsxSheet s = new XlsxSheet(book, "Kurs özeti", styles);
-        s.title("Dönem: " + period.from() + " - " + period.to()).blank();
-        s.header("Kurs", "Tür", "Durum", "Kontenjan", "Kabul edilen (uygulama ile)", "Başvuru (dönemde)", "Gönderildi", "İncelemede",
-                "Denemeye davetli", "Reddedilen (dönemde)", "Ayrılan / çıkarılan (dönemde)", "Sayfa görüntüleme", "Popülerlik sırası",
-                "Red: " + ExportLabels.rejectionReason("DID_NOT_ATTEND_TRYOUT"), "Red: " + ExportLabels.rejectionReason("AGE_NOT_SUITABLE"),
-                "Red: " + ExportLabels.rejectionReason("TRYOUT_RESULT"), "Red: " + ExportLabels.rejectionReason("COURSE_FULL"),
-                "Red: " + ExportLabels.rejectionReason("OTHER"), "Red: " + ExportLabels.rejectionReason("NONE"));
-        s.freeze();
-        for (CourseRow c : ov.courses()) {
-            Map<String, Long> r = c.rejected().byReason();
-            s.row(c.name(), ExportLabels.courseType(c.type()), c.status().name().equals("PUBLISHED") ? "Yayında" : "Arşivde", c.capacity(), c.acceptedViaApp(), c.applications(), c.submitted(),
-                    c.inReview(), c.waitingForTryout(), c.rejected().total(), c.leftOrRemoved(), c.pageViews(), c.popularityRank(),
-                    r.get("DID_NOT_ATTEND_TRYOUT"), r.get("AGE_NOT_SUITABLE"), r.get("TRYOUT_RESULT"), r.get("COURSE_FULL"), r.get("OTHER"), r.get("NONE"));
+    private static final String SEEN = "Aramada görüldü";
+    private static final String OPENED = "Sayfası açıldı";
+
+    private static void summary(XlsxSummary page, FunnelResponse fu, ApplicationStatsResponse ap, ApplicationStatsResponse before) {
+        // Occupancy: only the courses that have a capacity.
+        List<ApplicationStatsResponse.CourseRow> limited = ap.courses().stream().filter(c -> c.capacity() != null).toList();
+        BigDecimal occupancy = StatsSupport.rate(limited.stream().mapToLong(ApplicationStatsResponse.CourseRow::activeStudents).sum(),
+                limited.stream().mapToLong(ApplicationStatsResponse.CourseRow::capacity).sum());
+        String[] names = {SEEN, OPENED, "Başvurdu", "Kabul edildi"};
+        long[] now = {fu.total().impressions(), fu.total().pageViews(), ap.total().applications(), ap.total().acceptedEver()};
+        long[] then = {fu.previousTotal().impressions(), fu.previousTotal().pageViews(), before.total().applications(), before.total().acceptedEver()};
+        page.cards(new Card(SEEN, now[0], Format.INT), new Card(OPENED, now[1], Format.INT), new Card("Başvuru", now[2], Format.INT),
+                new Card("Kabul edildi", now[3], Format.INT), new Card("Doluluk", occupancy == null ? "–" : occupancy, Format.PERCENT));
+        List<Object[]> steps = new ArrayList<>();
+        for (int i = 0; i < names.length; i++) {
+            BigDecimal change = then[i] == 0 ? null : StatsSupport.rate(now[i], then[i]).subtract(BigDecimal.ONE);
+            Look look = change == null || change.signum() == 0 ? null : change.signum() > 0 ? Look.GREEN : Look.RED;
+            steps.add(new Object[]{names[i], now[i], then[i], change == null ? null : new Styled(change, Format.CHANGE, look), i == 0 ? null : StatsSupport.rate(now[i], now[i - 1])});
         }
+        page.table("Görünmeden kabule", List.of("Adım", "Bu dönem", "Önceki dönem", "Değişim", "Bir önceki adımdan geçen"),
+                List.of(Format.INT, Format.INT, Format.CHANGE, Format.PERCENT), steps, null);
+        if (ap.courses().isEmpty()) {
+            page.note("Bu dönemde yayında kurs yok.");
+            return;
+        }
+        Map<UUID, Numbers> visits = visits(fu);
+        boolean all = ap.courses().size() <= XlsxSummary.CHART_ROWS;
+        List<ApplicationStatsResponse.CourseRow> shown = all ? ap.courses() : ap.courses().stream()
+                .sorted(Comparator.comparingLong((ApplicationStatsResponse.CourseRow c) -> c.summary().applications()).reversed()).limit(XlsxSummary.CHART_ROWS).toList();
+        int top = page.tableTop();
+        int last = top + shown.size() - 1;
+        page.table(all ? "Kurslara göre" : "En çok başvuru alan " + shown.size() + " kurs", List.of("Kurs", OPENED, "Başvuru", "Kabul edildi", "Doluluk"),
+                List.of(Format.INT, Format.INT, Format.INT, Format.PERCENT), shown.stream().map(c -> new Object[]{c.name(),
+                        visits.containsKey(c.courseId()) ? visits.get(c.courseId()).pageViews() : null, c.summary().applications(), c.summary().acceptedEver(), occupancy(c)}).toList(), null);
+        page.bars(top, last, 4);
+        page.chart(new XlsxChart("Kurslara göre başvuru ve kabul", true, false, false, top, last,
+                List.of(new Series("Başvuru", 2, XlsxChart.BLUE), new Series("Kabul edildi", 3, XlsxChart.GREEN)),
+                shown.stream().mapToLong(c -> c.summary().applications()).max().orElse(0)), 0, page.next(), 5, page.next() + 18);
+    }
+
+    private static Map<UUID, Numbers> visits(FunnelResponse fu) {
+        Map<UUID, Numbers> visits = new HashMap<>();
+        fu.courses().forEach(c -> visits.put(c.courseId(), c.current()));
+        return visits;
+    }
+
+    private static BigDecimal occupancy(ApplicationStatsResponse.CourseRow c) {
+        return c.capacity() == null ? null : StatsSupport.rate(c.activeStudents(), c.capacity());
+    }
+
+    private static void coursesSheet(XlsxSheet s, OverviewResponse ov, FunnelResponse fu, ApplicationStatsResponse ap) {
+        s.list("Kurs", "Tür", "Durum", "Kontenjan", "Öğrenci", "Doluluk", SEEN, OPENED, "İletişime dokundu", "Başvuruya başladı", "Başvuru", "Başvuru oranı",
+                "Kabul edildi", "Reddedildi", "Kabul oranı", "Cevap bekleyen", "Ayrılan / çıkarılan", "Popülerlik sırası");
+        Map<UUID, Numbers> visits = visits(fu);
+        Map<UUID, ApplicationStatsResponse.CourseRow> results = new HashMap<>();
+        ap.courses().forEach(c -> results.put(c.courseId(), c));
+        long students = 0;
+        for (CourseRow c : ov.courses()) {
+            Numbers n = visits.get(c.courseId());
+            ApplicationStatsResponse.CourseRow r = results.get(c.courseId());
+            students += r == null ? 0 : r.activeStudents();
+            s.row(c.name(), ExportLabels.courseType(c.type()), c.status().name().equals("PUBLISHED") ? "Yayında" : "Arşivde", c.capacity(),
+                    r == null ? null : r.activeStudents(), r == null ? null : Styled.percent(occupancy(r)),
+                    n == null ? null : n.impressions(), n == null ? null : n.pageViews(), n == null ? null : n.contactTaps(), n == null ? null : n.applyStarts(),
+                    c.applications(), n == null ? null : Styled.percent(n.rates().applicationRate()),
+                    r == null ? null : r.summary().acceptedEver(), r == null ? null : r.summary().rejected(), r == null ? null : Styled.percent(r.summary().acceptanceRate()),
+                    waiting(c.submitted(), c.inReview(), c.waitingForTryout()), c.leftOrRemoved(), c.popularityRank());
+        }
+        s.bars(5).endList();
         OverviewResponse.Totals t = ov.totals();
-        s.row("Toplam", null, null, t.capacity(), t.acceptedViaApp(), t.applications(), t.submitted(), t.inReview(), t.waitingForTryout(),
-                t.rejected(), t.leftOrRemoved(), t.pageViews());
-        s.finish();
+        Numbers n = fu.total();
+        s.totalRow("Toplam", null, null, t.capacity(), students, null, n.impressions(), n.pageViews(), n.contactTaps(), n.applyStarts(), t.applications(),
+                Styled.percent(n.rates().applicationRate()), ap.total().acceptedEver(), ap.total().rejected(), Styled.percent(ap.total().acceptanceRate()),
+                waiting(t.submitted(), t.inReview(), t.waitingForTryout()), t.leftOrRemoved(), null);
+        s.wide(1, 2).finish();
     }
 
-    private static final String[] FUNNEL_COLUMNS = {"Gösterim", "Sayfa görüntüleme", "İletişim dokunuşu", "Başvuru başlatma", "Başvuru",
-            "Görüntüleme oranı", "İletişim oranı", "Başvuru başlatma oranı", "Başvuru oranı", "Gönderim oranı"};
-
-    private static Object[] funnelCells(Numbers n) {
-        return new Object[]{n.impressions(), n.pageViews(), n.contactTaps(), n.applyStarts(), n.applications(), n.rates().viewRate(),
-                n.rates().contactRate(), n.rates().applyStartRate(), n.rates().applicationRate(), n.rates().submitRate()};
+    private static long waiting(long submitted, long inReview, Long tryout) {
+        return submitted + inReview + (tryout == null ? 0 : tryout);
     }
 
-    private static Object[] prepend(Object[] head, Object[] tail) {
-        Object[] all = new Object[head.length + tail.length];
-        System.arraycopy(head, 0, all, 0, head.length);
-        System.arraycopy(tail, 0, all, head.length, tail.length);
-        return all;
-    }
-
-    private static String[] prepend(String[] head, String[] tail) {
-        List<String> all = new ArrayList<>(List.of(head));
-        all.addAll(List.of(tail));
-        return all.toArray(String[]::new);
-    }
-
-    private void funnelCourseSheet(XSSFWorkbook book, XlsxStyles styles, FunnelResponse fu) {
-        XlsxSheet s = new XlsxSheet(book, "Huni - kurs", styles);
-        s.title("Dönem: " + fu.period().from() + " - " + fu.period().to() + " (önceki dönem: " + fu.previousPeriod().from() + " - " + fu.previousPeriod().to() + ")").blank();
-        String[] previous = {"Önceki dönem: Gösterim", "Önceki dönem: Sayfa görüntüleme", "Önceki dönem: İletişim dokunuşu", "Önceki dönem: Başvuru başlatma", "Önceki dönem: Başvuru"};
-        s.header(prepend(prepend(new String[]{"Kurs"}, FUNNEL_COLUMNS), previous)).freeze();
-        for (FunnelResponse.CourseFunnel c : fu.courses()) {
-            s.row(prepend(prepend(new Object[]{c.name()}, funnelCells(c.current())), previousCells(c.previous())));
-        }
-        s.row(prepend(prepend(new Object[]{"Toplam"}, funnelCells(fu.total())), previousCells(fu.previousTotal())));
-        s.finish();
-    }
-
-    private static Object[] previousCells(Numbers n) {
-        return new Object[]{n.impressions(), n.pageViews(), n.contactTaps(), n.applyStarts(), n.applications()};
-    }
-
-    private void funnelMonthSheet(XSSFWorkbook book, XlsxStyles styles, UUID providerId, StatsPeriod period, FunnelResponse fu, OverviewResponse ov) {
-        XlsxSheet s = new XlsxSheet(book, "Huni - aylık", styles);
-        s.title("Dönem: " + period.from() + " - " + period.to() + " (aylar dönemle kesilir)").blank();
-        s.header(prepend(new String[]{"Kurs", "Ay"}, FUNNEL_COLUMNS)).freeze();
-        for (CourseRow c : ov.courses()) {
-            FunnelResponse one = funnel.funnel(providerId, period.from(), period.to(), new StatsFilter(null, null, c.courseId()), Granularity.MONTH);
-            for (FunnelResponse.SeriesPoint p : one.series()) {
-                s.row(prepend(new Object[]{c.name(), p.bucketStart().toString().substring(0, 7)}, funnelCells(p.numbers())));
-            }
-        }
+    /** One row per calendar month; the first and the last month are cut at the period. */
+    private void monthsSheet(XlsxSheet s, UUID providerId, StatsPeriod period, FunnelResponse fu, ApplicationStatsResponse ap) {
+        s.list("Ay", SEEN, OPENED, "Başvuru", "Kabul edildi", "Başvuru oranı", "Kabul oranı", "Ayrılan", "Çıkarılan");
+        Map<String, ApplicationStatsResponse.RetentionMonth> left = new HashMap<>();
+        ap.retention().forEach(m -> left.put(m.month(), m));
+        long most = 0;
         for (FunnelResponse.SeriesPoint p : fu.series()) {
-            s.row(prepend(new Object[]{"Toplam", p.bucketStart().toString().substring(0, 7)}, funnelCells(p.numbers())));
+            LocalDate first = p.bucketStart().withDayOfMonth(1);
+            LocalDate from = first.isBefore(period.from()) ? period.from() : first;
+            LocalDate monthEnd = first.plusMonths(1).minusDays(1);
+            ApplicationStatsResponse.Summary month = applications.applications(providerId, from, monthEnd.isAfter(period.to()) ? period.to() : monthEnd, ALL_COURSES).total();
+            most = Math.max(most, month.applications());
+            ApplicationStatsResponse.RetentionMonth gone = left.get(YearMonth.from(first).toString());
+            s.row(DuesRules.monthName(first), p.numbers().impressions(), p.numbers().pageViews(), month.applications(), month.acceptedEver(),
+                    Styled.percent(p.numbers().rates().applicationRate()), Styled.percent(month.acceptanceRate()), gone == null ? null : gone.left(), gone == null ? null : gone.removed());
         }
+        s.chartBelow("Aylara göre başvuru ve kabul", 7, most, new Series("Başvuru", 3, XlsxChart.BLUE), new Series("Kabul edildi", 4, XlsxChart.GREEN));
         s.finish();
     }
 
-    private void applicationsSheet(XSSFWorkbook book, XlsxStyles styles, ApplicationStatsResponse ap) {
-        XlsxSheet s = new XlsxSheet(book, "Başvuru özeti", styles);
-        List<ApplicationStatus> statuses = new ArrayList<>(List.of(ApplicationStatus.values()));
-        statuses.remove(ApplicationStatus.COURSE_DELETED);
-        List<String> head = new ArrayList<>(List.of("Kurs", "Başvuru (dönemde)"));
-        statuses.forEach(st -> head.add(ExportLabels.status(st)));
-        head.addAll(List.of("Hiç kabul edilen", "Reddedilen", "Kabul oranı", "Aktif öğrenci", "Kontenjan", "Ayrılan (dönemde)", "Çıkarılan (dönemde)"));
-        s.header(head.toArray(String[]::new)).freeze();
-        for (ApplicationStatsResponse.CourseRow c : ap.courses()) {
-            s.row(summaryRow(c.name(), c.summary(), statuses, c.activeStudents(), c.capacity(), c.left(), c.removed()));
-        }
-        s.row(summaryRow("Toplam", ap.total(), statuses, null, null, null, null));
+    private static void reasonsSheet(XlsxSheet s, ApplicationStatsResponse ap) {
+        s.list("Neden", "Başvuru", "Pay");
+        long all = ap.total().rejectionReasons().values().stream().mapToLong(Long::longValue).sum();
+        ap.total().rejectionReasons().entrySet().stream().sorted(Map.Entry.<String, Long>comparingByValue().reversed())
+                .forEach(e -> s.row(ExportLabels.rejectionReason(e.getKey()), e.getValue(), Styled.percent(StatsSupport.rate(e.getValue(), all))));
+        s.bars(2).finish();
+    }
 
-        s.blank().title("Red nedenleri (tüm kurslar)").header("Neden", "Sayı");
-        ap.total().rejectionReasons().forEach((reason, n) -> s.row(ExportLabels.rejectionReason(reason), n));
-
+    private static void processSheet(XlsxSheet s, ApplicationStatsResponse ap) {
         ApplicationStatsResponse.ResponseTime rt = ap.responseTime();
-        s.blank().title("Yanıt süresi").header("Ölçü", "Değer")
+        s.title("Yanıt süresi").header("Ölçü", "Değer")
                 .row("Yanıtlanan başvuru", rt.answered()).row("Yanıt bekleyen başvuru", rt.awaitingFirstResponse())
                 .row("Ortalama ilk yanıt süresi (saat)", rt.averageHours())
                 .row("Sohbet: yeni konuşma", rt.chatConversations()).row("Sohbet: yanıtlanan", rt.chatReplied())
@@ -217,32 +254,8 @@ public class StatsExportServiceImpl implements StatsExportService {
         s.finish();
     }
 
-    private static Object[] summaryRow(String name, ApplicationStatsResponse.Summary sum, List<ApplicationStatus> statuses, Long active, Integer capacity,
-                                       Long left, Long removed) {
-        List<Object> cells = new ArrayList<>();
-        cells.add(name);
-        cells.add(sum.applications());
-        statuses.forEach(st -> cells.add(sum.byStatus().get(st.name())));
-        cells.add(sum.acceptedEver());
-        cells.add(sum.rejected());
-        cells.add(sum.acceptanceRate());
-        cells.add(active);
-        cells.add(capacity);
-        cells.add(left);
-        cells.add(removed);
-        return cells.toArray();
-    }
-
-    private void retentionSheet(XSSFWorkbook book, XlsxStyles styles, ApplicationStatsResponse ap) {
-        XlsxSheet s = new XlsxSheet(book, "Ayrılma - aylık", styles);
-        s.header("Ay", "Ayrılan", "Çıkarılan").freeze();
-        ap.retention().forEach(m -> s.row(m.month(), m.left(), m.removed()));
-        s.finish();
-    }
-
-    private void whoSheet(XSSFWorkbook book, XlsxStyles styles, WhoAppliesResponse who) {
-        XlsxSheet s = new XlsxSheet(book, "Kimler başvuruyor", styles);
-        s.title("5'ten az kişilik gruplar gizlenir (\"" + ExportLabels.HIDDEN + "\"), küçük aralıklar birleştirilir.").blank();
+    private static void whoSheet(XlsxSheet s, WhoAppliesResponse who) {
+        s.note("Gizlilik için 5 kişiden küçük gruplar \"" + ExportLabels.HIDDEN + "\" yazılır, küçük aralıklar birleştirilir.").blank();
         if (who.ageDistribution() != null) {
             s.title("Yaş dağılımı").header("Aralık", "Başvuru");
             who.ageDistribution().buckets().forEach(b -> s.row(range(b, " yaş"), count(b.count(), b.suppressed())));

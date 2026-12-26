@@ -1,19 +1,16 @@
 package com.kursbul.api.attendance;
 
+import com.kursbul.api.util.export.WorkbookAssertions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
 import com.jayway.jsonpath.JsonPath;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
-import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -420,12 +417,12 @@ class AttendanceApiTest extends AttendanceTestBase {
         assertThat(r.getHeader("Cache-Control")).contains("no-store");
         String disposition = r.getHeader("Content-Disposition");
         assertThat(disposition).startsWith("attachment").contains(".xlsx").doesNotContain("Çağla").doesNotContain("Secret");
-        assertThat(disposition).containsPattern("kursbul-kurs-[a-z0-9-]+-yoklama-2026-03-10-2026-03-11\\.xlsx");
+        assertThat(disposition).containsPattern("\"yoklama-kurs-[a-z0-9-]+-\\d{2}-\\d{2}-\\d{4}\\.xlsx\"");
         assertThat(disposition).matches("[\\x20-\\x7E]*");
 
         try (Workbook wb = book(r)) {
             Sheet sheet = wb.getSheet("Yoklama");
-            assertThat(texts(sheet.getRow(0))).containsExactly("Tarih", "Saat", "Öğrenci", "Durum", "Not");
+            assertThat(texts(sheet.getRow(0))).containsExactly("Tarih", "Saat", "Öğrenci", "Durum", "Not", "Ay", "Gün");
             // 10 March 15:30:15 (3 rows, by folded name: "=hyper..." < "cagla" < "zeynep"), then 20:00:00, then 11 March 13:00:00.
             assertThat(texts(sheet.getRow(1)).subList(0, 2)).containsExactly("10.03.2026", "15:30:15");
             assertThat(texts(sheet.getRow(1)).get(2)).startsWith("'=HYPERLINK"); // the apostrophe guard
@@ -433,31 +430,30 @@ class AttendanceApiTest extends AttendanceTestBase {
             assertThat(texts(sheet.getRow(1)).get(4)).isEqualTo("'=1+1");
             // Every yoklama holds the whole roster (the students that were not listed are absent): 3 sessions x 3 students; the one on the 20th is outside.
             assertThat(sheet.getLastRowNum()).isEqualTo(9);
-            assertThat(texts(sheet.getRow(2))).containsExactly("10.03.2026", "15:30:15", "Çağla Kaya", "Gelmedi", "hasta, annesi aradı");
-            assertThat(texts(sheet.getRow(3))).containsExactly("10.03.2026", "15:30:15", "Zeynep Demir", "Geldi");
+            assertThat(texts(sheet.getRow(2))).containsExactly("10.03.2026", "15:30:15", "Çağla Kaya", "Gelmedi", "hasta, annesi aradı", "Mart 2026", "Salı");
+            assertThat(texts(sheet.getRow(3))).containsExactly("10.03.2026", "15:30:15", "Zeynep Demir", "Geldi", null, "Mart 2026", "Salı");
             assertThat(texts(sheet.getRow(4)).subList(0, 2)).containsExactly("10.03.2026", "20:00:00");
-            assertThat(texts(sheet.getRow(5))).containsExactly("10.03.2026", "20:00:00", "Çağla Kaya", "Gelmedi");
-            assertThat(texts(sheet.getRow(6))).containsExactly("10.03.2026", "20:00:00", "Zeynep Demir", "Geldi");
+            assertThat(texts(sheet.getRow(5))).containsExactly("10.03.2026", "20:00:00", "Çağla Kaya", "Gelmedi", null, "Mart 2026", "Salı");
+            assertThat(texts(sheet.getRow(6))).containsExactly("10.03.2026", "20:00:00", "Zeynep Demir", "Geldi", null, "Mart 2026", "Salı");
             assertThat(texts(sheet.getRow(7)).subList(0, 2)).containsExactly("11.03.2026", "13:00:00");
-            assertThat(texts(sheet.getRow(8))).containsExactly("11.03.2026", "13:00:00", "Çağla Kaya", "Geldi");
-            assertThat(texts(sheet.getRow(9))).containsExactly("11.03.2026", "13:00:00", "Zeynep Demir", "Geldi");
-            for (Sheet s : wb) {
-                for (Row row : s) {
-                    for (Cell c : row) {
-                        assertThat(c.getCellType()).as(s.getSheetName() + " " + c.getAddress()).isNotEqualTo(CellType.FORMULA);
-                    }
-                }
-            }
+            assertThat(texts(sheet.getRow(8))).containsExactly("11.03.2026", "13:00:00", "Çağla Kaya", "Geldi", null, "Mart 2026", "Çarşamba");
+            assertThat(texts(sheet.getRow(9))).containsExactly("11.03.2026", "13:00:00", "Zeynep Demir", "Geldi", null, "Mart 2026", "Çarşamba");
+            WorkbookAssertions.onlyOwnFormulas(r.getContentAsByteArray());
             assertThat(wb.getSheet("Bilgi")).isNotNull();
-        }
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(r.getContentAsByteArray()))) {
-            ZipEntry e;
-            while ((e = zip.getNextEntry()) != null) {
-                if (e.getName().startsWith("xl/worksheets/sheet")) {
-                    String xml = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
-                    assertThat(xml).doesNotContain("<f>").doesNotContain("<f ");
-                }
-            }
+            // The summary page: 3 lessons, 9 marks of which 4 "there"; every student has a row, and the grid a column per lesson.
+            Sheet summary = wb.getSheet("Özet");
+            assertThat(wb.getSheetIndex(summary)).isZero();
+            Row numbers = summary.getRow(4); // one course and one month: no filter boxes
+            assertThat(numbers.getCell(0).getNumericCellValue()).isEqualTo(3);
+            assertThat(numbers.getCell(1).getNumericCellValue()).isEqualTo(4 / 9.0);
+            assertThat(numbers.getCell(2).getNumericCellValue()).isEqualTo(4);
+            assertThat(numbers.getCell(3).getNumericCellValue()).isEqualTo(5);
+            Sheet students = wb.getSheet("Öğrenciler");
+            assertThat(texts(students.getRow(0))).startsWith("Öğrenci", "Kurs", "Geldi", "Gelmedi", "Katılım oranı", "Son geldiği ders");
+            assertThat(students.getLastRowNum()).isEqualTo(3);
+            assertThat(texts(students.getRow(3)).subList(2, 4)).containsExactly("3", "0"); // Zeynep
+            assertThat(texts(wb.getSheet("Çizelge").getRow(4))).containsExactly("Öğrenci", "10.03", "10.03", "11.03");
+            assertThat(texts(wb.getSheet("Çizelge").getRow(7))).containsExactly("Zeynep Demir", "✓", "✓", "✓");
         }
         List<String> acts = actions(org.providerId());
         assertThat(acts).contains("EXPORT_ATTENDANCE");
@@ -475,7 +471,7 @@ class AttendanceApiTest extends AttendanceTestBase {
         ok(call(org.owner(), "POST", url(org, course), body(NOON, entry(s, true, null))), 201);
         MockHttpServletResponse one = exportCall(org.owner(), org, course, "?from=2026-03-10&acknowledgeKvkk=true").getResponse();
         assertThat(one.getStatus()).isEqualTo(200);
-        assertThat(one.getHeader("Content-Disposition")).contains("-yoklama-2026-03-10.xlsx");
+        assertThat(one.getHeader("Content-Disposition")).containsPattern("\"yoklama-kurs-[a-z0-9-]+-\\d{2}-\\d{2}-\\d{4}\\.xlsx\"");
         try (Workbook wb = book(one)) {
             assertThat(wb.getSheet("Yoklama").getLastRowNum()).isEqualTo(1);
         }

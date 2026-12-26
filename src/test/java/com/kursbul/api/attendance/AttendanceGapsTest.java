@@ -1,5 +1,6 @@
 package com.kursbul.api.attendance;
 
+import com.kursbul.api.util.export.WorkbookAssertions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -11,7 +12,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import org.apache.poi.ss.usermodel.Cell;
-import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -252,23 +252,17 @@ class AttendanceGapsTest extends AttendanceTestBase {
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         assertThat(r.getContentType()).isEqualTo(XLSX);
         assertThat(r.getHeader("Cache-Control")).contains("no-store");
-        assertThat(r.getHeader("Content-Disposition")).startsWith("attachment").contains("kursbul-yoklama-2026-03-10-2026-03-11.xlsx");
+        assertThat(r.getHeader("Content-Disposition")).startsWith("attachment").containsPattern("\"yoklama-\\d{2}-\\d{2}-\\d{4}\\.xlsx\"");
         try (Workbook wb = book(r)) {
             Sheet sheet = wb.getSheet("Yoklama");
-            assertThat(texts(sheet.getRow(0))).containsExactly("Tarih", "Saat", "Kurs", "Öğrenci", "Durum", "Not");
+            assertThat(texts(sheet.getRow(0))).containsExactly("Tarih", "Saat", "Kurs", "Öğrenci", "Durum", "Not", "Ay", "Gün");
             // 10 March 15:30:15: course "Basketbol B" before "Yüzme A", then names; then 11 March 13:00:00.
             assertThat(sheet.getLastRowNum()).isEqualTo(4);
-            assertThat(texts(sheet.getRow(1))).containsExactly("10.03.2026", "15:30:15", "Basketbol B", "Ece Yilmaz", "Gelmedi", "geç kaldı");
-            assertThat(texts(sheet.getRow(2))).containsExactly("10.03.2026", "15:30:15", "Yüzme A", "Ece Yilmaz", "Geldi", "'=1+1");
-            assertThat(texts(sheet.getRow(3))).containsExactly("10.03.2026", "15:30:15", "Yüzme A", "Zeynep Demir", "Gelmedi");
-            assertThat(texts(sheet.getRow(4))).containsExactly("11.03.2026", "13:00:00", "Basketbol B", "Ece Yilmaz", "Geldi");
-            for (Sheet s : wb) {
-                for (Row row : s) {
-                    for (Cell c : row) {
-                        assertThat(c.getCellType()).isNotEqualTo(CellType.FORMULA);
-                    }
-                }
-            }
+            assertThat(texts(sheet.getRow(1))).containsExactly("10.03.2026", "15:30:15", "Basketbol B", "Ece Yilmaz", "Gelmedi", "geç kaldı", "Mart 2026", "Salı");
+            assertThat(texts(sheet.getRow(2))).containsExactly("10.03.2026", "15:30:15", "Yüzme A", "Ece Yilmaz", "Geldi", "'=1+1", "Mart 2026", "Salı");
+            assertThat(texts(sheet.getRow(3))).containsExactly("10.03.2026", "15:30:15", "Yüzme A", "Zeynep Demir", "Gelmedi", null, "Mart 2026", "Salı");
+            assertThat(texts(sheet.getRow(4))).containsExactly("11.03.2026", "13:00:00", "Basketbol B", "Ece Yilmaz", "Geldi", null, "Mart 2026", "Çarşamba");
+            WorkbookAssertions.onlyOwnFormulas(r.getContentAsByteArray());
             assertThat(wb.getSheet("Bilgi")).isNotNull();
         }
         String log = jdbc.queryForObject("select string_agg(target_type || ':' || coalesce(details::text, ''), '|') from activity_log "
@@ -278,7 +272,7 @@ class AttendanceGapsTest extends AttendanceTestBase {
         // Narrowed to one course: the same file layout (with the course column), only that course, the course name in the file name.
         MockHttpServletResponse one = exportCall(org.owner(), org, "?courseId=" + a + "&from=2026-03-10&acknowledgeKvkk=true").getResponse();
         assertThat(one.getStatus()).isEqualTo(200);
-        assertThat(one.getHeader("Content-Disposition")).contains("-yoklama-2026-03-10.xlsx").contains("yuzme-a");
+        assertThat(one.getHeader("Content-Disposition")).containsPattern("\"yoklama-yuzme-a-\\d{2}-\\d{2}-\\d{4}\\.xlsx\"");
         try (Workbook wb = book(one)) {
             Sheet sheet = wb.getSheet("Yoklama");
             assertThat(sheet.getLastRowNum()).isEqualTo(2);

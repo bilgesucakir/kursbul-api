@@ -36,6 +36,10 @@ class ExportHelpersTest {
         assertThat(ExportNames.slug("???")).isEqualTo("kurs");
         assertThat(ExportNames.slug(null)).isEqualTo("kurs");
         assertThat(ExportNames.slug("a".repeat(100))).hasSize(40);
-        assertThat(ExportNames.applicants("Voleybol 8-12", LocalDate.of(2026, 12, 4))).isEqualTo("kursbul-voleybol-8-12-basvurular-2026-12-04.xlsx");
+        assertThat(ExportNames.applicants("Voleybol 8-12", LocalDate.of(2026, 12, 4))).isEqualTo("basvurular-voleybol-8-12-04-12-2026.xlsx");
+        assertThat(ExportNames.attendance(null, LocalDate.of(2026, 12, 4))).isEqualTo("yoklama-04-12-2026.xlsx");
+        assertThat(ExportNames.dues("Yüzme", LocalDate.of(2026, 12, 4))).isEqualTo("aidat-yuzme-04-12-2026.xlsx");
+        assertThat(ExportNames.equipment(LocalDate.of(2026, 12, 4))).isEqualTo("malzeme-04-12-2026.xlsx");
+        assertThat(ExportNames.stats(LocalDate.of(2026, 12, 4))).isEqualTo("istatistikler-04-12-2026.xlsx");
     }
 }

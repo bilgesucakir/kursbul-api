@@ -1,12 +1,12 @@
 package com.kursbul.api.equipment;
 
+import com.kursbul.api.util.export.WorkbookAssertions;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
@@ -636,7 +636,7 @@ class EquipmentApiTest extends EquipmentTestBase {
         assertThat(r.getStatus()).as(r.getContentAsString()).isEqualTo(200);
         assertThat(r.getContentType()).isEqualTo(XLSX);
         assertThat(r.getHeader("Cache-Control")).contains("no-store");
-        assertThat(r.getHeader("Content-Disposition")).startsWith("attachment").contains("kursbul-malzeme-").contains(".xlsx\"");
+        assertThat(r.getHeader("Content-Disposition")).startsWith("attachment").containsPattern("\"malzeme-\\d{2}-\\d{2}-\\d{4}\\.xlsx\"");
 
         try (Workbook wb = book(r.getContentAsByteArray())) {
             Sheet held = wb.getSheet("Öğrencilerde");
@@ -656,7 +656,7 @@ class EquipmentApiTest extends EquipmentTestBase {
             assertThat(held.getRow(2).getCell(2).getCellType()).isEqualTo(CellType.NUMERIC);
 
             Sheet stock = wb.getSheet("Stok");
-            assertThat(texts(stock.getRow(0))).containsExactly("Malzeme tipi", "Toplam", "Öğrencilerde", "Depoda", "Not");
+            assertThat(texts(stock.getRow(0))).containsExactly("Malzeme tipi", "Toplam", "Öğrencilerde", "Depoda", "Not", "Kullanım oranı");
             assertThat(stock.getLastRowNum()).isEqualTo(2);
             // the order follows the database collation, so look the rows up by name
             Map<String, List<String>> byName = new LinkedHashMap<>();
@@ -664,16 +664,17 @@ class EquipmentApiTest extends EquipmentTestBase {
                 List<String> cells = texts(stock.getRow(i));
                 byName.put(cells.get(0), cells);
             }
-            assertThat(byName.get("'=HYPERLINK(\"http://x\")")).containsExactly("'=HYPERLINK(\"http://x\")", "4", "0", "4");
-            assertThat(byName.get("Antrenman çantası")).containsExactly("Antrenman çantası", "50", "5", "45");
+            assertThat(byName.get("'=HYPERLINK(\"http://x\")")).startsWith("'=HYPERLINK(\"http://x\")", "4", "0", "4");
+            assertThat(byName.get("Antrenman çantası")).startsWith("Antrenman çantası", "50", "5", "45");
             assertThat(wb.getSheet("Bilgi")).isNotNull();
-            for (Sheet sheet : wb) {
-                for (Row row : sheet) {
-                    for (Cell c : row) {
-                        assertThat(c.getCellType()).as(sheet.getSheetName() + " " + c.getAddress()).isNotEqualTo(CellType.FORMULA);
-                    }
-                }
+            Row numbers = wb.getSheetAt(0).getRow(4); // types, pieces, with students, in store, overdue
+            for (int i = 0; i < 5; i++) {
+                assertThat(numbers.getCell(i).getNumericCellValue()).isEqualTo(new double[] {2, 54, 5, 49, 2}[i]);
             }
+            Sheet lateLoans = wb.getSheet("Geciken iadeler");
+            assertThat(lateLoans.getLastRowNum()).isEqualTo(1);
+            assertThat(texts(lateLoans.getRow(1)).subList(0, 3)).containsExactly("Ece Yilmaz", "Antrenman çantası", "2");
+            WorkbookAssertions.onlyOwnFormulas(r.getContentAsByteArray());
         }
         assertThat(actions(org.providerId())).contains("EXPORT_EQUIPMENT");
         assertThat(jdbc.queryForObject("select details::text from activity_log where provider_id = ?::uuid and action = 'EXPORT_EQUIPMENT'", String.class,
