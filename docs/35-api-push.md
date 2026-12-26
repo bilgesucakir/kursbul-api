@@ -52,7 +52,6 @@ The title (`PushTexts`); the language is the account's. The second line is the c
 | New application | Yeni başvuru | New application |
 | The applicant withdrew | Bir başvuran başvurusunu geri çekti | An applicant withdrew the application |
 | A student left | Bir öğrenci kurstan ayrıldı | A student left the course |
-| Health consent withdrawn | Bir başvuran sağlık bilgisi onayını geri çekti | An applicant withdrew the health consent |
 | New join request | Yeni katılım isteği | New join request |
 | Join request withdrawn | Bir katılım isteği geri çekildi | A join request was withdrawn |
 | Message | Yeni mesaj | New message |
@@ -74,11 +73,11 @@ The title (`PushTexts`); the language is the account's. The second line is the c
 | Message | Yeni mesaj | New message |
 | Announcement | Yeni duyuru | New announcement |
 | Event | Yeni etkinlik | New event |
-| Aidat, first day | \<kurs> için bu ayın aidatı her ayın 1. ile 5. günü arasında ödenir. | This month's dues for \<course> are paid between day 1 and day 5. |
-| Aidat, last day | \<kurs> için bu ayın aidatının son ödeme günü bugün (5). | Today (5) is the last day to pay this month's dues for \<course>. |
+| Aidat, first day | \<kurs> aidat ödeme tarihi: 1-5 Aralık | \<course> fee payment dates: 1-5 December |
+| Aidat, last day | \<kurs> için bu ayın aidatının son ödeme günü bugün. | Today is the last day to pay this month's fee for \<course>. |
 | Weekly digest (off by default) | Bu hafta ilgilendiğiniz branşlarda 3 yeni kurs açıldı | 3 new courses opened in your interested branches this week |
 
-`PushTexts` also has texts for the user's own withdrawal and leaving ("Başvurunuz geri çekildi", "Kurstan ayrıldınız"); nothing sends them today, only the kurum is told. Not built: browser push, a reminder before a tryout, a push when a membership payment fails.
+`PushTexts` also has texts for the user's own withdrawal and leaving ("Başvurunuz geri çekildi", "Kurstan ayrıldınız"); nothing sends them today, only the kurum is told. A withdrawn health consent is **never pushed** (owner 2026-12-26, `PushDispatcher`); the kurum sees it in the Bildirimler list. Not built: browser push, a reminder before a tryout, a push when a membership payment fails.
 
 ## 3. FCM and failures
 
