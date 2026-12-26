@@ -40,7 +40,8 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 
 | Date | What | Commit |
 |---|---|---|
-| 2026-12-26 | **Excel files redesigned** ([doc 24](24-api-exports.md) section 4a; owner approved the examples, without a pivot table): yoklama, aidat, malzeme, başvurular and istatistikler start with an `Özet` sheet (totals, tables, chart, yellow boxes to choose a course or month), then list sheets with filters. New sheets: students with low attendance, a printable yoklama chart, who paid which month, late returns. File names end with the day of the download (`yoklama-26-12-2026.xlsx`). Texts from people are still never in a formula. No migration, same addresses. Tests 1055, all pass | branch `feat/excel-design` |
+| 2026-12-26 | Docs: every push text in Turkish and English ([doc 35](35-api-push.md) section 2); the owner's Google Play setup for sign-in and testing ([owner-setup.md](owner-setup.md) section 2.5) | branch `docs/push-texts-and-play-setup` |
+| 2026-12-26 | **Excel files redesigned** ([doc 24](24-api-exports.md) section 4a; owner approved the examples, without a pivot table): yoklama, aidat, malzeme, başvurular and istatistikler start with an `Özet` sheet (totals, tables, chart, yellow boxes to choose a course or month), then list sheets with filters. New sheets: students with low attendance, a printable yoklama chart, who paid which month, late returns. File names end with the day of the download (`yoklama-26-12-2026.xlsx`). Texts from people are still never in a formula. No migration, same addresses. Tests 1055, all pass. Live since 2026-12-26 | PR #91 |
 | 2026-11-28 | Requirements docs, rules (CLAUDE.md), checklists | `4794d4e` |
 | 2026-11-28 | Spring Boot skeleton + 42 JPA entities, data model doc | `1343241` |
 | 2026-11-29 | Database switched to Neon, Neon setup guide, data model gaps closed | `ade88f8` |

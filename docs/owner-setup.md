@@ -59,6 +59,13 @@ Lets our API check Google Play purchases later. The key itself is already in Ren
 
 - [x] App entry created (owner, 2026-12-09): name Kursbul, package **`com.kursbul.app`** (same as the iOS bundle id; permanent), default language Turkish, app, free
 
+### 2.5 Sign-in and testing in the Play version
+- [x] First build in internal testing, both subscriptions, license testers (2026-12-25)
+- [x] Google Cloud: an Android OAuth client for each of the three Play signing keys (owner, 2026-12-26)
+- [x] kursbul.app `assetlinks.json` names the three keys, for Apple sign-in (2026-12-26)
+- [ ] Phone test, planned for 2026-12-27; the steps are in kursbul-android `docs/setup.md` section 5a
+- [ ] After the phone test: `GOOGLE_PLAY_ALLOW_TEST_PURCHASES` back to `false` in Render
+
 ---
 
 ## 3. Apple (App Store Connect)

@@ -41,6 +41,45 @@ All routes under `/api/v1/accounts/{accountId}`, self only (`@access.isSelf`), l
 - **Tap:** `android.notification.click_action` = `com.kursbul.app.OPEN_NOTIFICATION`. The app has an intent filter for it, so a tap reaches the running app with the data and opens the page (without it a tap only brought the app to the front).
 - Priority `HIGH`. The in-app row is still written and marked read in the app as before; a push changes nothing there.
 
+### All texts
+
+The title (`PushTexts`); the language is the account's. The second line is the course name. Exceptions: aidat reminders have the kurum name (the title already names the course), and the weekly digest and "Course gone" have no second line.
+
+**To the kurum**
+
+| When | Turkish | English |
+|---|---|---|
+| New application | Yeni başvuru | New application |
+| The applicant withdrew | Bir başvuran başvurusunu geri çekti | An applicant withdrew the application |
+| A student left | Bir öğrenci kurstan ayrıldı | A student left the course |
+| Health consent withdrawn | Bir başvuran sağlık bilgisi onayını geri çekti | An applicant withdrew the health consent |
+| New join request | Yeni katılım isteği | New join request |
+| Join request withdrawn | Bir katılım isteği geri çekildi | A join request was withdrawn |
+| Message | Yeni mesaj | New message |
+
+**To the user**
+
+| When | Turkish | English |
+|---|---|---|
+| Application sent | Başvurunuz alındı | Your application was received |
+| In review | Başvurunuz inceleniyor | Your application is in review |
+| Tryout | Seçmeye çağrıldınız | You are invited to a tryout |
+| Accepted | Başvurunuz kabul edildi | Your application was accepted |
+| Not accepted | Başvurunuz kabul edilmedi | Your application was not accepted |
+| Removed | Kurstan çıkarıldınız | You were removed from the course |
+| Course gone (the kurum was deleted) | Başvurduğunuz kurs artık yayında değil | The course you applied to is no longer published |
+| Join request accepted | Katılım isteğiniz kabul edildi | Your join request was accepted |
+| Join request not accepted | Katılım isteğiniz kabul edilmedi | Your join request was not accepted |
+| Join request expired | Katılım isteğinizin süresi doldu | Your join request expired |
+| Message | Yeni mesaj | New message |
+| Announcement | Yeni duyuru | New announcement |
+| Event | Yeni etkinlik | New event |
+| Aidat, first day | \<kurs> için bu ayın aidatı her ayın 1. ile 5. günü arasında ödenir. | This month's dues for \<course> are paid between day 1 and day 5. |
+| Aidat, last day | \<kurs> için bu ayın aidatının son ödeme günü bugün (5). | Today (5) is the last day to pay this month's dues for \<course>. |
+| Weekly digest (off by default) | Bu hafta ilgilendiğiniz branşlarda 3 yeni kurs açıldı | 3 new courses opened in your interested branches this week |
+
+`PushTexts` also has texts for the user's own withdrawal and leaving ("Başvurunuz geri çekildi", "Kurstan ayrıldınız"); nothing sends them today, only the kurum is told. Not built: browser push, a reminder before a tryout, a push when a membership payment fails.
+
 ## 3. FCM and failures
 
 - `FcmPushSender` calls FCM HTTP v1 (`POST https://fcm.googleapis.com/v1/projects/{project_id}/messages:send`). The OAuth token is made from the service account key: a JWT (RS256, scope `https://www.googleapis.com/auth/firebase.messaging`) exchanged at the key's `token_uri`, kept until 2 minutes before it expires. No Google library: nimbus-jose-jwt (already used for Apple) signs it.
