@@ -75,6 +75,19 @@ public interface DuesPaymentRepository extends JpaRepository<DuesPaymentEntity, 
             + "order by d.paidOn, d.periodStart, d.id")
     List<DuesPaymentEntity> exportOfCourse(@Param("courseId") UUID courseId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
+    /** The RECORDED records of the monthly courses of a provider for the months that start in [lo, hi], whenever they were paid (the page "Öğrenci ve ay"). */
+    @EntityGraph(attributePaths = {"student", "course"})
+    @Query("select d from DuesPaymentEntity d where d.course.provider.id = :providerId and d.course.billingPeriod = :billing and d.billingPeriod = :billing "
+            + "and d.status = com.kursbul.api.entity.dues.enums.DuesStatus.RECORDED and d.periodStart >= :lo and d.periodStart <= :hi")
+    List<DuesPaymentEntity> recordedOfProvider(@Param("providerId") UUID providerId, @Param("billing") BillingPeriod billing, @Param("lo") LocalDate lo,
+                                               @Param("hi") LocalDate hi);
+
+    /** The enrolments of a provider in the courses with this billing period that were open on some day in [lo, hi]. */
+    @Query("select e from com.kursbul.api.entity.student.CourseEnrolmentEntity e join fetch e.student s join fetch e.course c "
+            + "where c.provider.id = :providerId and c.billingPeriod = :billing and e.startDate <= :hi and (e.endDate is null or e.endDate >= :lo)")
+    List<com.kursbul.api.entity.student.CourseEnrolmentEntity> enrolmentsOfProvider(@Param("providerId") UUID providerId, @Param("billing") BillingPeriod billing,
+                                                                                    @Param("lo") LocalDate lo, @Param("hi") LocalDate hi);
+
     // ---------------------------------------------------------------- free course list, per-course totals, paid-until view
 
     /** All records (any status) of a course, newest period first (the list of a course that became free and was asked without a period). */

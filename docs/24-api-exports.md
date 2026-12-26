@@ -13,13 +13,15 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 
 | Endpoint | File name | Logged as |
 |---|---|---|
-| `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&acknowledgeKvkk=true` | `kursbul-<course-slug>-basvurular-<today>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
-| `GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true` | `kursbul-<course-slug>-yoklama-<from>[-<to>].xlsx` | `EXPORT_ATTENDANCE`, target COURSE (see section 10, [doc 32](32-api-attendance.md)) |
-| `GET /api/v1/providers/{providerId}/attendance/export?courseId=&from=&to=&acknowledgeKvkk=true` | `kursbul-yoklama-<from>[-<to>].xlsx` (with `courseId`: `kursbul-<course-slug>-yoklama-...`) | `EXPORT_ATTENDANCE`, target PROVIDER (COURSE with `courseId`) (see section 10, [doc 32](32-api-attendance.md)) |
-| `GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` | `kursbul-aidat-<from>[-<to>].xlsx`, `kursbul-<course-slug>-aidat-<from>[-<to>].xlsx` | `EXPORT_DUES`, target provider or COURSE (see section 11, [doc 33](33-api-dues.md)) |
-| `GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` | `kursbul-malzeme-<day>.xlsx` | `EXPORT_EQUIPMENT`, target provider (see section 12) |
-| `GET /api/v1/providers/{providerId}/exports/stats.xlsx?from=&to=` | `kursbul-istatistikler-<from>-<to>.xlsx` | `EXPORT_STATS`, target PROVIDER |
+| `GET /api/v1/providers/{providerId}/courses/{courseId}/exports/applicants.xlsx?statuses=&acknowledgeKvkk=true` | `basvurular-<course-slug>-<day>.xlsx` | `EXPORT_APPLICANTS`, target COURSE |
+| `GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true` | `yoklama-<course-slug>-<day>.xlsx` | `EXPORT_ATTENDANCE`, target COURSE (see section 10, [doc 32](32-api-attendance.md)) |
+| `GET /api/v1/providers/{providerId}/attendance/export?courseId=&from=&to=&acknowledgeKvkk=true` | `yoklama-<day>.xlsx` (with `courseId`: `yoklama-<course-slug>-<day>.xlsx`) | `EXPORT_ATTENDANCE`, target PROVIDER (COURSE with `courseId`) (see section 10, [doc 32](32-api-attendance.md)) |
+| `GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` | `aidat-<day>.xlsx`, `aidat-<course-slug>-<day>.xlsx` | `EXPORT_DUES`, target provider or COURSE (see section 11, [doc 33](33-api-dues.md)) |
+| `GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` | `malzeme-<day>.xlsx` | `EXPORT_EQUIPMENT`, target provider (see section 12) |
+| `GET /api/v1/providers/{providerId}/exports/stats.xlsx?from=&to=` | `istatistikler-<day>.xlsx` | `EXPORT_STATS`, target PROVIDER |
 | `GET /api/v1/providers/{providerId}/exports/summary.pdf?from=&to=` | `kursbul-ozet-rapor-<from>-<to>.pdf` | `EXPORT_SUMMARY`, target PROVIDER |
+
+`<day>` is the day of the download as day-month-year (`26-12-2026`), so a kurum sees which file was downloaded when (owner 2026-12-26). The range of the data is in the file, under the title.
 
 `from` / `to` are the same as for the stats (inclusive local days, default the last 30 days, at most 400 days; 400 `INVALID_PERIOD` / `PERIOD_TOO_LONG`). A course that is not the provider's (or does not exist) is **404 `COURSE_NOT_FOUND`**, with the same body for both.
 
@@ -27,15 +29,16 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 
 - **`acknowledgeKvkk=true` is required.** The web app shows the warning (the provider becomes the data controller of the file under KVKK) and sends the flag. Missing or false: **400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`**, nothing is read, nothing is logged.
 - `statuses`: comma separated `ApplicationStatus` values; default every status (except `COURSE_DELETED`, which a live course never has). An unknown value is 400.
-- Rows: the applications of the course, oldest first. The sheet "Başvurular" has Turkish headers: `Ad Soyad`, `Yaş` (`Yaş / Sınıf` for Eğitim: the grade as "8. sınıf", "Üniversite" for 13), `Cinsiyet` (**sports courses only**), `Başvuran` (Kendisi / Çocuğu / Diğer), `Veli / vasi adı soyadı`, `Veli / vasi telefonu` (only when the applicant is under 18 and has a guardian), `Başvuranın telefonu`, `Durum`, `Başvuru tarihi`, `Kabul tarihi` (real date cells). The age is the age today.
+- Sheets: `Özet` (section 4a), `Başvurular`, `Bilgi`.
+- Rows: the applications of the course, newest first. The sheet "Başvurular" has Turkish headers: `Ad Soyad`, `Yaş` (`Yaş / Sınıf` for Eğitim: the grade as "8. sınıf", "Üniversite" for 13), `Cinsiyet` (**sports courses only**), `Başvuran` (Kendisi / Çocuğu / Diğer), `Veli / vasi adı soyadı`, `Veli / vasi telefonu` (only when the applicant is under 18 and has a guardian), `Başvuranın telefonu`, `Durum`, `Başvuru tarihi`, `Kabul tarihi` (real date cells), `Başvuru ayı`, `Kabule kadar (gün)`. The age is the age today.
 - **No account email or account id** is read or written: the rows come from the application only.
 - **Health data is never exported** (owner decision 2026-12-06). There are no `Boy (cm)`, `Kilo (kg)`, `Destek ihtiyacı` or `Destek ihtiyacı açıklaması` columns, and the support-needs text is not decrypted here. The old `includeHealth` parameter is gone; a client that still sends it is ignored, with no error.
-- A second sheet "Bilgi" repeats the KVKK warning in the file, names the course, the date and the row count, and says: "Sağlık bilgileri (boy, kilo, özel destek ihtiyacı) dışa aktarılmaz." (no person is named).
+- The sheet "Bilgi" repeats the KVKK warning in the file, names the course, the date and the row count, and says: "Sağlık bilgileri (boy, kilo, özel destek ihtiyacı) dışa aktarılmaz." (no person is named).
 - Limits: the whole list is built in memory (one course only), no row cap yet.
 
 ### Spreadsheet (formula) injection
 
-Text from users (names, guardian names, support needs, the course name) is only ever written as a **string cell**; the code never calls `setCellFormula`. On top of that, a text that starts with `=`, `+`, `-`, `@`, a tab, CR or LF gets a leading apostrophe (`'=HYPERLINK(...)`), so it stays harmless even after "save as CSV". Phone numbers (digits with an optional leading `+`) are the one exception and keep their `+`. Tests check the cell type, the apostrophe, and that the sheet XML has no `<f>` element.
+Text from users (names, guardian names, support needs, the course name) is only ever written as a **string cell**, never as or inside a formula. Formulas exist only on `Özet` and the hidden sheet `Hesap`, and `XlsxFormula` builds them from cell addresses and numbers alone. On top of that, a text that starts with `=`, `+`, `-`, `@`, a tab, CR or LF gets a leading apostrophe (`'=HYPERLINK(...)`), so it stays harmless even after "save as CSV". Phone numbers (digits with an optional leading `+`) are the one exception and keep their `+`. Tests check the cell type, the apostrophe, and that every formula in the file matches the short list of our own (`WorkbookAssertions`).
 
 ## 2. Stats workbook (Excel)
 
@@ -43,14 +46,14 @@ Calls the same services as `GET .../stats/...` and writes what they return, so t
 
 | Sheet | Content |
 |---|---|
-| `Kurs özeti` | overview: a row per course (capacity, accepted via app, applications, statuses, rejected with the six reasons, left / removed, page views, rank) and a `Toplam` row |
-| `Huni - kurs` | funnel per course: the five steps, the five rates, and the five steps of the previous period; `Toplam` row |
-| `Huni - aylık` | funnel per course and month (month = `YYYY-MM`, cut to the period) and the provider total per month |
-| `Başvuru özeti` | applications by status per course and in total, acceptance rate, rejection reasons, response time (and chat), tryouts (sports, when there are any) |
-| `Ayrılma - aylık` | left and removed per month |
+| `Özet` | the five totals, the steps from seen to accepted against the previous period, a row per course, a chart (section 4a) |
+| `Kurslar` | a row per course (capacity, students, fill rate, the steps, rates, waiting, left / removed, rank) and a `Toplam` row |
+| `Aylar` | the steps, the two rates, left and removed per month, with a chart |
+| `Red nedenleri` | the rejection reasons |
+| `Yanıt ve deneme` | response time and tryouts |
 | `Kimler başvuruyor` | age bands, grades (Eğitim), gender (sports), support-needs count: the **same minimum group size 5** as the JSON: a hidden count is the text **`<5`**, small ranges are merged (doc 22 section 3) |
 
-Overview, funnel and application numbers are not suppressed (as in the JSON stats: the provider sees its own applications anyway). No personal data. The demand insights are in the PDF, not in the workbook.
+Overview, funnel and application numbers are not suppressed (as in the JSON stats: the provider sees its own applications anyway). No personal data. The demand insights are in the PDF, not in the workbook. `Kabul oranı` is accepted / (accepted + rejected), as on the İstatistikler page. The last sheet is `Bilgi`.
 
 ## 3. Summary report (PDF)
 
@@ -66,6 +69,23 @@ Pages: a title page (provider name, period, date) and then: the funnel (this per
 - **Activity log** (doc 11): `EXPORT_APPLICANTS` (target COURSE, details `rowCount`, `statuses`), `EXPORT_STATS` and `EXPORT_SUMMARY` (target PROVIDER, details `from`, `to`). Written in the same transaction, only after the file was built; **never a value from the file**. Owners see all of them in the history (doc 22); STAFF see the COURSE entry (staff history is course and application targets only), not the provider ones.
 - **Plan gating**: `StatsEntitlements.requireStats(providerId, StatsFeature.EXPORTS)` is called first by each export (always allows now, like the stats). One place to plug the plan check in.
 - Deleted accounts: their applications are gone from the database, so they are gone from later exports (doc 07).
+
+## 4a. The look of the Excel files (owner 2026-12-26)
+
+All five files share one design (`util/export`: `XlsxBook`, `XlsxSummary`, `XlsxSheet`, `XlsxStyles`, `XlsxChart`, `XlsxCalc`, `XlsxFormula`).
+
+- **`Özet` comes first**: a navy title band (kurum, course, range), a row of totals, small tables with bars, and a chart. No pivot table (owner).
+- **Yellow boxes** choose a course or a month; the totals, tables and charts of the sheet follow. They read the hidden sheet `Hesap`, which holds sums per course and month and never a person. A box with fewer than two choices is left out. The values are also stored in the file, so a phone preview shows them without calculating.
+- **List sheets**: a navy heading row that stays in place, filters on every column, real dates and amounts, a total row where one makes sense. Red marks what needs a look (attendance under 70 %, a month without an aidat record, a late return).
+- **`Bilgi` comes last**: the range, the row count and the KVKK warning.
+
+| File | Sheets |
+|---|---|
+| Yoklama | `Özet`, `Öğrenciler` (rate per student), `Çizelge` (student by day, to print), `Yoklama`, `Bilgi` |
+| Aidat | `Özet`, `Öğrenci ve ay` (who paid which month; monthly courses only), `Aidat`, `Bilgi` |
+| Malzeme | `Özet`, `Geciken iadeler`, `Öğrencilerde`, `Stok`, `Bilgi` |
+| Başvurular | `Özet`, `Başvurular`, `Bilgi` |
+| İstatistikler | section 2 |
 
 ## 5. Dependencies
 
@@ -123,16 +143,16 @@ The summary PDF of the **previous calendar month** is emailed to each provider's
 
 ## 10. Attendance export (club management M3, [doc 32](32-api-attendance.md))
 
-`GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true`: the yoklama of one course for a date range (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`) as `.xlsx`, sheet `Yoklama` with `Tarih`, `Saat`, `Öğrenci`, `Durum` (`Geldi` / `Gelmedi`), `Not`, one row per student per yoklama, sorted by date-time then name, and a `Bilgi` sheet. Same rules as the applicant list: OWNER or STAFF, `acknowledgeKvkk=true` required (the file has the names of children and the kurum's notes), string cells and the apostrophe guard against formulas, ASCII file name, `no-store`, the shared 30 exports an hour, plan `EXPORT_EXCEL` (not `ATTENDANCE`: it is a read), an `EXPORT_ATTENDANCE` entry with dates and counts. Turkish only, like the other exports; at most 50 000 rows (400 `EXPORT_TOO_LARGE`).
+`GET /api/v1/providers/{providerId}/courses/{courseId}/attendance/export?from=&to=&acknowledgeKvkk=true`: the yoklama of one course for a date range (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`) as `.xlsx`, the sheets of section 4a; sheet `Yoklama` with `Tarih`, `Saat`, `Öğrenci`, `Durum` (`Geldi` / `Gelmedi`), `Not`, `Ay`, `Gün`, one row per student per yoklama, sorted by date-time then name, and a `Bilgi` sheet. Same rules as the applicant list: OWNER or STAFF, `acknowledgeKvkk=true` required (the file has the names of children and the kurum's notes), string cells and the apostrophe guard against formulas, ASCII file name, `no-store`, the shared 30 exports an hour, plan `EXPORT_EXCEL` (not `ATTENDANCE`: it is a read), an `EXPORT_ATTENDANCE` entry with dates and counts. Turkish only, like the other exports; at most 50 000 rows (400 `EXPORT_TOO_LARGE`).
 
-**Provider-wide (2026-12-10):** `GET /api/v1/providers/{providerId}/attendance/export?courseId=&from=&to=&acknowledgeKvkk=true` is the same file for all courses of the kurum (optional `courseId` narrows it, 404 `COURSE_NOT_FOUND` for a foreign one) with one more column `Kurs` (`Tarih`, `Saat`, `Kurs`, `Öğrenci`, `Durum`, `Not`), sorted by date-time, course, name. Same rules and limits as the course export; the log entry has target PROVIDER.
+**Provider-wide (2026-12-10):** `GET /api/v1/providers/{providerId}/attendance/export?courseId=&from=&to=&acknowledgeKvkk=true` is the same file for all courses of the kurum (optional `courseId` narrows it, 404 `COURSE_NOT_FOUND` for a foreign one) with one more column `Kurs` (`Tarih`, `Saat`, `Kurs`, `Öğrenci`, `Durum`, `Not`, `Ay`, `Gün`), sorted by date-time, course, name. Same rules and limits as the course export; the log entry has target PROVIDER.
 
 ## 11. Dues export (club management M4, [doc 33](33-api-dues.md))
 
-`GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` (all courses) and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` (one course): the aidat records **paid in the date range** (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`, more than 50 000 rows 400 `EXPORT_TOO_LARGE`) as `.xlsx`. Sheet `Aidat`: `Dönem`, `Öğrenci`, `Kurs`, `Tutar` (number), `Farklı tutar` (`Evet` / `Hayır`), `Ödeme tarihi`, `Not`, `Durum` (`Kayıtlı` / `İptal edildi`), `İptal nedeni`; cancelled records are marked and not counted in the total of sheet `Bilgi`. `acknowledgeKvkk=true` is required (400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`), the same formula guard (leading apostrophe) and rate limit as the other exports, plan `EXPORT_EXCEL` (not `DUES`). Log: `EXPORT_DUES` with `{from, to, rowCount}`, no names.
+`GET /api/v1/providers/{providerId}/dues/export?from=&to=&acknowledgeKvkk=true` (all courses) and `GET /api/v1/providers/{providerId}/courses/{courseId}/dues/export?...` (one course): the aidat records **paid in the date range** (`from` required, `to` default `from`, at most 366 days, 400 `EXPORT_RANGE_INVALID`, more than 50 000 rows 400 `EXPORT_TOO_LARGE`) as `.xlsx`, the sheets of section 4a. Sheet `Aidat`: `Dönem`, `Öğrenci`, `Kurs`, `Tutar` (number), `Farklı tutar` (`Evet` / `Hayır`), `Ödeme tarihi`, `Not`, `Durum` (`Kayıtlı` / `İptal edildi`), `İptal nedeni`; cancelled records are marked and not counted in the total of sheet `Bilgi`. `acknowledgeKvkk=true` is required (400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`), the same formula guard (leading apostrophe) and rate limit as the other exports, plan `EXPORT_EXCEL` (not `DUES`). Log: `EXPORT_DUES` with `{from, to, rowCount}`, no names.
 
 ## 12. Equipment export and the upload (club management M5 + M2, [doc 34](34-api-equipment.md))
 
-`GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` (`EXPORT_EXCEL`, `ExportLimiter`, KVKK flag required, log `EXPORT_EQUIPMENT`): `kursbul-malzeme-<day>.xlsx` with sheets `Öğrencilerde` (who holds what, one row per open returnable loan, at most 50 000 rows), `Stok` (total, out, in store per type) and `Bilgi` (the KVKK warning). Text cells go through the formula guard.
+`GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` (`EXPORT_EXCEL`, `ExportLimiter`, KVKK flag required, log `EXPORT_EQUIPMENT`): `malzeme-<day>.xlsx` with sheets `Özet`, `Geciken iadeler`, `Öğrencilerde` (who holds what, one row per open returnable loan, at most 50 000 rows), `Stok` (total, out, in store and `Kullanım oranı` per type) and `Bilgi` (the KVKK warning). Text cells go through the formula guard.
 
 **This is the first place where the API reads an uploaded spreadsheet** (it was write only before). Only the Malzeme upload: `POST /equipment/import/check` (multipart, `.xlsx` or `.csv`, at most 1 MB and 500 rows, `.xlsx` is read with a streaming SAX parser under the POI `ZipSecureFile` limits, formulas are never evaluated, the file is never stored). Details: [doc 34](34-api-equipment.md) section 4.

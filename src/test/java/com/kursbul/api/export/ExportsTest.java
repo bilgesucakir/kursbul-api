@@ -6,6 +6,7 @@ import com.jayway.jsonpath.JsonPath;
 import com.kursbul.api.support.SearchTestBase;
 import com.kursbul.api.util.FieldEncryptor;
 import com.kursbul.api.util.StatsDays;
+import com.kursbul.api.util.export.WorkbookAssertions;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
@@ -55,6 +56,7 @@ class ExportsTest extends SearchTestBase {
     private static final String EVIL_GUARDIAN = "+SUM(1+1)";
     private static final String EVIL_NOTE = "@SUM(A1)";
     private static final String XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet";
+    private static final java.time.format.DateTimeFormatter DAY = java.time.format.DateTimeFormatter.ofPattern("dd-MM-uuuu");
 
     @Autowired
     private Clock clock;
@@ -235,13 +237,13 @@ class ExportsTest extends SearchTestBase {
     void applicantListHasTurkishHeadersRowsAndTheRightFileHeaders() throws Exception {
         MockHttpServletResponse res = ok(ownerA, applicantsUrl(providerA, cSport, "acknowledgeKvkk=true"));
         assertThat(res.getContentType()).isEqualTo(XLSX);
-        assertThat(res.getHeader("Content-Disposition")).isEqualTo("attachment; filename=\"kursbul-cocuk-yuzme-sampiyonlari-basvurular-" + today + ".xlsx\"");
+        assertThat(res.getHeader("Content-Disposition")).isEqualTo("attachment; filename=\"basvurular-cocuk-yuzme-sampiyonlari-" + DAY.format(today) + ".xlsx\"");
         assertThat(res.getHeader("Cache-Control")).contains("no-store");
 
         try (Workbook wb = book(res)) {
             Sheet s = wb.getSheet("Başvurular");
             assertThat(headers(s)).containsExactly("Ad Soyad", "Yaş", "Cinsiyet", "Başvuran", "Veli / vasi adı soyadı", "Veli / vasi telefonu",
-                    "Başvuranın telefonu", "Durum", "Başvuru tarihi", "Kabul tarihi");
+                    "Başvuranın telefonu", "Durum", "Başvuru tarihi", "Kabul tarihi", "Başvuru ayı", "Kabule kadar (gün)");
             assertThat(s.getLastRowNum()).isEqualTo(4);
             Row child = rowWhere(s, CHILD_FIRST + " " + CHILD_LAST);
             assertThat(cell(child, 1)).isEqualTo("10");
@@ -260,6 +262,10 @@ class ExportsTest extends SearchTestBase {
             assertThat(cell(adult, 6)).isEqualTo("+905559998877");
             assertThat(cell(adult, 7)).isEqualTo("Reddedildi");
             assertThat(cell(adult, 9)).isNull();
+            // The summary page counts them and names nobody.
+            assertThat(num(cell(rowWhere(wb.getSheet("Özet"), "Kabul edildi"), 1))).isEqualTo(1);
+            assertThat(num(cell(rowWhere(wb.getSheet("Özet"), "Kadın"), 1)) + num(cell(rowWhere(wb.getSheet("Özet"), "Erkek"), 1))).isEqualTo(4);
+            assertThat(allRows(wb.getSheet("Özet")).toString()).doesNotContain(CHILD_FIRST).doesNotContain(GUARDIAN_LAST);
             // The info sheet warns about KVKK and says nothing about people.
             assertThat(allRows(wb.getSheet("Bilgi")).toString()).contains("KVKK").doesNotContain(CHILD_FIRST);
             // No account email or id anywhere in the file.
@@ -272,7 +278,7 @@ class ExportsTest extends SearchTestBase {
         try (Workbook wb = book(ok(ownerA, applicantsUrl(providerA, cEdu, "acknowledgeKvkk=true")))) {
             Sheet s = wb.getSheet("Başvurular");
             assertThat(headers(s)).containsExactly("Ad Soyad", "Yaş / Sınıf", "Başvuran", "Veli / vasi adı soyadı", "Veli / vasi telefonu",
-                    "Başvuranın telefonu", "Durum", "Başvuru tarihi", "Kabul tarihi");
+                    "Başvuranın telefonu", "Durum", "Başvuru tarihi", "Kabul tarihi", "Başvuru ayı", "Kabule kadar (gün)");
             assertThat(cell(s.getRow(1), 1)).isEqualTo("8. sınıf");
         }
     }
@@ -337,26 +343,7 @@ class ExportsTest extends SearchTestBase {
             assertThat(evil.getCell(4).getStringCellValue()).startsWith("'+SUM(1+1)");
             // The phone number keeps its plus sign (digits only cannot be a formula).
             assertThat(evil.getCell(5).getStringCellValue()).isEqualTo("+905550001122");
-            for (Sheet sheet : wb) {
-                for (Row row : sheet) {
-                    for (Cell c : row) {
-                        assertThat(c.getCellType()).as(sheet.getSheetName() + " " + c.getAddress()).isNotEqualTo(CellType.FORMULA);
-                    }
-                }
-            }
-        }
-        // And the file itself has no formula element.
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(res.getContentAsByteArray()))) {
-            ZipEntry e;
-            int sheets = 0;
-            while ((e = zip.getNextEntry()) != null) {
-                if (e.getName().startsWith("xl/worksheets/sheet")) {
-                    String xml = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
-                    assertThat(xml).doesNotContain("<f>").doesNotContain("<f ");
-                    sheets++;
-                }
-            }
-            assertThat(sheets).isEqualTo(2);
+            WorkbookAssertions.onlyOwnFormulas(res.getContentAsByteArray());
         }
     }
 
@@ -452,40 +439,43 @@ class ExportsTest extends SearchTestBase {
 
         MockHttpServletResponse res = ok(ownerA, base + "/exports/stats.xlsx?" + q);
         assertThat(res.getContentType()).isEqualTo(XLSX);
-        assertThat(res.getHeader("Content-Disposition")).isEqualTo("attachment; filename=\"kursbul-istatistikler-" + today.minusDays(29) + "-" + today + ".xlsx\"");
+        assertThat(res.getHeader("Content-Disposition")).isEqualTo("attachment; filename=\"istatistikler-" + DAY.format(today) + ".xlsx\"");
         try (Workbook wb = book(res)) {
-            assertThat(wb.getNumberOfSheets()).isEqualTo(6);
+            assertThat(wb.getNumberOfSheets()).isEqualTo(7);
+            WorkbookAssertions.onlyOwnFormulas(res.getContentAsByteArray());
 
-            Sheet ovSheet = wb.getSheet("Kurs özeti");
+            Sheet courses = wb.getSheet("Kurslar");
+            List<String> head = headers(courses);
+            int applications = head.indexOf("Başvuru");
+            int opened = head.indexOf("Sayfası açıldı");
             int courseCount = ((List<?>) JsonPath.read(ov, "$.courses")).size();
             assertThat(courseCount).isEqualTo(2);
+            assertThat(courses.getLastRowNum()).isEqualTo(courseCount + 1);
             for (int i = 0; i < courseCount; i++) {
-                Row row = rowWhere(ovSheet, JsonPath.read(ov, "$.courses[" + i + "].name"));
-                assertThat(num(cell(row, 4))).isEqualTo(jsonLong(ov, "$.courses[" + i + "].acceptedViaApp"));
-                assertThat(num(cell(row, 5))).isEqualTo(jsonLong(ov, "$.courses[" + i + "].applications"));
-                assertThat(num(cell(row, 11))).isEqualTo(jsonLong(ov, "$.courses[" + i + "].pageViews"));
+                Row row = rowWhere(courses, JsonPath.read(ov, "$.courses[" + i + "].name"));
+                assertThat(num(cell(row, applications))).isEqualTo(jsonLong(ov, "$.courses[" + i + "].applications"));
+                assertThat(num(cell(row, opened))).isEqualTo(jsonLong(ov, "$.courses[" + i + "].pageViews"));
+                assertThat(num(cell(row, head.indexOf("Popülerlik sırası")))).isEqualTo(jsonLong(ov, "$.courses[" + i + "].popularityRank"));
             }
-            Row total = rowWhere(ovSheet, "Toplam");
-            assertThat(num(cell(total, 5))).isEqualTo(jsonLong(ov, "$.totals.applications")).isEqualTo(5);
-            assertThat(num(cell(total, 11))).isEqualTo(jsonLong(ov, "$.totals.pageViews"));
+            Row total = rowWhere(courses, "Toplam");
+            assertThat(num(cell(total, applications))).isEqualTo(jsonLong(ov, "$.totals.applications")).isEqualTo(5);
+            assertThat(num(cell(total, opened))).isEqualTo(jsonLong(ov, "$.totals.pageViews")).isEqualTo(20);
+            assertThat(num(cell(total, head.indexOf("Aramada görüldü")))).isEqualTo(jsonLong(fu, "$.total.impressions")).isEqualTo(100);
+            assertThat(total.getCell(head.indexOf("Başvuru oranı")).getNumericCellValue()).isEqualTo(((Number) JsonPath.read(fu, "$.total.rates.applicationRate")).doubleValue());
 
-            Row funnelTotal = rowWhere(wb.getSheet("Huni - kurs"), "Toplam");
-            assertThat(num(cell(funnelTotal, 1))).isEqualTo(jsonLong(fu, "$.total.impressions")).isEqualTo(100);
-            assertThat(num(cell(funnelTotal, 2))).isEqualTo(jsonLong(fu, "$.total.pageViews")).isEqualTo(20);
-            assertThat(num(cell(funnelTotal, 5))).isEqualTo(jsonLong(fu, "$.total.applications")).isEqualTo(5);
-            assertThat(funnelTotal.getCell(9).getNumericCellValue()).isEqualTo(((Number) JsonPath.read(fu, "$.total.rates.applicationRate")).doubleValue());
-            // Per course and month, and the monthly series of the whole provider.
-            int totalRows = 0;
-            for (Row r : wb.getSheet("Huni - aylık")) {
-                if ("Toplam".equals(cell(r, 0))) {
-                    totalRows++;
-                }
+            // The summary page: this period and the one before.
+            Row step = rowWhere(wb.getSheet("Özet"), "Başvurdu");
+            assertThat(num(cell(step, 1))).isEqualTo(jsonLong(ap, "$.total.applications")).isEqualTo(5);
+            assertThat(num(cell(step, 2))).isEqualTo(jsonLong(fu, "$.previousTotal.applications"));
+
+            // The months add up to the period.
+            Sheet months = wb.getSheet("Aylar");
+            assertThat(months.getLastRowNum()).isEqualTo(((List<?>) JsonPath.read(fu, "$.series")).size());
+            long sum = 0;
+            for (int i = 1; i <= months.getLastRowNum(); i++) {
+                sum += num(cell(months.getRow(i), headers(months).indexOf("Başvuru")));
             }
-            assertThat(totalRows).isEqualTo(((List<?>) JsonPath.read(fu, "$.series")).size());
-
-            Row apTotal = rowWhere(wb.getSheet("Başvuru özeti"), "Toplam");
-            assertThat(num(cell(apTotal, 1))).isEqualTo(jsonLong(ap, "$.total.applications"));
-            assertThat(wb.getSheet("Ayrılma - aylık").getLastRowNum()).isEqualTo(((List<?>) JsonPath.read(ap, "$.retention")).size());
+            assertThat(sum).isEqualTo(5);
 
             // Who applies: every JSON bucket, and "<5" where the JSON says suppressed.
             List<List<String>> rows = allRows(wb.getSheet("Kimler başvuruyor"));

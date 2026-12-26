@@ -58,7 +58,7 @@ public class ProviderExportController {
         return download(applicants.applicants(providerId, courseId, set, acknowledgeKvkk));
     }
 
-    @Operation(summary = "The dashboard numbers as .xlsx: course overview, funnel per course and month, applications, who applies (groups under 5 shown as \"<5\")")
+    @Operation(summary = "The dashboard numbers as .xlsx: summary, courses, months, who applies, rejection reasons, response times (groups under 5 shown as \"<5\")")
     @GetMapping("/exports/stats.xlsx")
     @PreAuthorize(MEMBER)
     public ResponseEntity<byte[]> stats(@PathVariable UUID providerId,

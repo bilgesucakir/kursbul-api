@@ -156,13 +156,13 @@ Top;12;
 
 ## 6. Excel export
 
-`GET /equipment/export?acknowledgeKvkk=true` (the flag is required: 400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`). Needs `EXPORT_EXCEL` and passes the `ExportLimiter`, like the other exports. File `kursbul-malzeme-<yyyy-MM-dd>.xlsx`, `Cache-Control: no-store`. Sheets:
+`GET /equipment/export?acknowledgeKvkk=true` (the flag is required: 400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`). Needs `EXPORT_EXCEL` and passes the `ExportLimiter`, like the other exports. File `malzeme-<day>.xlsx`; the sheets and the look are in [doc 24](24-api-exports.md) section 4a, `Cache-Control: no-store`. Sheets, after `Özet` and `Geciken iadeler`:
 
 - **`Öğrencilerde`** (who holds what): `Malzeme tipi, Öğrenci, Adet (pieces still out), Veriliş tarihi, Beklenen iade tarihi, Gecikti (Evet/Hayır), Not`; one row per open returnable loan. At most 50 000 rows (400 `EXPORT_TOO_LARGE`).
-- **`Stok`**: `Malzeme tipi, Toplam, Öğrencilerde, Depoda, Not`; one row per item.
+- **`Stok`**: `Malzeme tipi, Toplam, Öğrencilerde, Depoda, Kullanım oranı, Not`; one row per item.
 - **`Bilgi`**: the KVKK warning.
 
-Text cells that start with `=`, `+`, `-`, `@` or a tab get an apostrophe in front (formula guard); no cell is a formula. Quantities are numeric cells. The file holds student names (personal data): the KVKK flag and the log entry (`EXPORT_EQUIPMENT`, no names) apply.
+Text cells that start with `=`, `+`, `-`, `@` or a tab get an apostrophe in front (formula guard); no text from a person is in a formula. Quantities are numeric cells. The file holds student names (personal data): the KVKK flag and the log entry (`EXPORT_EQUIPMENT`, no names) apply.
 
 ## 7. Cascades and "download my data"
 

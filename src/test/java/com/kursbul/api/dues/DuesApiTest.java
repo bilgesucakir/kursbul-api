@@ -1,5 +1,6 @@
 package com.kursbul.api.dues;
 
+import com.kursbul.api.util.export.WorkbookAssertions;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 
@@ -7,13 +8,10 @@ import com.jayway.jsonpath.JsonPath;
 import java.io.ByteArrayInputStream;
 import java.io.InputStream;
 import java.math.BigDecimal;
-import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.zip.ZipEntry;
-import java.util.zip.ZipInputStream;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.CellType;
 import org.apache.poi.ss.usermodel.DataFormatter;
@@ -882,7 +880,7 @@ class DuesApiTest extends DuesTestBase {
         assertThat(r.getContentType()).isEqualTo(XLSX);
         assertThat(r.getHeader("Cache-Control")).contains("no-store");
         String disposition = r.getHeader("Content-Disposition");
-        assertThat(disposition).startsWith("attachment").contains("kursbul-aidat-2026-11-01-2026-11-30.xlsx").doesNotContain("Çağla");
+        assertThat(disposition).startsWith("attachment").containsPattern("\"aidat-\\d{2}-\\d{2}-\\d{4}\\.xlsx\"").doesNotContain("Çağla");
         assertThat(disposition).matches("[\\x20-\\x7E]*");
 
         try (Workbook wb = book(r)) {
@@ -890,40 +888,36 @@ class DuesApiTest extends DuesTestBase {
             assertThat(texts(sheet.getRow(0))).containsExactly("Dönem", "Öğrenci", "Kurs", "Tutar", "Farklı tutar", "Ödeme tarihi", "Not", "Durum", "İptal nedeni");
             // By payment date, then period, then name: 2 Nov: Ali (cancelled), Çağla, Zeynep; 10 Nov: the hostile name.
             assertThat(sheet.getLastRowNum()).isEqualTo(4);
-            assertThat(texts(sheet.getRow(1))).containsExactly("Ekim 2026", "Ali Veli", nameB, "200", "Hayır", "02.11.2026", null, "İptal edildi", "yanlış kayıt");
-            assertThat(texts(sheet.getRow(2))).containsExactly("Ekim 2026", "Çağla Kaya", nameA, "90", "Evet", "02.11.2026", "'=1+1", "Kayıtlı");
-            assertThat(texts(sheet.getRow(3))).containsExactly("Ekim 2026", "Zeynep Demir", nameA, "100", "Hayır", "02.11.2026", null, "Kayıtlı");
+            assertThat(texts(sheet.getRow(1))).containsExactly("Ekim 2026", "Ali Veli", nameB, "200.00 ₺", "Hayır", "02.11.2026", null, "İptal edildi", "yanlış kayıt");
+            assertThat(texts(sheet.getRow(2))).containsExactly("Ekim 2026", "Çağla Kaya", nameA, "90.00 ₺", "Evet", "02.11.2026", "'=1+1", "Kayıtlı");
+            assertThat(texts(sheet.getRow(3))).containsExactly("Ekim 2026", "Zeynep Demir", nameA, "100.00 ₺", "Hayır", "02.11.2026", null, "Kayıtlı");
             assertThat(texts(sheet.getRow(4)).get(1)).startsWith("'=HYPERLINK");
             assertThat(texts(sheet.getRow(4)).get(0)).isEqualTo("Kasım 2026");
             assertThat(sheet.getRow(2).getCell(3).getCellType()).isEqualTo(CellType.NUMERIC);
             assertThat(sheet.getRow(2).getCell(3).getNumericCellValue()).isEqualTo(90.0);
-            for (Sheet s : wb) {
-                for (Row row : s) {
-                    for (Cell c : row) {
-                        assertThat(c.getCellType()).as(s.getSheetName() + " " + c.getAddress()).isNotEqualTo(CellType.FORMULA);
-                    }
-                }
+            WorkbookAssertions.onlyOwnFormulas(r.getContentAsByteArray());
+            // The summary page: 90 + 100 + 100, 3 records, 7 of the 8 (student, course) pairs without a record for November, 1 different amount, 1 cancelled.
+            Row numbers = wb.getSheet("Özet").getRow(6);
+            double[] expected = {290, 3, 290 / 3.0, 7, 1, 1};
+            for (int i = 0; i < expected.length; i++) {
+                assertThat(numbers.getCell(i).getNumericCellValue()).as("card " + i).isEqualTo(expected[i]);
             }
+            // Who has a record for which month: by the month of the record, so October's payments of 2 November are not in it.
+            Sheet grid = wb.getSheet("Öğrenci ve ay");
+            assertThat(texts(grid.getRow(3))).containsExactly("Öğrenci", "Kurs", "Kasım 2026", "Toplam");
+            assertThat(grid.getRow(12).getCell(0).getStringCellValue()).isEqualTo("Toplam");
+            assertThat(grid.getRow(12).getCell(2).getNumericCellValue()).isEqualTo(100);
             // The info sheet: the warning and the total of the records that are not cancelled (90 + 100 + 100).
             StringBuilder all = new StringBuilder();
             wb.getSheet("Bilgi").forEach(row -> all.append(String.join("|", texts(row).stream().map(x -> x == null ? "" : x).toList())).append('\n'));
             assertThat(all.toString()).contains("KVKK").contains("Tüm kurslar").contains("290");
             assertThat(all.toString().toLowerCase(java.util.Locale.ROOT)).doesNotContain("makbuz").doesNotContain("fatura").doesNotContain("receipt");
         }
-        try (ZipInputStream zip = new ZipInputStream(new ByteArrayInputStream(r.getContentAsByteArray()))) {
-            ZipEntry e;
-            while ((e = zip.getNextEntry()) != null) {
-                if (e.getName().startsWith("xl/worksheets/sheet")) {
-                    String xml = new String(zip.readAllBytes(), StandardCharsets.UTF_8);
-                    assertThat(xml).doesNotContain("<f>").doesNotContain("<f ");
-                }
-            }
-        }
 
         // One course only: the file name has the course, and only its rows.
         res = exportCall(org.owner(), base + "/courses/" + b + "/dues/export?from=2026-11-02&acknowledgeKvkk=true");
         assertThat(res.getResponse().getStatus()).isEqualTo(200);
-        assertThat(res.getResponse().getHeader("Content-Disposition")).containsPattern("kursbul-kurs-[a-z0-9-]+-aidat-2026-11-02\\.xlsx");
+        assertThat(res.getResponse().getHeader("Content-Disposition")).containsPattern("\"aidat-kurs-[a-z0-9-]+-\\d{2}-\\d{2}-\\d{4}\\.xlsx\"");
         try (Workbook wb = book(res.getResponse())) {
             assertThat(wb.getSheet("Aidat").getLastRowNum()).isEqualTo(1);
             assertThat(texts(wb.getSheet("Aidat").getRow(1)).get(2)).isEqualTo(nameB);
