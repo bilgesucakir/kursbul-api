@@ -5,11 +5,13 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 
 import com.kursbul.api.client.PushSender;
+import com.kursbul.api.service.notification.support.PushDispatcher;
 import com.kursbul.api.support.ApplicationTestBase;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.UUID;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -60,6 +62,9 @@ class PushTest extends ApplicationTestBase {
 
     @Autowired
     FakePush push;
+
+    @Autowired
+    PushDispatcher dispatcher;
 
     private Org org;
     private String courseId;
@@ -136,6 +141,25 @@ class PushTest extends ApplicationTestBase {
         assertThat(inReview.body()).isEqualTo(course);
         assertThat(inReview.data()).containsEntry("type", "APPLICATION_STATUS").containsEntry("status", "IN_REVIEW")
                 .containsEntry("applicationId", app).containsEntry("side", "user").containsKey("notificationId");
+    }
+
+    /** Owner 2026-12-26: a withdrawn health consent is only in the kurum's Bildirimler list. */
+    @Test
+    void aWithdrawnHealthConsentSendsNoPush() throws Exception {
+        String phone = token();
+        registered(org.owner(), phone);
+        dispatcher.created(statusNote("HEALTH_CONSENT_WITHDRAWN"));
+        assertThat(push.to(phone)).isEmpty();
+        dispatcher.created(statusNote("WITHDRAWN"));
+        assertThat(push.to(phone)).singleElement()
+                .satisfies(s -> assertThat(s.message().title()).isEqualTo("Bir başvuran başvurusunu geri çekti"));
+    }
+
+    private UUID statusNote(String status) {
+        UUID id = UUID.randomUUID();
+        jdbc.update("insert into notification (id, account_id, type, payload) values (?, ?::uuid, 'APPLICATION_STATUS', ?::jsonb)", id,
+                org.owner().accountId(), "{\"status\":\"" + status + "\",\"providerId\":\"" + org.providerId() + "\",\"courseId\":\"" + courseId + "\"}");
+        return id;
     }
 
     @Test

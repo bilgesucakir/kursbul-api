@@ -3,6 +3,7 @@ package com.kursbul.api.service.notification.support;
 import com.kursbul.api.entity.account.enums.AccountLanguage;
 import com.kursbul.api.entity.common.enums.NotificationType;
 import com.kursbul.api.util.notification.CourseMatchRules;
+import com.kursbul.api.util.notification.DuesDates;
 import java.util.Map;
 
 /**
@@ -61,9 +62,6 @@ public final class PushTexts {
     }
 
     private static String applicationStatus(String status, boolean manager, boolean tr) {
-        if ("HEALTH_CONSENT_WITHDRAWN".equals(status)) {
-            return tr ? "Bir başvuran sağlık bilgisi onayını geri çekti" : "An applicant withdrew the health consent";
-        }
         if ("COURSE_UNAVAILABLE".equals(status)) {
             return tr ? "Başvurduğunuz kurs artık yayında değil" : "The course you applied to is no longer published";
         }
@@ -90,13 +88,13 @@ public final class PushTexts {
 
     private static String dues(Map<String, Object> p, boolean tr) {
         String course = p.get("courseName") instanceof String s ? s : "";
-        if ("LAST".equals(p.get("kind")) && p.get("dueDay") instanceof Number d) {
-            return tr ? course + " için bu ayın aidatının son ödeme günü bugün (" + d.intValue() + ")."
-                    : "Today (" + d.intValue() + ") is the last day to pay this month's dues for " + course + ".";
+        if ("LAST".equals(p.get("kind"))) {
+            return tr ? course + " için bu ayın aidatının son ödeme günü bugün."
+                    : "Today is the last day to pay this month's fee for " + course + ".";
         }
         if ("FIRST".equals(p.get("kind")) && p.get("startDay") instanceof Number a && p.get("endDay") instanceof Number b) {
-            return tr ? course + " için bu ayın aidatı her ayın " + a.intValue() + ". ile " + b.intValue() + ". günü arasında ödenir."
-                    : "This month's dues for " + course + " are paid between day " + a.intValue() + " and day " + b.intValue() + ".";
+            String dates = DuesDates.range(p.get("periodStart") instanceof String m ? m : null, a.intValue(), b.intValue(), tr);
+            return tr ? course + " aidat ödeme tarihi: " + dates : course + " fee payment dates: " + dates;
         }
         return other(tr);
     }

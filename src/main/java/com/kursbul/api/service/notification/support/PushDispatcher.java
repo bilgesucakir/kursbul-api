@@ -144,6 +144,9 @@ public class PushDispatcher {
             return null;
         }
         Map<String, Object> payload = n.getPayload() == null ? Map.of() : n.getPayload();
+        if ("HEALTH_CONSENT_WITHDRAWN".equals(payload.get("status"))) {
+            return null; // owner 2026-12-26: only in the Bildirimler list, no push
+        }
         String providerId = payload.get("providerId") instanceof String s ? s : null;
         boolean manager = providerId != null && members.findByAccountId(account.getId())
                 .map(m -> m.getProvider().getId().toString()).filter(providerId::equals).isPresent();
