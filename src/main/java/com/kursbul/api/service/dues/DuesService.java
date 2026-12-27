@@ -32,13 +32,13 @@ public interface DuesService {
      * The records of the period of {@code period} (default today) and the students "not recorded". A course that is free (or has no billing period or
      * price any more) still lists its old records, with {@code courseFree} true (see {@link DuesCourseResponse}); only new records are refused for it.
      */
-    DuesCourseResponse list(UUID providerId, UUID courseId, LocalDate period);
+    DuesCourseResponse list(UUID providerId, UUID courseId, LocalDate period, LocalDate periodEnd);
 
     /**
      * The students of the course, each with their own periods and which of them are paid: for a monthly or yearly course from the first aidat period (at most
      * 24 months back) to 11 months ahead; for a term or a lesson the date {@code period} (default today) plus the recorded ones; one period for a one-time course.
      */
-    DuesStudentsResponse students(UUID providerId, UUID courseId, LocalDate period);
+    DuesStudentsResponse students(UUID providerId, UUID courseId, LocalDate period, LocalDate periodEnd);
 
     DuesRecordResponse record(UUID providerId, UUID courseId, DuesRecordRequest request);
 

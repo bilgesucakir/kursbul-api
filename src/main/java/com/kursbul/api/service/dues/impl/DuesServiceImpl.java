@@ -126,7 +126,7 @@ public class DuesServiceImpl implements DuesService {
 
     @Override
     @Transactional(readOnly = true)
-    public DuesCourseResponse list(UUID providerId, UUID courseId, LocalDate period) {
+    public DuesCourseResponse list(UUID providerId, UUID courseId, LocalDate period, LocalDate periodEnd) {
         access.load(providerId);
         CourseEntity course = findCourse(providerId, courseId);
         if (!DuesRules.hasDues(course)) {
@@ -137,14 +137,15 @@ public class DuesServiceImpl implements DuesService {
         LocalDate ref = billing == BillingPeriod.ONE_TIME ? today : period == null ? today : period;
         DuesRules.checkPeriod(billing, ref, today);
         LocalDate reference = billing == BillingPeriod.MONTHLY ? ref.withDayOfMonth(1) : ref;
+        LocalDate termEnd = DuesRules.termEnd(billing, reference, periodEnd);
 
         LocalDate[] range = DuesRules.recordRange(billing, reference);
-        List<DuesPaymentEntity> records = payments.findInRange(courseId, billing, range[0], range[1]);
+        List<DuesPaymentEntity> records = termEnd == null ? payments.findInRange(courseId, billing, range[0], range[1]) : payments.findTerms(courseId, reference, termEnd);
         Set<UUID> paid = records.stream().filter(d -> d.getStatus() == DuesStatus.RECORDED).map(d -> d.getStudent().getId())
                 .collect(Collectors.toSet());
 
         // A superset of the enrolments that may cover the period; the window of each one decides.
-        List<CourseEnrolmentEntity> candidates = enrolments.findOverlapping(courseId, reference.plusMonths(1).with(TemporalAdjusters.lastDayOfMonth()),
+        List<CourseEnrolmentEntity> candidates = enrolments.findOverlapping(courseId, (termEnd == null ? reference : termEnd).plusMonths(1).with(TemporalAdjusters.lastDayOfMonth()),
                 reference.minusMonths(12));
         Map<UUID, DuesNotRecordedResponse> rows = new LinkedHashMap<>();
         Map<UUID, LocalDate> latestStart = new LinkedHashMap<>();
@@ -153,7 +154,7 @@ public class DuesServiceImpl implements DuesService {
             if (paid.contains(studentId)) {
                 continue;
             }
-            Window w = DuesRules.windowOf(billing, reference, e);
+            Window w = DuesRules.windowOf(billing, reference, termEnd, e);
             if (w == null || !DuesRules.overlaps(e, w)) {
                 continue;
             }
@@ -182,7 +183,7 @@ public class DuesServiceImpl implements DuesService {
 
     @Override
     @Transactional(readOnly = true)
-    public DuesStudentsResponse students(UUID providerId, UUID courseId, LocalDate period) {
+    public DuesStudentsResponse students(UUID providerId, UUID courseId, LocalDate period, LocalDate periodEnd) {
         access.load(providerId);
         CourseEntity course = findCourse(providerId, courseId);
         LocalDate today = today();
@@ -193,12 +194,13 @@ public class DuesServiceImpl implements DuesService {
         boolean calendar = billing == BillingPeriod.MONTHLY || billing == BillingPeriod.YEARLY;
         LocalDate chosen = calendar || billing == BillingPeriod.ONE_TIME || period == null ? today : period;
         DuesRules.checkPeriod(billing, chosen, today);
+        LocalDate termEnd = DuesRules.termEnd(billing, chosen, periodEnd);
         LocalDate month = today.withDayOfMonth(1);
         LocalDate lo = calendar ? month.minusMonths(STUDENT_MONTHS_BACK) : chosen;
         LocalDate hi = calendar ? month.plusMonths(STUDENT_MONTHS_AHEAD) : chosen;
 
         Map<UUID, List<CourseEnrolmentEntity>> byStudent = new LinkedHashMap<>();
-        for (CourseEnrolmentEntity e : enrolments.findOverlapping(courseId, hi.with(TemporalAdjusters.lastDayOfMonth()), lo)) {
+        for (CourseEnrolmentEntity e : enrolments.findOverlapping(courseId, (termEnd == null ? hi : termEnd).with(TemporalAdjusters.lastDayOfMonth()), lo)) {
             byStudent.computeIfAbsent(e.getStudent().getId(), k -> new ArrayList<>()).add(e);
         }
         Map<UUID, List<DuesPaymentEntity>> paid = payments.findAllOfCourse(courseId).stream()
@@ -209,7 +211,7 @@ public class DuesServiceImpl implements DuesService {
         for (List<CourseEnrolmentEntity> own : byStudent.values()) {
             CourseEnrolmentEntity latest = own.stream().max(Comparator.comparing(CourseEnrolmentEntity::getStartDate)).orElseThrow();
             StudentEntity s = latest.getStudent();
-            List<DuesStudentsResponse.Period> periods = periodsOf(billing, own, paid.getOrDefault(s.getId(), List.of()), lo, hi);
+            List<DuesStudentsResponse.Period> periods = periodsOf(billing, own, paid.getOrDefault(s.getId(), List.of()), lo, hi, termEnd);
             if (periods.isEmpty()) {
                 continue; // the first aidat period is further ahead than the screen looks
             }
@@ -224,24 +226,24 @@ public class DuesServiceImpl implements DuesService {
 
     /** The periods of one student, oldest first: every period an enrolment covers between {@code lo} and {@code hi}, and every record from {@code lo} on. */
     private static List<DuesStudentsResponse.Period> periodsOf(BillingPeriod billing, List<CourseEnrolmentEntity> own, List<DuesPaymentEntity> paid,
-                                                               LocalDate lo, LocalDate hi) {
+                                                               LocalDate lo, LocalDate hi, LocalDate termEnd) {
         if (billing == BillingPeriod.ONE_TIME) {
             return List.of(new DuesStudentsResponse.Period(null, null, paid.isEmpty() ? null : paidOf(paid.get(0))));
         }
         boolean calendar = billing == BillingPeriod.MONTHLY || billing == BillingPeriod.YEARLY;
         java.util.TreeMap<LocalDate, DuesStudentsResponse.Period> found = new java.util.TreeMap<>();
         for (DuesPaymentEntity d : paid) {
-            if (!calendar || !DuesRules.periodEnd(billing, d.getPeriodStart()).isBefore(lo)) {
-                found.put(d.getPeriodStart(), new DuesStudentsResponse.Period(d.getPeriodStart(), DuesRules.periodEnd(billing, d.getPeriodStart()), paidOf(d)));
+            if (!calendar || !DuesRules.periodEnd(d).isBefore(lo)) {
+                found.put(d.getPeriodStart(), new DuesStudentsResponse.Period(d.getPeriodStart(), DuesRules.periodEnd(d), paidOf(d)));
             }
         }
         for (CourseEnrolmentEntity e : own) {
             for (LocalDate ref = lo; !ref.isAfter(hi); ref = ref.plusMonths(1)) {
-                Window w = DuesRules.windowOf(billing, ref, e);
+                Window w = DuesRules.windowOf(billing, ref, termEnd, e);
                 if (w == null || !DuesRules.overlaps(e, w)) {
                     continue;
                 }
-                // The rule of a new record: yearly periods may not overlap a recorded one.
+                // The rule of a new record: yearly periods and terms may not overlap a recorded one.
                 boolean taken = found.values().stream().anyMatch(p -> p.start().equals(w.start())
                         || p.paid() != null && !p.start().isAfter(w.end()) && !p.end().isBefore(w.start()));
                 if (!taken) {
@@ -267,7 +269,7 @@ public class DuesServiceImpl implements DuesService {
         } else {
             records = payments.findStartingBetween(course.getId(), period.withDayOfMonth(1).minusMonths(11), period).stream()
                     .filter(d -> d.getBillingPeriod() != BillingPeriod.ONE_TIME && !period.isBefore(d.getPeriodStart())
-                            && !period.isAfter(DuesRules.periodEnd(d.getBillingPeriod(), d.getPeriodStart())))
+                            && !period.isAfter(DuesRules.periodEnd(d)))
                     .toList();
         }
         List<DuesPaymentEntity> counted = records.stream().filter(d -> d.getStatus() == DuesStatus.RECORDED).toList();
@@ -443,9 +445,9 @@ public class DuesServiceImpl implements DuesService {
             }
             latest.merge(key(e.getCourse().getId(), e.getStudent().getId()), e, (a, b) -> b.getStartDate().isAfter(a.getStartDate()) ? b : a);
         }
-        Map<String, LocalDate[]> lastPaid = new HashMap<>(); // {latest period start, latest payment date}
+        Map<String, LocalDate[]> lastPaid = new HashMap<>(); // {latest period start, latest payment date, latest term end}
         for (Object[] r : payments.lastPaidOfProvider(providerId)) {
-            lastPaid.put(key((UUID) r[0], (UUID) r[1]), new LocalDate[] {(LocalDate) r[2], (LocalDate) r[3]});
+            lastPaid.put(key((UUID) r[0], (UUID) r[1]), new LocalDate[] {(LocalDate) r[2], (LocalDate) r[3], (LocalDate) r[4]});
         }
         Map<BillingPeriod, Set<String>> covered = new HashMap<>(); // students whose period of today is recorded, per billing period
         for (BillingPeriod billing : latest.values().stream().map(e -> e.getCourse().getBillingPeriod()).collect(Collectors.toSet())) {
@@ -469,13 +471,13 @@ public class DuesServiceImpl implements DuesService {
             LocalDate[] paid = lastPaid.get(k);
             boolean hasOneTime = billing == BillingPeriod.ONE_TIME;
             LocalDate lastStart = paid == null || hasOneTime ? null : paid[0];
-            LocalDate paidUntil = lastStart == null ? null : DuesRules.periodEnd(billing, lastStart);
+            LocalDate paidUntil = lastStart == null ? null : billing == BillingPeriod.PER_TERM ? paid[2] : DuesRules.periodEnd(billing, lastStart);
             Window current = billing == BillingPeriod.MONTHLY || billing == BillingPeriod.YEARLY ? DuesRules.windowOf(billing, today, e) : null;
             boolean isCovered = covered.getOrDefault(billing, Set.of()).contains(k);
             Boolean overdue = switch (billing) {
                 case MONTHLY, YEARLY -> current != null && !isCovered;
                 case ONE_TIME -> !isCovered && (c.getDuesWindowStart() == null || !today.isBefore(c.getDuesWindowStart()));
-                case PER_TERM -> lastStart == null || lastStart.isBefore(e.getStartDate()); // nothing recorded for this enrolment
+                case PER_TERM -> paidUntil == null || paidUntil.isBefore(e.getStartDate()); // nothing recorded for this enrolment
                 case PER_SESSION -> null;
             };
             LocalDate dueOn = DuesRules.dueDay(c, billing, current == null ? null : current.start());
@@ -534,7 +536,8 @@ public class DuesServiceImpl implements DuesService {
         StudentEntity student = students.findByIdAndProvider_Id(req.studentId(), providerId).orElseThrow(DuesServiceImpl::notEnrolled);
         List<CourseEnrolmentEntity> own = enrolments.findOfStudents(courseId, List.of(student.getId()));
         LocalDate paidOn = paidOn(req.paidOn(), today);
-        DuesPaymentEntity d = make(course, student, own, resolveStart(course.getBillingPeriod(), req.period(), own), label(course, req.periodLabel()),
+        LocalDate start = resolveStart(course.getBillingPeriod(), req.period(), own);
+        DuesPaymentEntity d = make(course, student, own, start, DuesRules.termEnd(course.getBillingPeriod(), start, req.periodEnd()), label(course, req.periodLabel()),
                 req.amount(), paidOn, req.note(), today);
         flush(d);
         log(providerId, d, "SINGLE");
@@ -572,11 +575,12 @@ public class DuesServiceImpl implements DuesService {
             List<CourseEnrolmentEntity> own = byStudent.getOrDefault(s.getId(), List.of());
             LocalDate start = resolveStart(course.getBillingPeriod(), req.period(), own);
             DuesRules.checkPeriod(course.getBillingPeriod(), start, today);
-            if (alreadyRecorded(courseId, s.getId(), course.getBillingPeriod(), start)) {
+            LocalDate end = DuesRules.termEnd(course.getBillingPeriod(), start, req.periodEnd());
+            if (alreadyRecorded(courseId, s.getId(), course.getBillingPeriod(), start, end)) {
                 skipped.add(new DuesBulkResponse.Skipped(s.getId(), s.getFirstName(), s.getLastName(), DuesSkipReason.ALREADY_RECORDED));
                 continue;
             }
-            made.add(make(course, s, own, start, label, null, paidOn, req.note(), today));
+            made.add(make(course, s, own, start, end, label, null, paidOn, req.note(), today));
         }
         made.forEach(this::flush);
         made.forEach(d -> log(providerId, d, "BULK"));
@@ -602,15 +606,20 @@ public class DuesServiceImpl implements DuesService {
         if (req.periodLabels() != null && req.periodLabels().size() != req.periods().size()) {
             throw bad("VALIDATION_FAILED", "periodLabels must have one entry (may be empty) for every period, in the same order.");
         }
+        if (req.periodEnds() != null && req.periodEnds().size() != req.periods().size()) {
+            throw bad("VALIDATION_FAILED", "periodEnds must have one entry (may be empty) for every period, in the same order.");
+        }
         List<LocalDate> starts = new ArrayList<>();
+        Map<LocalDate, LocalDate> ends = new HashMap<>(); // the last day of each term, when it was sent
         Map<LocalDate, String> labels = new HashMap<>(); // the label of each normalised period start (only a term course keeps it)
         for (int i = 0; i < req.periods().size(); i++) {
             LocalDate start = DuesRules.normalise(billing, req.periods().get(i));
             labels.put(start, label(course, req.periodLabels() == null ? null : req.periodLabels().get(i)));
+            ends.put(start, DuesRules.termEnd(billing, start, req.periodEnds() == null ? null : req.periodEnds().get(i)));
             for (LocalDate other : starts) {
                 boolean clash = billing == BillingPeriod.YEARLY
                         ? java.time.temporal.ChronoUnit.MONTHS.between(other.isBefore(start) ? other : start, other.isBefore(start) ? start : other) < 12
-                        : other.equals(start);
+                        : !other.isAfter(ends.get(start) == null ? start : ends.get(start)) && !start.isAfter(ends.get(other) == null ? other : ends.get(other));
                 if (clash) {
                     throw bad("DUES_DUPLICATE_PERIOD", "A period is listed twice (or yearly periods overlap).");
                 }
@@ -620,7 +629,7 @@ public class DuesServiceImpl implements DuesService {
         starts.sort(Comparator.naturalOrder());
         List<DuesPaymentEntity> made = new ArrayList<>();
         for (LocalDate start : starts) {
-            made.add(make(course, student, own, start, labels.get(start), req.amount(), paidOn, req.note(), today));
+            made.add(make(course, student, own, start, ends.get(start), labels.get(start), req.amount(), paidOn, req.note(), today));
         }
         made.forEach(this::flush);
         made.forEach(d -> log(providerId, d, "MULTI"));
@@ -713,16 +722,16 @@ public class DuesServiceImpl implements DuesService {
      * Builds one record (not flushed): the period must fit an enrolment of the student, the period must not be recorded yet, the amount is the
      * pre-fill unless another one is given.
      */
-    private DuesPaymentEntity make(CourseEntity course, StudentEntity student, List<CourseEnrolmentEntity> own, LocalDate start, String label,
+    private DuesPaymentEntity make(CourseEntity course, StudentEntity student, List<CourseEnrolmentEntity> own, LocalDate start, LocalDate termEnd, String label,
                                    BigDecimal amount, LocalDate paidOn, String note, LocalDate today) {
         BillingPeriod billing = course.getBillingPeriod();
         DuesRules.checkPeriod(billing, start, today);
-        Window w = DuesRules.recordWindow(billing, start);
+        Window w = DuesRules.recordWindow(billing, start, termEnd);
         CourseEnrolmentEntity e = own.stream().filter(x -> DuesRules.overlaps(x, w)).max(Comparator.comparing(CourseEnrolmentEntity::getStartDate)).orElse(null);
         if (e == null) {
             throw notEnrolled();
         }
-        if (alreadyRecorded(course.getId(), student.getId(), billing, start)) {
+        if (alreadyRecorded(course.getId(), student.getId(), billing, start, termEnd)) {
             throw alreadyRecordedError();
         }
         BigDecimal prefill = DuesRules.prefill(e, course);
@@ -733,6 +742,7 @@ public class DuesServiceImpl implements DuesService {
         d.setStudent(student);
         d.setBillingPeriod(billing);
         d.setPeriodStart(start);
+        d.setPeriodEnd(termEnd);
         d.setPeriodLabel(label);
         d.setAmount(value);
         d.setPrefillAmount(prefill);
@@ -746,8 +756,11 @@ public class DuesServiceImpl implements DuesService {
         return d;
     }
 
-    /** A RECORDED record of the student for this period (yearly: any 12 month period that overlaps it). */
-    private boolean alreadyRecorded(UUID courseId, UUID studentId, BillingPeriod billing, LocalDate start) {
+    /** A RECORDED record of the student for this period (yearly: any 12 month period that overlaps it; a term: any term that shares a day with it). */
+    private boolean alreadyRecorded(UUID courseId, UUID studentId, BillingPeriod billing, LocalDate start, LocalDate termEnd) {
+        if (billing == BillingPeriod.PER_TERM) {
+            return payments.hasTerm(courseId, studentId, start, termEnd == null ? start : termEnd);
+        }
         LocalDate lo = billing == BillingPeriod.YEARLY ? start.minusMonths(11) : start;
         LocalDate hi = billing == BillingPeriod.YEARLY ? start.plusMonths(11) : start;
         return !payments.findRecordedStudentIds(courseId, List.of(studentId), billing, lo, hi).isEmpty();

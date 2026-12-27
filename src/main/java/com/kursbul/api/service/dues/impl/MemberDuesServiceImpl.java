@@ -85,7 +85,7 @@ public class MemberDuesServiceImpl implements MemberDuesService {
             if (hasDues) {
                 List<DuesPaymentEntity> current = records.stream().filter(d -> d.getBillingPeriod() == billing).toList();
                 if (billing != BillingPeriod.ONE_TIME && !current.isEmpty()) {
-                    paidUntil = DuesRules.periodEnd(billing, current.get(0).getPeriodStart());
+                    paidUntil = DuesRules.periodEnd(current.get(0));
                 }
                 due = due(course, billing, reminder, e, current, today);
             }
@@ -146,6 +146,6 @@ public class MemberDuesServiceImpl implements MemberDuesService {
     private static MemberDuesResponse.Payment payment(DuesPaymentEntity d) {
         boolean oneTime = d.getBillingPeriod() == BillingPeriod.ONE_TIME;
         return new MemberDuesResponse.Payment(d.getId(), d.getBillingPeriod(), oneTime ? null : d.getPeriodStart(),
-                oneTime ? null : DuesRules.periodEnd(d.getBillingPeriod(), d.getPeriodStart()), d.getPeriodLabel(), d.getAmount(), d.getPaidOn());
+                oneTime ? null : DuesRules.periodEnd(d), d.getPeriodLabel(), d.getAmount(), d.getPaidOn());
     }
 }

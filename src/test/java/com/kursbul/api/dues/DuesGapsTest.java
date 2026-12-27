@@ -1,5 +1,8 @@
 package com.kursbul.api.dues;
 
+import com.kursbul.api.entity.course.enums.BillingPeriod;
+import com.kursbul.api.entity.dues.DuesPaymentEntity;
+import com.kursbul.api.util.dues.DuesRules;
 import static org.assertj.core.api.Assertions.assertThat;
 
 import com.jayway.jsonpath.JsonPath;
@@ -518,6 +521,74 @@ class DuesGapsTest extends DuesTestBase {
         record(org.owner(), org, term, rec(ada, "2026-09-14", null));
         record(org.owner(), org, term, rec(can, "2026-09-14", null));
         assertThat(list(ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true", null), 200), "$.items")).isEmpty();
+    }
+
+    @Test
+    void aTermWithAnEndCoversEveryoneWhoWasThereDuringIt() throws Exception {
+        Org org = org();
+        String term = paid(org, "PER_TERM", "500");
+        String ada = student(org.owner(), org, "Ada", "Kaya"); // joined in the middle of the first month
+        String can = student(org.owner(), org, "Can", "Tas"); // joined after the term
+        enrol(ada, term, "2026-03-10", null);
+        enrol(can, term, "2026-06-05", null);
+        String query = "?period=2026-03-01&periodEnd=2026-05-31";
+
+        String before = ok(call(org.owner(), "GET", url(org, term) + "/students" + query, null), 200);
+        assertThat(list(before, "$.students[*].firstName")).containsExactly("Ada");
+        assertThat(read(before, "$.students[0].periods[0].end")).isEqualTo("2026-05-31");
+        assertThat(list(ok(call(org.owner(), "GET", url(org, term) + query, null), 200), "$.notRecorded[*].firstName")).containsExactly("Ada");
+
+        Map<String, Object> body = rec(ada, "2026-03-01", null);
+        body.put("periodEnd", "2026-05-31");
+        String saved = record(org.owner(), org, term, body);
+        assertThat(read(saved, "$.periodStart")).isEqualTo("2026-03-01");
+        assertThat(read(saved, "$.periodEnd")).isEqualTo("2026-05-31");
+        // The term ends after the enrolment began, so it is paid although it starts before it.
+        String status = ok(call(org.owner(), "GET", statusUrl(org), null), 200);
+        assertThat(JsonPath.<List<Boolean>>read(status, "$.items[?(@.firstName == 'Ada')].overdue")).containsExactly(false);
+        assertThat(list(status, "$.items[?(@.firstName == 'Ada')].paidUntil")).containsExactly("2026-05-31");
+
+        // A term that shares a day with a recorded one is the same term; the next one is free.
+        Map<String, Object> clash = rec(ada, "2026-05-01", null);
+        clash.put("periodEnd", "2026-08-31");
+        assertThat(code(call(org.owner(), "POST", url(org, term), clash), 409)).isEqualTo("DUES_ALREADY_RECORDED");
+        assertThat(code(call(org.owner(), "POST", url(org, term), rec(ada, "2026-04-15", null)), 409)).isEqualTo("DUES_ALREADY_RECORDED");
+        Map<String, Object> next = new LinkedHashMap<>();
+        next.put("studentId", ada);
+        next.put("periods", List.of("2026-09-01", "2026-06-01"));
+        next.put("periodEnds", List.of("2026-12-31", "2026-08-31"));
+        next.put("paidOn", "2026-11-02");
+        String multi = ok(call(org.owner(), "POST", url(org, term) + "/multi-period", next), 201);
+        assertThat(list(multi, "$[*].periodEnd")).containsExactly("2026-08-31", "2026-12-31");
+        next.put("periods", List.of("2027-01-01", "2027-02-01"));
+        next.put("periodEnds", List.of("2027-03-31", "2027-04-30"));
+        assertThat(code(call(org.owner(), "POST", url(org, term) + "/multi-period", next), 400)).isEqualTo("DUES_DUPLICATE_PERIOD");
+        next.put("periodEnds", List.of("2027-03-31"));
+        assertThat(code(call(org.owner(), "POST", url(org, term) + "/multi-period", next), 400)).isEqualTo("VALIDATION_FAILED");
+
+        Map<String, Object> wrong = rec(can, "2026-09-01", null);
+        wrong.put("periodEnd", "2026-08-31");
+        assertThat(code(call(org.owner(), "POST", url(org, term), wrong), 400)).isEqualTo("DUES_PERIOD_INVALID");
+        wrong.put("periodEnd", "2028-09-01");
+        assertThat(code(call(org.owner(), "POST", url(org, term), wrong), 400)).isEqualTo("DUES_PERIOD_INVALID");
+        assertThat(ok(call(org.owner(), "GET", url(org, term) + "/students?period=2026-12-01&periodEnd=2027-01-31", null), 200)).contains("Can");
+    }
+
+    @Test
+    void aTermReadsAsItsMonths() {
+        assertThat(DuesRules.periodText(termOf("2026-03-01", "2026-05-31", null))).isEqualTo("Mart 2026 - Mayıs 2026");
+        assertThat(DuesRules.periodText(termOf("2026-03-01", "2026-03-31", null))).isEqualTo("Mart 2026");
+        assertThat(DuesRules.periodText(termOf("2026-03-10", "2026-05-31", "Bahar"))).isEqualTo("Bahar (10.03.2026 - 31.05.2026)");
+        assertThat(DuesRules.periodText(termOf("2026-03-10", null, "Bahar"))).isEqualTo("Bahar (10.03.2026)");
+    }
+
+    private static DuesPaymentEntity termOf(String start, String end, String label) {
+        DuesPaymentEntity d = new DuesPaymentEntity();
+        d.setBillingPeriod(BillingPeriod.PER_TERM);
+        d.setPeriodStart(LocalDate.parse(start));
+        d.setPeriodEnd(end == null ? null : LocalDate.parse(end));
+        d.setPeriodLabel(label);
+        return d;
     }
 
     @Test

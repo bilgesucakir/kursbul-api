@@ -38,6 +38,8 @@ public final class DuesRules {
     public static final LocalDate ONE_TIME_START = EARLIEST_DAY;
     /** A period may start at most this many months ahead of today (paying in advance). */
     public static final int MAX_AHEAD_MONTHS = 24;
+    /** The longest term. */
+    public static final int MAX_TERM_MONTHS = 24;
     /** The most periods of one "multiple periods" request. */
     public static final int MAX_PERIODS = 36;
     /** The most students of one bulk request. */
@@ -69,6 +71,25 @@ public final class DuesRules {
             case PER_TERM, PER_SESSION -> start;
             case ONE_TIME -> null;
         };
+    }
+
+    /** The last day of the period of a record: of a term the stored one, when it is known. */
+    public static LocalDate periodEnd(DuesPaymentEntity d) {
+        return d.getPeriodEnd() != null ? d.getPeriodEnd() : periodEnd(d.getBillingPeriod(), d.getPeriodStart());
+    }
+
+    /**
+     * The last day a client sent for a term, checked: not before its start and at most {@link #MAX_TERM_MONTHS} months long (400
+     * {@code DUES_PERIOD_INVALID}). Null when nothing was sent and for every other billing period.
+     */
+    public static LocalDate termEnd(BillingPeriod billing, LocalDate start, LocalDate end) {
+        if (billing != BillingPeriod.PER_TERM || end == null) {
+            return null;
+        }
+        if (end.isBefore(start) || !end.isBefore(start.plusMonths(MAX_TERM_MONTHS))) {
+            throw bad("DUES_PERIOD_INVALID", "A term must not end before it starts and must be at most " + MAX_TERM_MONTHS + " months long.");
+        }
+        return end;
     }
 
     /** 400 {@code DUES_PERIOD_INVALID} when the period is before 2000 or more than {@link #MAX_AHEAD_MONTHS} months ahead. Nothing to check for a one-time record. */
@@ -141,11 +162,19 @@ public final class DuesRules {
     }
 
     /**
-     * The window a record of {@code start} must fit into the enrolment: the whole period (month, 12 months), the term start or lesson date;
+     * The window a record of {@code start} must fit into the enrolment: the whole period (month, 12 months), the term or lesson date;
      * for a one-time record any enrolment of the student in the course will do.
      */
-    public static Window recordWindow(BillingPeriod billing, LocalDate start) {
-        return billing == BillingPeriod.ONE_TIME ? new Window(EARLIEST_DAY, null) : new Window(start, periodEnd(billing, start));
+    public static Window recordWindow(BillingPeriod billing, LocalDate start, LocalDate termEnd) {
+        return billing == BillingPeriod.ONE_TIME ? new Window(EARLIEST_DAY, null) : new Window(start, termEnd != null ? termEnd : periodEnd(billing, start));
+    }
+
+    /** {@link #windowOf} for a term with a known end: null when the whole term is before the enrolment's first dues period. */
+    public static Window windowOf(BillingPeriod billing, LocalDate reference, LocalDate termEnd, CourseEnrolmentEntity e) {
+        if (termEnd == null) {
+            return windowOf(billing, reference, e);
+        }
+        return termEnd.isBefore(firstPeriodBase(e)) ? null : new Window(reference, termEnd);
     }
 
     // ---------------------------------------------------------------- amounts
@@ -226,8 +255,24 @@ public final class DuesRules {
         return String.format("%02d.%02d.%d", d.getDayOfMonth(), d.getMonthValue(), d.getYear());
     }
 
-    /** The period in words ("Ekim 2026", "Ekim 2026 - Eylül 2027", "Güz dönemi (14.09.2026)", "10.03.2026", "Tek seferlik"). */
-    public static String periodText(BillingPeriod billing, LocalDate start, String label) {
+    /** The period in words ("Ekim 2026", "Ekim 2026 - Eylül 2027", "Eylül 2026 - Ocak 2027", "Güz dönemi (14.09.2026)", "10.03.2026", "Tek seferlik"). */
+    public static String periodText(DuesPaymentEntity d) {
+        String text = d.getPeriodEnd() == null ? null : termText(d.getPeriodStart(), d.getPeriodEnd());
+        if (text != null) {
+            return d.getPeriodLabel() == null ? text : d.getPeriodLabel() + " (" + text + ")";
+        }
+        return periodText(d.getBillingPeriod(), d.getPeriodStart(), d.getPeriodLabel());
+    }
+
+    /** Whole months by their names, other terms by their days. */
+    private static String termText(LocalDate start, LocalDate end) {
+        boolean months = start.getDayOfMonth() == 1 && end.equals(end.with(TemporalAdjusters.lastDayOfMonth()));
+        String from = months ? monthName(start) : day(start);
+        String to = months ? monthName(end) : day(end);
+        return from.equals(to) ? from : from + " - " + to;
+    }
+
+    private static String periodText(BillingPeriod billing, LocalDate start, String label) {
         return switch (billing) {
             case MONTHLY -> monthName(start);
             case YEARLY -> monthName(start) + " - " + monthName(start.plusMonths(11));

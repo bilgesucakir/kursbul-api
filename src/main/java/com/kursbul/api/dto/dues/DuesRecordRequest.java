@@ -14,10 +14,12 @@ import java.util.UUID;
  * month of the student's first dues period or enrolment start), the term start (per term, with an optional {@code periodLabel}) or the lesson date
  * (per session); not needed for a one-time course. {@code amount} null = the pre-filled amount; another value sets {@code differentAmountEntered}.
  * {@code paidOn} default today (not in the future). The server decides everything else.
+ * {@code periodEnd}: the last day of a term (PER_TERM), ignored for the other billing periods.
  */
 public record DuesRecordRequest(
         @NotNull UUID studentId,
         LocalDate period,
+        LocalDate periodEnd,
         @Size(max = 60) String periodLabel,
         @DecimalMin("0.01") @DecimalMax("1000000.00") @Digits(integer = 7, fraction = 2) BigDecimal amount,
         LocalDate paidOn,
