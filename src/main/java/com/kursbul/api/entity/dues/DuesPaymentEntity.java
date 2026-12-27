@@ -52,6 +52,10 @@ public class DuesPaymentEntity extends AuditedEntity {
     @Column(name = "period_start", nullable = false, updatable = false)
     private LocalDate periodStart;
 
+    /** The last day of a term; null for the other billing periods and when only the start of the term is known. */
+    @Column(name = "period_end", updatable = false)
+    private LocalDate periodEnd;
+
     @Column(name = "period_label", length = 60, updatable = false)
     private String periodLabel;
 
@@ -133,6 +137,14 @@ public class DuesPaymentEntity extends AuditedEntity {
 
     public void setPeriodStart(LocalDate periodStart) {
         this.periodStart = periodStart;
+    }
+
+    public LocalDate getPeriodEnd() {
+        return periodEnd;
+    }
+
+    public void setPeriodEnd(LocalDate periodEnd) {
+        this.periodEnd = periodEnd;
     }
 
     public String getPeriodLabel() {

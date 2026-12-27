@@ -19,10 +19,13 @@ import java.util.UUID;
  * <p>{@code periodLabels} (optional) are the term names of a {@code PER_TERM} course ("Güz dönemi"): the label at index i belongs to {@code periods[i]}
  * (so the list has the same length as {@code periods}; an entry may be null or blank for no label; at most 60 characters). Labels are ignored for
  * the other billing periods, as on the single record. Without the field no period has a label (400 {@code VALIDATION_FAILED} when the lengths differ).
+ *
+ * <p>{@code periodEnds} (optional) are the last days of the terms, matched to {@code periods} in the same way.
  */
 public record DuesMultiPeriodRequest(
         @NotNull UUID studentId,
         @NotEmpty @Size(max = 36) List<@NotNull LocalDate> periods,
+        @Size(max = 36) List<LocalDate> periodEnds,
         @Size(max = 36) List<@Size(max = 60) String> periodLabels,
         @DecimalMin("0.01") @DecimalMax("1000000.00") @Digits(integer = 7, fraction = 2) BigDecimal amount,
         LocalDate paidOn,

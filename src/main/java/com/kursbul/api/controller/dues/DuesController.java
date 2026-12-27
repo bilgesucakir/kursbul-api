@@ -48,20 +48,22 @@ public class DuesController {
         this.dues = dues;
     }
 
-    @Operation(summary = "The records of one period of the course and the students that are not recorded for it. `period` is a date of the period (month, year, term start or lesson date; default today; ignored for a one-time course). A course that became free still lists its old records (courseFree true, no notRecorded; `period` then picks the records whose own period holds it, no `period` = all records); only new records are refused (400 DUES_COURSE_FREE)")
+    @Operation(summary = "The records of one period of the course and the students that are not recorded for it. `period` is a date of the period (month, year, term start or lesson date; default today; ignored for a one-time course); `periodEnd` is the last day of a term: then every record whose term shares a day with it. A course that became free still lists its old records (courseFree true, no notRecorded; `period` then picks the records whose own period holds it, no `period` = all records); only new records are refused (400 DUES_COURSE_FREE)")
     @GetMapping
     @PreAuthorize(MEMBER)
     public DuesCourseResponse list(@PathVariable UUID providerId, @PathVariable UUID courseId,
-                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate period) {
-        return dues.list(providerId, courseId, period);
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate period,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodEnd) {
+        return dues.list(providerId, courseId, period, periodEnd);
     }
 
-    @Operation(summary = "The students of the course, each with their own periods and which are paid (the payment entry screen): MONTHLY and YEARLY from the first aidat period (at most 24 months back) to 11 months ahead; PER_TERM and PER_SESSION the date `period` (default today) plus the recorded ones; ONE_TIME a single period. A free course answers courseFree true and no students. Never gated")
+    @Operation(summary = "The students of the course, each with their own periods and which are paid (the payment entry screen): MONTHLY and YEARLY from the first aidat period (at most 24 months back) to 11 months ahead; PER_TERM and PER_SESSION the date `period` (default today; a term up to `periodEnd`) plus the recorded ones; ONE_TIME a single period. A free course answers courseFree true and no students. Never gated")
     @GetMapping("/students")
     @PreAuthorize(MEMBER)
     public DuesStudentsResponse students(@PathVariable UUID providerId, @PathVariable UUID courseId,
-                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate period) {
-        return dues.students(providerId, courseId, period);
+                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate period,
+                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate periodEnd) {
+        return dues.students(providerId, courseId, period, periodEnd);
     }
 
     @Operation(summary = "Record one period of one student (\"Ödendi\"). Amount default = the pre-fill (personal amount, else the regular price, never the İndirim); another amount sets differentAmountEntered. 409 DUES_ALREADY_RECORDED for a period that is recorded. Needs DUES")
@@ -79,7 +81,7 @@ public class DuesController {
         return dues.bulk(providerId, courseId, request);
     }
 
-    @Operation(summary = "\"Birden fazla dönemi ödendi say\": up to 36 periods of one student, each its own record, with a shared paid-on date and note. Optional periodLabels (same length and order as periods, entries may be null) name the terms of a PER_TERM course. All or nothing (409 DUES_ALREADY_RECORDED). Needs DUES")
+    @Operation(summary = "\"Birden fazla dönemi ödendi say\": up to 36 periods of one student, each its own record, with a shared paid-on date and note. Optional periodEnds (the last days of the terms) and periodLabels (same length and order as periods, entries may be null) name the terms of a PER_TERM course. All or nothing (409 DUES_ALREADY_RECORDED). Needs DUES")
     @PostMapping(path = "/multi-period", consumes = MediaType.APPLICATION_JSON_VALUE)
     @ResponseStatus(HttpStatus.CREATED)
     @PreAuthorize(MEMBER)

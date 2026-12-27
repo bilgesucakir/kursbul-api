@@ -29,6 +29,18 @@ public interface DuesPaymentRepository extends JpaRepository<DuesPaymentEntity, 
     List<DuesPaymentEntity> findInRange(@Param("courseId") UUID courseId, @Param("billing") BillingPeriod billing, @Param("lo") LocalDate lo,
                                         @Param("hi") LocalDate hi);
 
+    /** The records (any status) of the terms of a course that share a day with [lo, hi], oldest first. A term without a stored end is its start only. */
+    @EntityGraph(attributePaths = {"student", "course", "recordedBy", "updatedBy", "cancelledBy"})
+    @Query("select d from DuesPaymentEntity d where d.course.id = :courseId and d.billingPeriod = com.kursbul.api.entity.course.enums.BillingPeriod.PER_TERM "
+            + "and d.periodStart <= :hi and coalesce(d.periodEnd, d.periodStart) >= :lo order by d.paidOn, d.createdAt, d.id")
+    List<DuesPaymentEntity> findTerms(@Param("courseId") UUID courseId, @Param("lo") LocalDate lo, @Param("hi") LocalDate hi);
+
+    /** Does the student have a RECORDED term that shares a day with [lo, hi]? */
+    @Query("select count(d) > 0 from DuesPaymentEntity d where d.course.id = :courseId and d.student.id = :studentId "
+            + "and d.billingPeriod = com.kursbul.api.entity.course.enums.BillingPeriod.PER_TERM "
+            + "and d.periodStart <= :hi and coalesce(d.periodEnd, d.periodStart) >= :lo and d.status = com.kursbul.api.entity.dues.enums.DuesStatus.RECORDED")
+    boolean hasTerm(@Param("courseId") UUID courseId, @Param("studentId") UUID studentId, @Param("lo") LocalDate lo, @Param("hi") LocalDate hi);
+
     /** The students (of the given ones) that have a RECORDED record with this billing period and a period start in [lo, hi]. */
     @Query("select distinct d.student.id from DuesPaymentEntity d where d.course.id = :courseId and d.student.id in :studentIds "
             + "and d.billingPeriod = :billing and d.periodStart >= :lo and d.periodStart <= :hi "
@@ -109,10 +121,10 @@ public interface DuesPaymentRepository extends JpaRepository<DuesPaymentEntity, 
     List<Object[]> totalsPerCourse(@Param("providerId") UUID providerId, @Param("from") LocalDate from, @Param("to") LocalDate to);
 
     /**
-     * The paid-until view: rows of (course id, student id, latest period start, latest payment date) of the RECORDED records of the provider that were
+     * The paid-until view: rows of (course id, student id, latest period start, latest payment date, latest stored term end) of the RECORDED records of the provider that were
      * made with the billing period the course has now (a record from before a billing change is ignored).
      */
-    @Query("select d.course.id, d.student.id, max(d.periodStart), max(d.paidOn) from DuesPaymentEntity d where d.course.provider.id = :providerId "
+    @Query("select d.course.id, d.student.id, max(d.periodStart), max(d.paidOn), max(coalesce(d.periodEnd, d.periodStart)) from DuesPaymentEntity d where d.course.provider.id = :providerId "
             + "and d.status = com.kursbul.api.entity.dues.enums.DuesStatus.RECORDED and d.billingPeriod = d.course.billingPeriod "
             + "group by d.course.id, d.student.id")
     List<Object[]> lastPaidOfProvider(@Param("providerId") UUID providerId);

@@ -364,7 +364,7 @@ public class DuesExportServiceImpl implements DuesExportService {
         sheet.list("Dönem", "Öğrenci", "Kurs", "Tutar", "Farklı tutar", "Ödeme tarihi", "Ödeme durumu", "Not", "Durum", "İptal nedeni");
         for (DuesPaymentEntity d : rows) {
             boolean cancelled = d.getStatus() == DuesStatus.CANCELLED;
-            Object[] cells = {DuesRules.periodText(d.getBillingPeriod(), d.getPeriodStart(), d.getPeriodLabel()), AttendanceRules.fullName(d.getStudent()),
+            Object[] cells = {DuesRules.periodText(d), AttendanceRules.fullName(d.getStudent()),
                     d.getCourse().getName(), Styled.of(d.getAmount(), Format.MONEY_EXACT), d.isDifferentAmountEntered(), d.getPaidOn(), paidInTime(d), d.getNote(),
                     cancelled ? "İptal edildi" : "Ödendi", d.getCancelReason()};
             if (cancelled) {
