@@ -509,6 +509,8 @@ One aidat record: "this student paid this period of this course" (Kursbul only r
 
 **V36 (doc 33 section 17):** `course.dues_reminder_start_day` and `dues_reminder_end_day` (smallint, both null = off; check both null or `1 <= start <= end <= 31`; set only for MONTHLY courses with aidat, cleared by the service when the billing period leaves MONTHLY or the course becomes free; a day past a month's last day means that last day) and the table below.
 
+**V40 (doc 33 section 18):** `course.dues_window_start` and `dues_window_end` (date, both null = not set; check both null or start <= end; only for ONE_TIME courses with a fee, cleared by the service when the billing period leaves ONE_TIME or the course becomes free).
+
 ### `dues_reminder_sent` (V36, doc 33 section 17)
 Idempotency of the daily payment reminder job. enrolment_id (FK course_enrolment, cascade), period_start (first day of the month), kind (`FIRST` / `LAST`), sent_at (timestamptz). **PK (enrolment_id, period_start, kind)**; the job inserts and ignores a conflict, so a rerun or a second instance never sends the same reminder twice. No name and no address is stored. V36 also adds `DUES_REMINDER` to the check constraints of `notification.type` and `notification_preference.notification_type`.
 

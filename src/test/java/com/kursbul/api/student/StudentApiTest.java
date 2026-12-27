@@ -306,6 +306,40 @@ class StudentApiTest extends StudentTestBase {
     }
 
     @Test
+    void listSortsByAgeAndByOpenCourseName() throws Exception {
+        Org org = org();
+        String c1 = course(org, "SPORTS", null);
+        String c2 = course(org, "SPORTS", null);
+        jdbc.update("update course set name = 'Çocuk Yüzme' where id = ?::uuid", c1);
+        jdbc.update("update course set name = 'Basketbol' where id = ?::uuid", c2);
+        createStudent(org.owner(), org, aged("Ali", 12, c1));
+        createStudent(org.owner(), org, aged("Bora", 8, c1, c2)); // two open courses: one row, sorted by Basketbol
+        createStudent(org.owner(), org, aged("Can", 9));          // no course: last in both directions
+        createStudent(org.owner(), org, aged("Deniz", 9, c2));
+        assertThat(sorted(org, "AGE_ASC")).containsExactly("Bora", "Can", "Deniz", "Ali");
+        assertThat(sorted(org, "AGE_DESC")).containsExactly("Ali", "Can", "Deniz", "Bora");
+        assertThat(sorted(org, "COURSE_ASC")).containsExactly("Bora", "Deniz", "Ali", "Can");
+        assertThat(sorted(org, "COURSE_DESC")).containsExactly("Ali", "Bora", "Deniz", "Can");
+        // With a course filter only that course counts, so the names decide.
+        assertThat(sorted(org, "COURSE_DESC&courseId=" + c1)).containsExactly("Ali", "Bora");
+        assertThat(sorted(org, "COURSE_ASC&size=2&page=1")).containsExactly("Ali", "Can");
+        // An ended enrolment does not count.
+        jdbc.update("update course_enrolment set end_date = current_date where course_id = ?::uuid", c2);
+        assertThat(sorted(org, "COURSE_ASC")).containsExactly("Ali", "Bora", "Can", "Deniz");
+    }
+
+    private Map<String, Object> aged(String first, int years, String... courseIds) {
+        Map<String, Object> m = childStudent(first, "Veli");
+        m.put("birthDate", birthYearsAgo(years));
+        m.put("courseIds", List.of(courseIds));
+        return m;
+    }
+
+    private List<String> sorted(Org org, String sort) throws Exception {
+        return JsonPath.read(ok(call(org.owner(), "GET", studentsUrl(org) + "?sort=" + sort, null), 200), "$.items[*].firstName");
+    }
+
+    @Test
     void anAdminAndAForeignManagerCannotUseTheStudentRoutesAndTheLogHoldsNoNames() throws Exception {
         Org org = org();
         Org other = org();

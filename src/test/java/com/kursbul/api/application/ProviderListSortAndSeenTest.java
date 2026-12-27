@@ -55,6 +55,13 @@ class ProviderListSortAndSeenTest extends ApplicationTestBase {
         // No sort: newest first, as before.
         assertThat(values(json(org.staff(), url, 200), "$.items[*].name")).isEqualTo(created.reversed());
         assertInvalidSort(org.staff(), url);
+        // The name search folds Turkish letters, takes % literally and works together with the sort and the status.
+        String first = asc.get(0);
+        String needle = com.kursbul.api.util.Text.fold(first).split(" ")[0];
+        assertThat(values(json(org.staff(), url + "?q=" + needle, 200), "$.items[*].name")).contains(first);
+        assertThat(values(json(org.staff(), url + "?q=KURSU&sort=NAME_ASC", 200), "$.items[*].name")).isEqualTo(asc);
+        assertThat(values(json(org.staff(), url + "?q=%25", 200), "$.items[*].name")).isEmpty();
+        assertThat(values(json(org.staff(), url + "?q=kursu&status=ARCHIVED", 200), "$.items[*].name")).isEmpty();
     }
 
     // ---------------------------------------------------------------- applications
@@ -75,6 +82,12 @@ class ProviderListSortAndSeenTest extends ApplicationTestBase {
         // The course-level list takes the same values.
         assertThat(values(json(org.owner(), "/api/v1/providers/" + org.providerId() + "/courses/" + courseId + "/applications?sort=NAME_ASC", 200),
                 "$.items[*].applicantFirstName")).isEqualTo(NAME_ASC);
+        // q: a part of the first and last name together, Turkish letters folded; a wildcard is plain text.
+        assertThat(values(json(org.owner(), url + "?q=isik", 200), "$.items[*].applicantFirstName")).containsExactly("Işık");
+        assertThat(values(json(org.owner(), url + "?q=met den&sort=NAME_ASC", 200), "$.items[*].applicantFirstName")).containsExactly("Ahmet");
+        assertThat(values(json(org.owner(), url + "?q=%25", 200), "$.items[*].applicantFirstName")).isEmpty();
+        assertThat(values(json(org.owner(), "/api/v1/providers/" + org.providerId() + "/courses/" + courseId + "/applications?q=zey", 200),
+                "$.items[*].applicantFirstName")).containsExactly("Zeynep");
         // STATUS: SUBMITTED comes before IN_REVIEW.
         act(org.owner(), org, ids.get("Ahmet"), "review");
         List<String> byStatus = values(json(org.owner(), url + "?sort=STATUS", 200), "$.items[*].status");

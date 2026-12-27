@@ -7,6 +7,7 @@ import com.kursbul.api.dto.equipment.EquipmentCreateRequest;
 import com.kursbul.api.dto.equipment.EquipmentHistoryEntry;
 import com.kursbul.api.dto.equipment.EquipmentIncreaseRequest;
 import com.kursbul.api.dto.equipment.EquipmentItemResponse;
+import com.kursbul.api.dto.equipment.EquipmentListSort;
 import com.kursbul.api.dto.equipment.EquipmentUpdateRequest;
 import com.kursbul.api.service.equipment.EquipmentService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -48,13 +49,14 @@ public class EquipmentController {
         this.equipment = equipment;
     }
 
-    @Operation(summary = "The equipment types with totalQuantity (Toplam), outQuantity (Öğrencilerde) and availableQuantity (Depoda), by name. q = name search (Turkish-aware); page, size up to 200")
+    @Operation(summary = "The equipment types with totalQuantity (Toplam), outQuantity (Öğrencilerde) and availableQuantity (Depoda). q = name search (Turkish-aware); sort NAME_ASC (default) / NAME_DESC / TOTAL_ASC / TOTAL_DESC, else 400; page, size up to 200")
     @GetMapping
     @PreAuthorize(MEMBER)
     public PageResponse<EquipmentItemResponse> list(@PathVariable UUID providerId, @RequestParam(required = false) @Size(max = 100) String q,
+                                                    @RequestParam(required = false) EquipmentListSort sort,
                                                     @RequestParam(defaultValue = "0") @Min(0) int page,
                                                     @RequestParam(defaultValue = "50") @Min(1) @Max(200) int size) {
-        return equipment.list(providerId, q, page, size);
+        return equipment.list(providerId, q, sort, page, size);
     }
 
     @Operation(summary = "\"Malzeme ekle\": a new type with its first quantity. 409 EQUIPMENT_ALREADY_EXISTS (details.existing = id, name, totalQuantity of the existing item: offer \"Adet artır\"). Needs EQUIPMENT")

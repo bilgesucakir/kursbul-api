@@ -885,17 +885,18 @@ class DuesApiTest extends DuesTestBase {
 
         try (Workbook wb = book(r)) {
             Sheet sheet = wb.getSheet("Aidat");
-            assertThat(texts(sheet.getRow(0))).containsExactly("Dönem", "Öğrenci", "Kurs", "Tutar", "Farklı tutar", "Ödeme tarihi", "Not", "Durum", "İptal nedeni");
+            assertThat(texts(sheet.getRow(0))).containsExactly("Dönem", "Öğrenci", "Kurs", "Tutar", "Farklı tutar", "Ödeme tarihi", "Ödeme durumu", "Not", "Durum", "İptal nedeni");
             // By payment date, then period, then name: 2 Nov: Ali (cancelled), Çağla, Zeynep; 10 Nov: the hostile name.
             assertThat(sheet.getLastRowNum()).isEqualTo(4);
-            assertThat(texts(sheet.getRow(1))).containsExactly("Ekim 2026", "Ali Veli", nameB, "200.00 ₺", "Hayır", "02.11.2026", null, "İptal edildi", "yanlış kayıt");
-            assertThat(texts(sheet.getRow(2))).containsExactly("Ekim 2026", "Çağla Kaya", nameA, "90.00 ₺", "Evet", "02.11.2026", "'=1+1", "Kayıtlı");
-            assertThat(texts(sheet.getRow(3))).containsExactly("Ekim 2026", "Zeynep Demir", nameA, "100.00 ₺", "Hayır", "02.11.2026", null, "Kayıtlı");
+            assertThat(texts(sheet.getRow(1))).containsExactly("Ekim 2026", "Ali Veli", nameB, "200.00 ₺", "Hayır", "02.11.2026", "Geç", null, "İptal edildi", "yanlış kayıt");
+            assertThat(texts(sheet.getRow(2))).containsExactly("Ekim 2026", "Çağla Kaya", nameA, "90.00 ₺", "Evet", "02.11.2026", "Geç", "'=1+1", "Ödendi");
+            assertThat(texts(sheet.getRow(3))).containsExactly("Ekim 2026", "Zeynep Demir", nameA, "100.00 ₺", "Hayır", "02.11.2026", "Geç", null, "Ödendi");
             assertThat(texts(sheet.getRow(4)).get(1)).startsWith("'=HYPERLINK");
             assertThat(texts(sheet.getRow(4)).get(0)).isEqualTo("Kasım 2026");
             assertThat(sheet.getRow(2).getCell(3).getCellType()).isEqualTo(CellType.NUMERIC);
             assertThat(sheet.getRow(2).getCell(3).getNumericCellValue()).isEqualTo(90.0);
             WorkbookAssertions.onlyOwnFormulas(r.getContentAsByteArray());
+            WorkbookAssertions.plainTables(wb, "Aidat", "Öğrenci ve ay");
             // The summary page: 90 + 100 + 100, 3 records, 7 of the 8 (student, course) pairs without a record for November, 1 different amount, 1 cancelled.
             Row numbers = wb.getSheet("Özet").getRow(6);
             double[] expected = {290, 3, 290 / 3.0, 7, 1, 1};

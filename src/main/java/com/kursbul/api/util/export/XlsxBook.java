@@ -23,6 +23,21 @@ public final class XlsxBook implements AutoCloseable {
         return summary;
     }
 
+    /**
+     * The file opens on its first list, the page "Özet" comes after the lists (before "Bilgi"). Every file but the statistics one (owner, 2026-12-27: plain
+     * tables one can filter; charts only in the statistics file).
+     */
+    public XlsxBook tablesFirst() {
+        for (String name : new String[]{"Özet", calc == null ? null : calc.sheet().getSheetName(), "Bilgi"}) {
+            if (name != null) {
+                book.setSheetOrder(name, book.getNumberOfSheets() - 1);
+            }
+        }
+        book.setActiveSheet(0);
+        book.setSelectedTab(0);
+        return this;
+    }
+
     public XlsxSheet sheet(String name) {
         return new XlsxSheet(book, name, styles);
     }

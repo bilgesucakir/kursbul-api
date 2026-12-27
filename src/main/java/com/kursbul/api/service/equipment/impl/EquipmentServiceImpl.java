@@ -10,6 +10,7 @@ import com.kursbul.api.dto.equipment.EquipmentExistingItem;
 import com.kursbul.api.dto.equipment.EquipmentHistoryEntry;
 import com.kursbul.api.dto.equipment.EquipmentIncreaseRequest;
 import com.kursbul.api.dto.equipment.EquipmentItemResponse;
+import com.kursbul.api.dto.equipment.EquipmentListSort;
 import com.kursbul.api.dto.equipment.EquipmentUpdateRequest;
 import com.kursbul.api.entity.equipment.EquipmentAdjustmentEntity;
 import com.kursbul.api.entity.equipment.EquipmentItemEntity;
@@ -88,14 +89,25 @@ public class EquipmentServiceImpl implements EquipmentService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<EquipmentItemResponse> list(UUID providerId, String q, int page, int size) {
+    public PageResponse<EquipmentItemResponse> list(UUID providerId, String q, EquipmentListSort sort, int page, int size) {
         access.load(providerId);
-        Pageable pageable = PageRequest.of(page, size, Sort.by(Sort.Order.asc("nameKey"), Sort.Order.asc("id")));
+        Pageable pageable = PageRequest.of(page, size, listOrder(sort));
         String key = q == null ? null : EquipmentRules.nameKey(q);
         Page<Object[]> result = key == null || key.isEmpty()
                 ? items.findWithOut(providerId, pageable)
                 : items.searchWithOut(providerId, "%" + escape(key) + "%", pageable);
         return PageResponse.of(result, row -> mapper.item((EquipmentItemEntity) row[0], ((Number) row[1]).longValue()));
+    }
+
+    /** The fixed whitelist; the id is the last tie breaker. */
+    private static Sort listOrder(EquipmentListSort sort) {
+        Sort byName = Sort.by(Sort.Order.asc("nameKey"), Sort.Order.asc("id"));
+        return switch (sort == null ? EquipmentListSort.NAME_ASC : sort) {
+            case NAME_ASC -> byName;
+            case NAME_DESC -> Sort.by(Sort.Order.desc("nameKey"), Sort.Order.desc("id"));
+            case TOTAL_ASC -> Sort.by(Sort.Order.asc("totalQuantity")).and(byName);
+            case TOTAL_DESC -> Sort.by(Sort.Order.desc("totalQuantity")).and(byName);
+        };
     }
 
     @Override

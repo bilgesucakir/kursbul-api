@@ -89,13 +89,14 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<ProviderApplicationSummaryResponse> list(UUID providerId, UUID courseId, ApplicationStatus status, Boolean unseen,
+    public PageResponse<ProviderApplicationSummaryResponse> list(UUID providerId, UUID courseId, ApplicationStatus status, Boolean unseen, String q,
                                                                   ApplicationListSort sort, int page, int size) {
         access.load(providerId);
         if (courseId != null) {
             findCourse(providerId, courseId); // a foreign course id is a 404, not an empty page
         }
-        Specification<ApplicationEntity> spec = (root, q, cb) -> {
+        String needle = Text.trimToNull(q) == null ? null : "%" + Text.escapeLike(Text.fold(Text.normalizeName(q))) + "%";
+        Specification<ApplicationEntity> spec = (root, query, cb) -> {
             List<Predicate> p = new ArrayList<>();
             p.add(cb.equal(root.get("course").get("provider").get("id"), providerId));
             if (courseId != null) {
@@ -107,8 +108,12 @@ public class ProviderApplicationServiceImpl implements ProviderApplicationServic
             if (Boolean.TRUE.equals(unseen)) {
                 p.add(cb.isNull(root.get("providerSeenAt")));
             }
-            if (SortSupport.isRowQuery(q)) {
-                q.orderBy(listOrder(sort, root, cb));
+            if (needle != null) {
+                Expression<String> name = cb.concat(cb.concat(root.<String>get("applicantFirstName"), " "), root.<String>get("applicantLastName"));
+                p.add(cb.like(SortSupport.fold(cb, name), needle, '\\'));
+            }
+            if (SortSupport.isRowQuery(query)) {
+                query.orderBy(listOrder(sort, root, cb));
             }
             return cb.and(p.toArray(new Predicate[0]));
         };

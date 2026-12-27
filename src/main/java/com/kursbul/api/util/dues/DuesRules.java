@@ -4,6 +4,7 @@ import static com.kursbul.api.util.application.ApplicationSupport.bad;
 
 import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.entity.course.enums.BillingPeriod;
+import com.kursbul.api.entity.dues.DuesPaymentEntity;
 import com.kursbul.api.entity.student.CourseEnrolmentEntity;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.util.StatsDays;
@@ -148,6 +149,37 @@ public final class DuesRules {
     }
 
     // ---------------------------------------------------------------- amounts
+
+    /**
+     * The last payment day the kurum set on the course: the last reminder day in the month of {@code periodStart} (MONTHLY, section 17) or the end of the
+     * payment dates (ONE_TIME, section 18). Null when nothing is set and for every other billing period.
+     */
+    public static LocalDate dueDay(CourseEntity course, BillingPeriod billing, LocalDate periodStart) {
+        if (billing == BillingPeriod.ONE_TIME) {
+            return course.getDuesWindowEnd();
+        }
+        Short lastDay = course.getDuesReminderEndDay();
+        if (billing != BillingPeriod.MONTHLY || lastDay == null || periodStart == null) {
+            return null;
+        }
+        return periodStart.withDayOfMonth(Math.min(lastDay, periodStart.lengthOfMonth()));
+    }
+
+    /**
+     * Paid late? After the last payment day the kurum set ({@link #dueDay}); without one after the period ended. A term has no known end and a one-time
+     * fee without payment dates no period, so for those it is not known: null. Always by the setting of today.
+     */
+    public static Boolean paidLate(DuesPaymentEntity d) {
+        BillingPeriod billing = d.getBillingPeriod();
+        LocalDate due = dueDay(d.getCourse(), billing, d.getPeriodStart());
+        if (due == null) {
+            if (billing == BillingPeriod.ONE_TIME || billing == BillingPeriod.PER_TERM) {
+                return null;
+            }
+            due = periodEnd(billing, d.getPeriodStart());
+        }
+        return d.getPaidOn().isAfter(due);
+    }
 
     /** True for a course that has a dues period: not free and with a billing period and a price. */
     public static boolean hasDues(CourseEntity c) {

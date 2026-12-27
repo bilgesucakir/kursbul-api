@@ -18,7 +18,7 @@ Writes need the entitlement `EQUIPMENT` (403 `PLAN_FEATURE_NOT_INCLUDED` without
 
 | Route | Answer |
 |---|---|
-| `GET /equipment?q=&page=&size=` | 200 `{items[], page, size, totalElements}`. Item: `id, name, note, totalQuantity, outQuantity, availableQuantity, version, createdAt, updatedAt`. `q` is a case-insensitive name search (`%` and `_` are literal). `size` at most 200. Sorted by name key. |
+| `GET /equipment?q=&sort=&page=&size=` | 200 `{items[], page, size, totalElements}`. Item: `id, name, note, totalQuantity, outQuantity, availableQuantity, version, createdAt, updatedAt`. `q` is a case-insensitive name search (`%` and `_` are literal). `size` at most 200. `sort` `NAME_ASC` (default, by name key) / `NAME_DESC` / `TOTAL_ASC` / `TOTAL_DESC` (else 400). |
 | `POST /equipment` `{name, quantity, note?}` | 201 item. `quantity` 0 to 1 000 000; above 0 writes a `PURCHASED` adjustment. A name that exists: 409 `EQUIPMENT_ALREADY_EXISTS` with `details.existing {id, name, totalQuantity}` |
 | `GET /equipment/{itemId}` | 200 item |
 | `PUT /equipment/{itemId}` `{version, name, note?}` | 200 item. Name and note only (the total never changes here). Stale `version`: 409 `STALE_VERSION`. A name of another item: 409 `EQUIPMENT_ALREADY_EXISTS` (with details). Changing only the letter case of its own name is fine |
@@ -30,6 +30,7 @@ Writes need the entitlement `EQUIPMENT` (403 `PLAN_FEATURE_NOT_INCLUDED` without
 | `POST /equipment/{itemId}/loans/course` `{courseId, quantity, returnable, givenOn?, expectedBackOn?, note?}` | 201 same answer. The same `quantity` to every student with an **open** enrolment in the course (at most 200) |
 | `POST /equipment/{itemId}/loans/{loanId}/return` `{quantity, condition, returnedOn?}` | 200 `{loan, item}`. `condition` is `SAGLAM`, `HASARLI` or `KAYIP`. Partial returns are allowed |
 | `GET /equipment/{itemId}/loans?status=ALL\|OPEN\|CLOSED&page=&size=` | 200 page of loans of one item |
+| `GET /equipment/loans?itemId=&q=&status=&overdueOnly=&sort=&page=&size=` | 200 page of the loans of the whole kurum (who holds what, how many, since when). `status` `OPEN` (default), `CLOSED`, `ALL`; `overdueOnly=true` wins over `status`; `q` is a part of the item or student name; `sort` `GIVEN_DESC` (default), `GIVEN_ASC`, `EXPECTED_ASC`, `EXPECTED_DESC` (no day: last), `ITEM_ASC`, `ITEM_DESC`, `STUDENT_ASC`, `STUDENT_DESC`, `QUANTITY_ASC`, `QUANTITY_DESC`, else 400; a foreign `itemId` is 404. Never gated |
 | `GET /equipment/overdue?page=&size=` | 200 page of open returnable loans whose `expectedBackOn` is before today (`overdue: true`) |
 | `GET /students/{studentId}/equipment?status=ALL\|OPEN\|CLOSED&page=&size=` | 200 `{heldNowQuantity, loans: {items[], ...}}`: what the student holds now and held before |
 | `GET /equipment/export?acknowledgeKvkk=true` | 200 `.xlsx`, see section 6 |

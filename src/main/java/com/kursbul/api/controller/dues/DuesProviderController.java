@@ -1,14 +1,18 @@
 package com.kursbul.api.controller.dues;
 
 import com.kursbul.api.dto.common.PageResponse;
+import com.kursbul.api.dto.dues.DuesRecordPageResponse;
 import com.kursbul.api.dto.dues.DuesRecordResponse;
-import com.kursbul.api.dto.dues.DuesStatusResponse;
+import com.kursbul.api.dto.dues.DuesRecordSort;
+import com.kursbul.api.dto.dues.DuesStatusPageResponse;
+import com.kursbul.api.dto.dues.DuesStatusSort;
 import com.kursbul.api.dto.dues.DuesTotalsResponse;
 import com.kursbul.api.service.dues.DuesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.time.LocalDate;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -44,14 +48,30 @@ public class DuesProviderController {
     }
 
     @Operation(summary = "The paid-until view: the active students with an open enrolment today in the courses that have aidat, each with the latest recorded period (lastPaidPeriodStart, paidUntil, lastPaidOn), "
-            + "the period of today and `overdue` = the period of today is not recorded (null for per-term and per-session courses). Optional courseId, overdueOnly=true; sorted by course and name; page, size up to 100. Never gated")
+            + "the period of today and `overdue` = the period of today is not recorded (per-term: nothing recorded for the enrolment; null for per-session courses), `dueOn` = the last payment day the kurum set and `late`, plus overdueStudentCount and overdueAmount over every match. Optional courseId, q (name, up to 100 characters), overdueOnly=true; sort COURSE_ASC (default) / COURSE_DESC / NAME_ASC / NAME_DESC / PAID_UNTIL_ASC / PAID_UNTIL_DESC / AMOUNT_ASC / AMOUNT_DESC, else 400; page, size up to 100. Never gated")
     @GetMapping("/dues/status")
     @PreAuthorize(MEMBER)
-    public PageResponse<DuesStatusResponse> status(@PathVariable UUID providerId, @RequestParam(required = false) UUID courseId,
+    public DuesStatusPageResponse status(@PathVariable UUID providerId, @RequestParam(required = false) UUID courseId,
+                                                   @RequestParam(required = false) @Size(max = 100) String q,
                                                    @RequestParam(defaultValue = "false") boolean overdueOnly,
+                                                   @RequestParam(required = false) DuesStatusSort sort,
                                                    @RequestParam(defaultValue = "0") @Min(0) int page,
                                                    @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return dues.status(providerId, courseId, overdueOnly, page, size);
+        return dues.status(providerId, courseId, q, overdueOnly, sort, page, size);
+    }
+
+    @Operation(summary = "The recorded payments of the provider, one row per record (cancelled ones excluded), with totalAmount over every match. Optional courseId, q (student name, up to 100 characters) and the payment date, "
+            + "from and to (both included, each optional; 400 INVALID_PERIOD when from is after to); sort PAID_ON_DESC (default) / PAID_ON_ASC / AMOUNT_ASC / AMOUNT_DESC / NAME_ASC / NAME_DESC, else 400; page, size up to 100. Never gated")
+    @GetMapping("/dues/records")
+    @PreAuthorize(MEMBER)
+    public DuesRecordPageResponse records(@PathVariable UUID providerId, @RequestParam(required = false) UUID courseId,
+                                          @RequestParam(required = false) @Size(max = 100) String q,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate from,
+                                          @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate to,
+                                          @RequestParam(required = false) DuesRecordSort sort,
+                                          @RequestParam(defaultValue = "0") @Min(0) int page,
+                                          @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return dues.records(providerId, courseId, q, from, to, sort, page, size);
     }
 
     @Operation(summary = "Count and sum of the RECORDED records paid between from and to (default: this year until today; at most 1830 days), per billing period and period start, cancelled records excluded, plus the same totals per course in `courses`. Optional courseId")

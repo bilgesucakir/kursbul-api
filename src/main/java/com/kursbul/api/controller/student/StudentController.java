@@ -54,7 +54,7 @@ public class StudentController {
         this.students = students;
     }
 
-    @Operation(summary = "The students of the provider (filters courseId = open enrolment in that course, status, source, appliedViaApp, q = name search; sort NAME_ASC (default) / NAME_DESC / NEWEST, else 400; page, size up to 100). Each row holds the open courses")
+    @Operation(summary = "The students of the provider (filters courseId = open enrolment in that course, status, source, appliedViaApp, q = name search; sort NAME_ASC (default) / NAME_DESC / NEWEST / AGE_ASC / AGE_DESC / COURSE_ASC / COURSE_DESC, else 400; page, size up to 100). Each row holds the open courses")
     @GetMapping
     @PreAuthorize(MEMBER)
     public PageResponse<StudentSummaryResponse> list(@PathVariable UUID providerId,

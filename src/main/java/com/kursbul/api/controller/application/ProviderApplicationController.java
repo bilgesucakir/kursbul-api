@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.http.MediaType;
 import org.springframework.security.access.prepost.PreAuthorize;
@@ -44,29 +45,31 @@ public class ProviderApplicationController {
         this.applications = applications;
     }
 
-    @Operation(summary = "The applications to all courses of the provider (filters courseId, status, unseen; sort NEWEST (default) / OLDEST / NAME_ASC / NAME_DESC / STATUS, else 400; page, size up to 100)")
+    @Operation(summary = "The applications to all courses of the provider (filters courseId, status, unseen, q = part of the applicant's name, up to 100 characters; sort NEWEST (default) / OLDEST / NAME_ASC / NAME_DESC / STATUS, else 400; page, size up to 100)")
     @GetMapping("/applications")
     @PreAuthorize(MEMBER)
     public PageResponse<ProviderApplicationSummaryResponse> list(@PathVariable UUID providerId,
                                                          @RequestParam(required = false) UUID courseId,
                                                          @RequestParam(required = false) ApplicationStatus status,
                                                          @RequestParam(required = false) Boolean unseen,
+                                                         @RequestParam(required = false) @Size(max = 100) String q,
                                                          @RequestParam(required = false) ApplicationListSort sort,
                                                          @RequestParam(defaultValue = "0") @Min(0) int page,
                                                          @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return applications.list(providerId, courseId, status, unseen, sort, page, size);
+        return applications.list(providerId, courseId, status, unseen, q, sort, page, size);
     }
 
-    @Operation(summary = "The applications to one course (filters status, unseen; the same sort values)")
+    @Operation(summary = "The applications to one course (filters status, unseen, q; the same sort values)")
     @GetMapping("/courses/{courseId}/applications")
     @PreAuthorize(MEMBER)
     public PageResponse<ProviderApplicationSummaryResponse> listOfCourse(@PathVariable UUID providerId, @PathVariable UUID courseId,
                                                                  @RequestParam(required = false) ApplicationStatus status,
                                                                  @RequestParam(required = false) Boolean unseen,
+                                                                 @RequestParam(required = false) @Size(max = 100) String q,
                                                                  @RequestParam(required = false) ApplicationListSort sort,
                                                                  @RequestParam(defaultValue = "0") @Min(0) int page,
                                                                  @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return applications.list(providerId, courseId, status, unseen, sort, page, size);
+        return applications.list(providerId, courseId, status, unseen, q, sort, page, size);
     }
 
     @Operation(summary = "One application with the full form data (health data decrypted here)")

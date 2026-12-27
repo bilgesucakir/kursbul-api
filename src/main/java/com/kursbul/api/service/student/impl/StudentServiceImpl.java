@@ -43,6 +43,7 @@ import com.kursbul.api.util.student.StudentRules;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
 import jakarta.persistence.criteria.Expression;
 import jakarta.persistence.criteria.Order;
 import jakarta.persistence.criteria.Path;
@@ -169,14 +170,14 @@ public class StudentServiceImpl implements StudentService {
                 p.add(cb.like(SortSupport.fold(cb, full), needle, '\\'));
             }
             if (ordered && SortSupport.isRowQuery(query)) {
-                query.orderBy(listOrder(sort, root, cb));
+                query.orderBy(listOrder(sort, courseId, root, query, cb));
             }
             return cb.and(p.toArray(new Predicate[0]));
         };
     }
 
     /** The fixed whitelist; the last orders are tie breakers so a page never repeats or skips a row. */
-    private static List<Order> listOrder(StudentListSort sort, Root<StudentEntity> root, CriteriaBuilder cb) {
+    private static List<Order> listOrder(StudentListSort sort, UUID courseId, Root<StudentEntity> root, CriteriaQuery<?> query, CriteriaBuilder cb) {
         StudentListSort s = sort == null ? StudentListSort.NAME_ASC : sort;
         Path<String> first = root.get("firstName");
         Path<String> last = root.get("lastName");
@@ -186,7 +187,33 @@ public class StudentServiceImpl implements StudentService {
             case NAME_DESC -> List.of(cb.desc(SortSupport.fold(cb, first)), cb.desc(SortSupport.fold(cb, last)), cb.desc(first), cb.desc(last),
                     cb.desc(root.get("id")));
             case NEWEST -> List.of(cb.desc(root.get("createdAt")), cb.desc(root.get("id")));
+            // A later birth date is a lower age.
+            case AGE_ASC -> thenByName(List.of(cb.desc(root.get("birthDate"))), root, cb);
+            case AGE_DESC -> thenByName(List.of(cb.asc(root.get("birthDate"))), root, cb);
+            case COURSE_ASC, COURSE_DESC -> thenByName(List.of(
+                    cb.asc(cb.<Integer>selectCase().when(cb.isNull(openCourseName(courseId, root, query, cb)), 1).otherwise(0)),
+                    SortSupport.order(cb, openCourseName(courseId, root, query, cb), s == StudentListSort.COURSE_ASC)), root, cb);
         };
+    }
+
+    private static List<Order> thenByName(List<Order> main, Root<StudentEntity> root, CriteriaBuilder cb) {
+        List<Order> orders = new ArrayList<>(main);
+        orders.addAll(List.of(cb.asc(SortSupport.fold(cb, root.get("firstName"))), cb.asc(SortSupport.fold(cb, root.get("lastName"))), cb.asc(root.get("id"))));
+        return orders;
+    }
+
+    /**
+     * One course name per student for the sort: the first by name of the open enrolments (only {@code courseId} when the list is filtered by it),
+     * null when there is none. A subquery and not a join, so a student with several courses is still one row.
+     */
+    private static Subquery<String> openCourseName(UUID courseId, Root<StudentEntity> root, CriteriaQuery<?> query, CriteriaBuilder cb) {
+        Subquery<String> name = query.subquery(String.class);
+        Root<CourseEnrolmentEntity> e = name.from(CourseEnrolmentEntity.class);
+        List<Predicate> where = new ArrayList<>(List.of(cb.equal(e.get("student"), root), cb.isNull(e.get("endDate"))));
+        if (courseId != null) {
+            where.add(cb.equal(e.get("course").get("id"), courseId));
+        }
+        return name.select(cb.least(SortSupport.fold(cb, e.get("course").get("name")))).where(where.toArray(new Predicate[0]));
     }
 
     @Override

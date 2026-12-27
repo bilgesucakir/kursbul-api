@@ -154,6 +154,12 @@ class EquipmentApiTest extends EquipmentTestBase {
         assertThat(list(ok(call(org.owner(), "GET", base(org) + "?q=to", null), 200), "$.items[*].id")).containsExactly(ball);
         assertThat(list(ok(call(org.owner(), "GET", base(org) + "?q=%25", null), 200), "$.items[*].id")).isEmpty(); // a percent sign is literal
         assertThat(code(call(org.owner(), "GET", base(org) + "?size=201", null), 400)).isEqualTo("VALIDATION_FAILED");
+
+        create(org.owner(), org, "Yelek", 12);
+        assertThat(list(ok(call(org.owner(), "GET", base(org) + "?sort=NAME_DESC", null), 200), "$.items[*].name")).containsExactly("Yelek", "Top", "Antrenman çantası");
+        assertThat(list(ok(call(org.owner(), "GET", base(org) + "?sort=TOTAL_ASC", null), 200), "$.items[*].name")).containsExactly("Top", "Yelek", "Antrenman çantası");
+        assertThat(list(ok(call(org.owner(), "GET", base(org) + "?sort=TOTAL_DESC&q=e", null), 200), "$.items[*].name")).containsExactly("Antrenman çantası", "Yelek");
+        assertThat(code(call(org.owner(), "GET", base(org) + "?sort=PRICE", null), 400)).isEqualTo("INVALID_REQUEST");
     }
 
     @Test
@@ -458,6 +464,23 @@ class EquipmentApiTest extends EquipmentTestBase {
         ok(takeBack(org.owner(), org, id, lateLoan, 2, "SAGLAM"), 200);
         assertThat(list(ok(call(org.owner(), "GET", base(org) + "/overdue", null), 200), "$.items")).isEmpty();
 
+        // the loans of the whole kurum: who holds what (default: held now)
+        String all = ok(call(org.staff(), "GET", base(org) + "/loans", null), 200);
+        assertThat(list(all, "$.items[*].status")).isNotEmpty().allMatch("OPEN"::equals);
+        assertThat(list(all, "$.items[*].firstName")).containsExactlyInAnyOrder("Ali", "Ece");
+        assertThat(list(ok(call(org.owner(), "GET", base(org) + "/loans?sort=STUDENT_DESC", null), 200), "$.items[*].firstName")).containsExactly("Ece", "Ali");
+        assertThat(read(ok(call(org.owner(), "GET", base(org) + "/loans?sort=GIVEN_ASC", null), 200), "$.items[0].firstName")).isEqualTo("Ece");
+        assertThat(list(ok(call(org.owner(), "GET", base(org) + "/loans?q=TOP", null), 200), "$.items[*].firstName")).containsExactly("Ece");
+        assertThat(list(ok(call(org.owner(), "GET", base(org) + "/loans?q=ali", null), 200), "$.items[*].firstName")).containsExactly("Ali");
+        assertThat(list(ok(call(org.owner(), "GET", base(org) + "/loans?itemId=" + id, null), 200), "$.items[*].firstName")).containsExactly("Ali");
+        assertThat(num(ok(call(org.owner(), "GET", base(org) + "/loans?status=ALL&sort=EXPECTED_ASC", null), 200), "$.totalElements")).isGreaterThan(2);
+        assertThat(list(ok(call(org.owner(), "GET", base(org) + "/loans?overdueOnly=true", null), 200), "$.items")).isEmpty();
+        for (com.kursbul.api.dto.equipment.EquipmentLoanSort s : com.kursbul.api.dto.equipment.EquipmentLoanSort.values()) {
+            ok(call(org.owner(), "GET", base(org) + "/loans?sort=" + s, null), 200);
+        }
+        assertThat(code(call(org.owner(), "GET", base(org) + "/loans?sort=NOPE", null), 400)).isEqualTo("INVALID_REQUEST");
+        assertThat(code(call(org.owner(), "GET", base(org) + "/loans?itemId=" + java.util.UUID.randomUUID(), null), 404)).isEqualTo("EQUIPMENT_NOT_FOUND");
+
         // the loans of an item by status
         assertThat(list(ok(call(org.owner(), "GET", base(org) + "/" + id + "/loans?status=OPEN", null), 200), "$.items[*].firstName")).containsExactly("Ali");
         assertThat(list(ok(call(org.owner(), "GET", base(org) + "/" + id + "/loans?status=CLOSED", null), 200), "$.items[*].firstName")).containsExactly("Ece");
@@ -639,7 +662,7 @@ class EquipmentApiTest extends EquipmentTestBase {
         assertThat(r.getHeader("Content-Disposition")).startsWith("attachment").containsPattern("\"malzeme-\\d{2}-\\d{2}-\\d{4}\\.xlsx\"");
 
         try (Workbook wb = book(r.getContentAsByteArray())) {
-            Sheet held = wb.getSheet("Öğrencilerde");
+            Sheet held = wb.getSheet("Kimde ne var");
             assertThat(texts(held.getRow(0))).containsExactly("Malzeme tipi", "Öğrenci", "Adet", "Veriliş tarihi", "Beklenen iade tarihi", "Gecikti", "Not");
             assertThat(held.getLastRowNum()).isEqualTo(2);
             // by name key, then student name: both loans are of the bag
@@ -667,7 +690,7 @@ class EquipmentApiTest extends EquipmentTestBase {
             assertThat(byName.get("'=HYPERLINK(\"http://x\")")).startsWith("'=HYPERLINK(\"http://x\")", "4", "0", "4");
             assertThat(byName.get("Antrenman çantası")).startsWith("Antrenman çantası", "50", "5", "45");
             assertThat(wb.getSheet("Bilgi")).isNotNull();
-            Row numbers = wb.getSheetAt(0).getRow(4); // types, pieces, with students, in store, overdue
+            Row numbers = wb.getSheet("Özet").getRow(4); // types, pieces, with students, in store, overdue
             for (int i = 0; i < 5; i++) {
                 assertThat(numbers.getCell(i).getNumericCellValue()).isEqualTo(new double[] {2, 54, 5, 49, 2}[i]);
             }
@@ -675,6 +698,7 @@ class EquipmentApiTest extends EquipmentTestBase {
             assertThat(lateLoans.getLastRowNum()).isEqualTo(1);
             assertThat(texts(lateLoans.getRow(1)).subList(0, 3)).containsExactly("Ece Yilmaz", "Antrenman çantası", "2");
             WorkbookAssertions.onlyOwnFormulas(r.getContentAsByteArray());
+            WorkbookAssertions.plainTables(wb, "Kimde ne var", "Stok", "Geciken iadeler");
         }
         assertThat(actions(org.providerId())).contains("EXPORT_EQUIPMENT");
         assertThat(jdbc.queryForObject("select details::text from activity_log where provider_id = ?::uuid and action = 'EXPORT_EQUIPMENT'", String.class,

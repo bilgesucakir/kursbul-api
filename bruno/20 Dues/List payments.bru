@@ -1,0 +1,31 @@
+meta {
+  name: List payments
+  type: http
+  seq: 16
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/dues/records
+  body: none
+  auth: inherit
+}
+
+params:query {
+  page: 0
+  size: 20
+  sort: PAID_ON_DESC
+  ~courseId: {{courseId}}
+  ~q: ada
+  ~from: 2026-12-01
+  ~to: 2026-12-31
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Read-only. The recorded payments of the kurum, one row per record (cancelled ones excluded), and totalAmount over every match. Optional courseId, q (student name), from and to (payment date, both included). sort: PAID_ON_DESC (default), PAID_ON_ASC, AMOUNT_ASC, AMOUNT_DESC, NAME_ASC, NAME_DESC. Never gated. Errors: 400 INVALID_PERIOD, INVALID_REQUEST; 404 COURSE_NOT_FOUND.
+}

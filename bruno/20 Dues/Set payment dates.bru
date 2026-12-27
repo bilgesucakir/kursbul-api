@@ -1,0 +1,25 @@
+meta {
+  name: Set payment dates
+  type: http
+  seq: 21
+}
+
+put {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/payment-window
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {"startDate":"2026-12-01","endDate":"2026-12-15"}
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Sets the days in which the one-time fee is expected, both included. After the last day an unpaid student is late and a payment is paidLate. Needs DUES. Errors: 400 DUES_WINDOW_ONE_TIME_ONLY, VALIDATION_FAILED, INVALID_REQUEST; 403 PLAN_FEATURE_NOT_INCLUDED; 404 COURSE_NOT_FOUND.
+}

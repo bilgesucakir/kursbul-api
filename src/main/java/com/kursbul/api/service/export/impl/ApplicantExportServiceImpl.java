@@ -27,8 +27,6 @@ import com.kursbul.api.util.export.ExportSupport;
 import com.kursbul.api.util.export.XlsxBook;
 import com.kursbul.api.util.export.XlsxCalc;
 import com.kursbul.api.util.export.XlsxCalc.When;
-import com.kursbul.api.util.export.XlsxChart;
-import com.kursbul.api.util.export.XlsxChart.Series;
 import com.kursbul.api.util.export.XlsxFormula;
 import com.kursbul.api.util.export.XlsxFormula.Ref;
 import com.kursbul.api.util.export.XlsxSheet;
@@ -125,7 +123,7 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
                     .text("Sağlık bilgileri (boy, kilo, özel destek ihtiyacı) dışa aktarılmaz.")
                     .row("Durumlar", String.join(", ", wanted.stream().map(ExportLabels::status).toList()))
                     .finish();
-            byte[] bytes = book.bytes();
+            byte[] bytes = book.tablesFirst().bytes();
 
             // Names, numbers and flags only: nothing of what is in the file (doc 11).
             Map<String, Object> details = new LinkedHashMap<>();
@@ -217,7 +215,7 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
         int box = page.next();
         When month = page.filter(calc, 0, "Ay seçin", "Tüm aylar", months.stream().map(DuesRules::monthName).toList());
         if (month != null) {
-            page.filterHint(box, "Sarı kutudan seçin; bu sayfadaki sayılar ve grafik değişir.").skip(1);
+            page.filterHint(box, "Sarı kutudan seçin; bu sayfadaki sayılar değişir.").skip(1);
         }
         int numbers = page.next() + 1;
         List<Integer> waiting = new ArrayList<>();
@@ -238,15 +236,11 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
             page.note("Bu kursta başvuru yok.");
             return;
         }
-        int top = page.next();
         breakdown(page, calc, "Duruma göre", "Durum", statuses.stream().map(ExportLabels::status).toList(), 1, month);
         breakdown(page, calc, education ? "Yaşa ve sınıfa göre" : "Yaşa göre", education ? "Yaş / Sınıf" : "Yaş", groups.stream().map(Group::label).toList(), 2, month);
         if (sports) {
             breakdown(page, calc, "Cinsiyete göre", "Cinsiyet", genders.stream().map(ExportLabels::gender).toList(), 3, month);
         }
-        page.chart(new XlsxChart("Duruma göre başvurular", true, false, false, top + 2, top + 1 + statuses.size(), List.of(new Series("Başvuru", 1, XlsxChart.BLUE)),
-                        statuses.stream().mapToLong(s -> rows.stream().filter(a -> a.getStatus() == s).count()).max().orElse(0)),
-                3, top, 8, Math.max(page.next() - 1, top + 15));
     }
 
     private static void breakdown(XlsxSummary page, XlsxCalc calc, String title, String first, List<String> names, int key, When month) {
@@ -256,7 +250,7 @@ public class ApplicantExportServiceImpl implements ApplicantExportService {
         for (int i = 0; i < names.size(); i++) {
             rows.add(new Object[]{names.get(i), calc.sum(0, When.is(key, i + 1), month), XlsxFormula.shareOfSum(new Ref(top + i, 1), new Ref(top, 1), new Ref(last, 1))});
         }
-        page.table(title, List.of(first, "Başvuru", "Pay"), List.of(Format.INT, Format.PERCENT), rows, null).bars(top, last, 2);
+        page.table(title, List.of(first, "Başvuru", "Pay"), List.of(Format.INT, Format.PERCENT), rows, null);
     }
 
     private static LocalDate day(Instant at) {

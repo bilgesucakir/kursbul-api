@@ -13,6 +13,7 @@ get {
 params:query {
   ~courseId: {{courseId}}
   ~status: SUBMITTED
+  ~q: ays
   page: 0
   size: 20
 }
@@ -31,6 +32,6 @@ tests {
 }
 
 docs {
-  The provider's inbox: applications to all of its courses, newest first (OWNER and STAFF; use the local-provider environment and run "06 Providers / Get my account's provider" first for providerId). Filters: courseId (another provider's course id is 404), status. Stores the first row's id and version as applicationId and applicationVersion.
+  The provider's inbox: applications to all of its courses, newest first (OWNER and STAFF; use the local-provider environment and run "06 Providers / Get my account's provider" first for providerId). Filters: courseId (another provider's course id is 404), status, q (part of the applicant's name). Stores the first row's id and version as applicationId and applicationVersion.
   Rows have no health data, no phone numbers and no account data.
 }

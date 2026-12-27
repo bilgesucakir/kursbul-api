@@ -1,0 +1,25 @@
+meta {
+  name: Students with their periods
+  type: http
+  seq: 19
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/students
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~period: 2026-10-01
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Every student of the course with their own periods and which are paid (doc 33 section 8c). period is used by PER_TERM and PER_SESSION courses only. Never gated.
+}

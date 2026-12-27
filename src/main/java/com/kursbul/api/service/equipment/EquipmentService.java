@@ -7,6 +7,7 @@ import com.kursbul.api.dto.equipment.EquipmentCreateRequest;
 import com.kursbul.api.dto.equipment.EquipmentHistoryEntry;
 import com.kursbul.api.dto.equipment.EquipmentIncreaseRequest;
 import com.kursbul.api.dto.equipment.EquipmentItemResponse;
+import com.kursbul.api.dto.equipment.EquipmentListSort;
 import com.kursbul.api.dto.equipment.EquipmentUpdateRequest;
 import java.util.UUID;
 
@@ -17,7 +18,7 @@ import java.util.UUID;
 public interface EquipmentService {
 
     /** The items with total, out and available, by name; {@code q} is a name search (Turkish-aware). */
-    PageResponse<EquipmentItemResponse> list(UUID providerId, String q, int page, int size);
+    PageResponse<EquipmentItemResponse> list(UUID providerId, String q, EquipmentListSort sort, int page, int size);
 
     EquipmentItemResponse get(UUID providerId, UUID itemId);
 

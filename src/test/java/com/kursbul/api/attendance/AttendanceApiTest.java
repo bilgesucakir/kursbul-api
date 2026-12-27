@@ -442,7 +442,7 @@ class AttendanceApiTest extends AttendanceTestBase {
             assertThat(wb.getSheet("Bilgi")).isNotNull();
             // The summary page: 3 lessons, 9 marks of which 4 "there"; every student has a row, and the grid a column per lesson.
             Sheet summary = wb.getSheet("Özet");
-            assertThat(wb.getSheetIndex(summary)).isZero();
+            WorkbookAssertions.plainTables(wb, "Öğrenciler", "Yoklama");
             Row numbers = summary.getRow(4); // one course and one month: no filter boxes
             assertThat(numbers.getCell(0).getNumericCellValue()).isEqualTo(3);
             assertThat(numbers.getCell(1).getNumericCellValue()).isEqualTo(4 / 9.0);

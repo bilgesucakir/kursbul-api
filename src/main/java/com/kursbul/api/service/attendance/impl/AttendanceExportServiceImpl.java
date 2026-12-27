@@ -29,8 +29,6 @@ import com.kursbul.api.util.export.ExportSupport;
 import com.kursbul.api.util.export.XlsxBook;
 import com.kursbul.api.util.export.XlsxCalc;
 import com.kursbul.api.util.export.XlsxCalc.When;
-import com.kursbul.api.util.export.XlsxChart;
-import com.kursbul.api.util.export.XlsxChart.Series;
 import com.kursbul.api.util.export.XlsxFormula;
 import com.kursbul.api.util.export.XlsxFormula.Ref;
 import com.kursbul.api.util.export.XlsxSheet;
@@ -59,7 +57,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The yoklama Excel for a date range (doc 32, doc 24 sections 4a and 10): the page "Özet" with filters and charts, "Öğrenciler" (the rate of every
+ * The yoklama Excel for a date range (doc 32, doc 24 sections 4a and 10): "Öğrenciler" (the rate of every
  * student), "Çizelge" (a grid to print) and the list "Yoklama", one row per student per yoklama, sorted by date-time and then name.
  * Texts go through {@link XlsxSheet} (string cells, formula-injection guard); dates and times are on the Turkish clock.
  */
@@ -164,7 +162,7 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
                     .row("Satır sayısı", rowCount)
                     .text("Saatler Türkiye saatidir (Europe/Istanbul).")
                     .finish();
-            byte[] bytes = book.bytes();
+            byte[] bytes = book.tablesFirst().bytes();
 
             // Dates and counts only: nothing of what is in the file (doc 11).
             Map<String, Object> details = new LinkedHashMap<>();
@@ -245,18 +243,18 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
             lines.add(sorted);
         }
         calc.write();
-        summary(summary.banner("Yoklama özeti", subtitle), calc, courseNames, months, bySession.values().stream().mapToLong(List::size).sum());
+        summary(summary.banner("Yoklama özeti", subtitle), calc, courseNames, months);
         students(book.sheet("Öğrenciler"), courseNames, lines);
         grid(book.sheet("Çizelge"), courseNames, courseSessions, lines);
         list(book.sheet("Yoklama"), withCourseColumn, found, bySession);
     }
 
-    private static void summary(XlsxSummary page, XlsxCalc calc, List<String> courseNames, List<LocalDate> months, long marks) {
+    private static void summary(XlsxSummary page, XlsxCalc calc, List<String> courseNames, List<LocalDate> months) {
         int top = page.next();
         When course = page.filter(calc, 0, "Kurs seçin", "Tüm kurslar", courseNames);
         When month = page.filter(calc, 1, "Ay seçin", "Tüm aylar", months.stream().map(DuesRules::monthName).toList());
         if (page.next() > top) {
-            page.filterHint(top, "Sarı kutudan seçin; bu sayfadaki sayılar ve grafikler değişir.").skip(1);
+            page.filterHint(top, "Sarı kutudan seçin; bu sayfadaki sayılar değişir.").skip(1);
         }
         int numbers = page.next() + 1;
         page.cards(new Card("Yapılan ders", calc.sum(0, course, month), Format.INT),
@@ -268,19 +266,13 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
             page.note("Bu tarih aralığında yoklama yok.");
             return;
         }
-        int courseTop = breakdown(page, calc, "Kurslara göre", "Kurs", courseNames, 0, month);
-        int monthTop = breakdown(page, calc, "Aylara göre", "Ay", months.stream().map(DuesRules::monthName).toList(), 1, course);
-        page.note("%70 altı öğrenci bütün aylara bakar. Kimler olduğu Öğrenciler sayfasında kırmızı.").skip(1);
-        int at = page.next();
-        int shown = Math.min(courseNames.size(), XlsxSummary.CHART_ROWS);
-        page.chart(new XlsxChart("Kurslara göre katılım oranı", true, false, true, courseTop, courseTop + shown - 1,
-                List.of(new Series("Katılım oranı", 4, XlsxChart.BLUE)), 0), 0, at, 2, at + 15);
-        page.chart(new XlsxChart("Aylara göre katılım", false, true, false, monthTop, monthTop + months.size() - 1,
-                List.of(new Series("Geldi", 2, XlsxChart.BLUE), new Series("Gelmedi", 3, XlsxChart.PINK)), marks), 2, at, 9, at + 15);
+        breakdown(page, calc, "Kurslara göre", "Kurs", courseNames, 0, month);
+        breakdown(page, calc, "Aylara göre", "Ay", months.stream().map(DuesRules::monthName).toList(), 1, course);
+        page.note("%70 altı öğrenci bütün aylara bakar. Kimler olduğu Öğrenciler sayfasında kırmızı.");
     }
 
     /** Lessons, there, not there and the rate per course or per month; {@code other} is what the other filter box says. */
-    private static int breakdown(XlsxSummary page, XlsxCalc calc, String title, String first, List<String> names, int key, When other) {
+    private static void breakdown(XlsxSummary page, XlsxCalc calc, String title, String first, List<String> names, int key, When other) {
         int top = page.tableTop();
         List<Object[]> rows = new ArrayList<>();
         for (int i = 0; i < names.size(); i++) {
@@ -290,8 +282,6 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
                     XlsxFormula.share(here, here, new Ref(top + i, 3))});
         }
         page.table(title, List.of(first, "Yapılan ders", "Geldi", "Gelmedi", "Katılım oranı"), List.of(Format.INT, Format.INT, Format.INT, Format.PERCENT), rows, null);
-        page.bars(top, top + names.size() - 1, 4);
-        return top;
     }
 
     private static void students(XlsxSheet sheet, List<String> courseNames, List<List<Line>> lines) {

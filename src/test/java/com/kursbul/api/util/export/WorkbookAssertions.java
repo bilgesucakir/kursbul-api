@@ -26,6 +26,19 @@ public final class WorkbookAssertions {
     private WorkbookAssertions() {
     }
 
+    /** No chart anywhere, the first list opens first, and each named sheet is one Excel table with filter buttons. */
+    public static void plainTables(Workbook wb, String... lists) {
+        XSSFWorkbook book = (XSSFWorkbook) wb;
+        for (int i = 0; i < book.getNumberOfSheets(); i++) {
+            var drawing = book.getSheetAt(i).getDrawingPatriarch();
+            assertThat(drawing == null || drawing.getCharts().isEmpty()).as(book.getSheetName(i)).isTrue();
+        }
+        assertThat(book.getSheetName(book.getActiveSheetIndex())).isEqualTo(lists[0]);
+        for (String name : lists) {
+            assertThat(book.getSheet(name).getTables()).as(name).hasSize(1).allMatch(t -> t.getCTTable().isSetAutoFilter());
+        }
+    }
+
     /** Formulas are only on the pages "Özet" and "Hesap", are only our own ones, and none of them has an error as its result. */
     public static void onlyOwnFormulas(byte[] file) throws IOException {
         try (Workbook wb = new XSSFWorkbook(new ByteArrayInputStream(file))) {

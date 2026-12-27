@@ -47,6 +47,7 @@ import com.kursbul.api.service.provider.ProviderService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.SortSupport;
+import com.kursbul.api.util.Text;
 import com.kursbul.api.util.course.CourseRules;
 import com.kursbul.api.util.course.CourseRules.Normalized;
 import com.kursbul.api.util.provider.ProviderSupport;
@@ -142,9 +143,10 @@ public class CourseServiceImpl implements CourseService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<CourseSummaryResponse> list(UUID providerId, CourseStatus status, CourseType type, CourseListSort sort, int page, int size) {
+    public PageResponse<CourseSummaryResponse> list(UUID providerId, CourseStatus status, CourseType type, String q, CourseListSort sort, int page, int size) {
         access.load(providerId);
-        Specification<CourseEntity> spec = (root, q, cb) -> {
+        String needle = Text.trimToNull(q) == null ? null : "%" + Text.escapeLike(Text.fold(Text.normalizeName(q))) + "%";
+        Specification<CourseEntity> spec = (root, query, cb) -> {
             List<Predicate> p = new ArrayList<>();
             p.add(cb.equal(root.get("provider").get("id"), providerId));
             if (status != null) {
@@ -153,8 +155,11 @@ public class CourseServiceImpl implements CourseService {
             if (type != null) {
                 p.add(cb.equal(root.get("type"), type));
             }
-            if (SortSupport.isRowQuery(q)) {
-                q.orderBy(listOrder(sort, root, cb));
+            if (needle != null) {
+                p.add(cb.like(SortSupport.fold(cb, root.get("name")), needle, '\\'));
+            }
+            if (SortSupport.isRowQuery(query)) {
+                query.orderBy(listOrder(sort, root, cb));
             }
             return cb.and(p.toArray(new Predicate[0]));
         };
@@ -249,6 +254,7 @@ public class CourseServiceImpl implements CourseService {
 
         Map<String, Object> before = snapshot(c, subBranchIdsOf(c), disabilityTypesOf(c));
         boolean hadReminder = c.getDuesReminderStartDay() != null;
+        boolean hadWindow = c.getDuesWindowStart() != null;
         apply(c, n, refs);
         replaceSlots(c, n.slots());
         replaceFees(c, n.otherFees());
@@ -273,6 +279,10 @@ public class CourseServiceImpl implements CourseService {
                 ActivityActions.TARGET_COURSE, c.getId(), details);
         if (hadReminder && c.getDuesReminderStartDay() == null) {
             activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.DUES_REMINDER_CLEARED,
+                    ActivityActions.TARGET_COURSE, c.getId(), Map.of("reason", "BILLING_CHANGED"));
+        }
+        if (hadWindow && c.getDuesWindowStart() == null) {
+            activity.record(Caller.accountId(), access.actorRole(providerId), providerId, null, ActivityActions.DUES_WINDOW_CLEARED,
                     ActivityActions.TARGET_COURSE, c.getId(), Map.of("reason", "BILLING_CHANGED"));
         }
         if (!discountChanged.isEmpty()) {
@@ -554,6 +564,11 @@ public class CourseServiceImpl implements CourseService {
             // The payment reminder (doc 33 section 17) exists for a MONTHLY course with aidat only.
             c.setDuesReminderStartDay(null);
             c.setDuesReminderEndDay(null);
+        }
+        if (Boolean.TRUE.equals(n.free()) || n.billingPeriod() != com.kursbul.api.entity.course.enums.BillingPeriod.ONE_TIME) {
+            // The payment dates (doc 33 section 18) exist for a ONE_TIME course with a fee only.
+            c.setDuesWindowStart(null);
+            c.setDuesWindowEnd(null);
         }
         c.setPriceNotes(n.priceNotes());
         c.setDiscountType(n.discountType());

@@ -44,7 +44,7 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
  * accounts/{accountId}/courses        GET   (step 6: both users have an application, to P1's and P2's course)
  * students (M1, doc 30)  providers/{p}/students GET,POST . ?courseId= GET . /counts GET . /{student} GET,PUT,DELETE . /{student}/status POST . /{student}/enrolments POST . /{student}/enrolments/{enrolment}/end POST . /{student}/enrolments/{enrolment} PUT
  * attendance (M3, doc 32)  providers/{p}/courses/{course}/attendance/roster GET . /attendance GET,POST . /attendance/{session} GET,PUT,DELETE . /attendance/export GET . /attendance/summary GET . providers/{p}/students/{student}/attendance GET . providers/{p}/attendance/export GET
- * dues (M4, doc 33)  providers/{p}/courses/{course}/dues GET,POST . /dues/bulk POST . /dues/multi-period POST . /dues/{dues} GET,PUT . /dues/{dues}/cancel POST . /dues/export GET . providers/{p}/dues/export GET . /dues/totals GET . /dues/status GET . /dues/reminder GET,PUT,DELETE . /students/{student}/dues GET
+ * dues (M4, doc 33)  providers/{p}/courses/{course}/dues GET,POST . /dues/bulk POST . /dues/multi-period POST . /dues/students GET . /dues/{dues} GET,PUT . /dues/{dues}/cancel POST . /dues/export GET . providers/{p}/dues/export GET . /dues/totals GET . /dues/status GET . /dues/reminder GET,PUT,DELETE . /students/{student}/dues GET
  * equipment (M5 + M2, doc 34)  providers/{p}/equipment GET,POST . /{item} GET,PUT,DELETE . /{item}/increase,adjustments POST . /{item}/history GET . /{item}/loans GET,POST . /{item}/loans/course POST . /{item}/loans/{loan}/return POST . /overdue GET . /export GET . /import/template GET . /import/check POST (multipart) . /import/confirm POST . providers/{p}/students/{student}/equipment GET
  * course joins (M6, doc 31)  providers/{p}/courses/{course}/join-code GET,PUT . /join-code/renew POST . providers/{p}/course-joins GET . ?courseId= GET . /count GET (+ ?courseId=) . /{join} GET . /{join}/accept,reject POST .
  *                        accounts/{a}/course-joins POST,GET . /lookup POST . /{join} GET . /{join}/withdraw POST
@@ -1633,6 +1633,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("POST dues", "POST", d, "{\"studentId\":\"{student}\",\"period\":\"" + period + "\"}"),
                 new Route("POST dues bulk", "POST", d + "/bulk", "{\"studentIds\":[\"{student}\"],\"period\":\"" + period + "\"}"),
                 new Route("POST dues multi-period", "POST", d + "/multi-period", "{\"studentId\":\"{student}\",\"periods\":[\"" + period + "\"]}"),
+                new Route("GET dues students", "GET", d + "/students", null),
                 new Route("GET dues", "GET", d + "/{dues}", null, true),
                 new Route("PUT dues", "PUT", d + "/{dues}", "{\"version\":0,\"amount\":10.00,\"paidOn\":\"" + period + "\"}", true),
                 new Route("POST dues cancel", "POST", d + "/{dues}/cancel", "{\"version\":0,\"reason\":\"x\"}", true),
@@ -1640,6 +1641,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET dues export (provider)", "GET", "/api/v1/providers/{p}/dues/export?from=" + period + "&acknowledgeKvkk=true", null),
                 new Route("GET dues totals", "GET", "/api/v1/providers/{p}/dues/totals", null),
                 new Route("GET dues status", "GET", "/api/v1/providers/{p}/dues/status", null),
+                new Route("GET dues records", "GET", "/api/v1/providers/{p}/dues/records", null),
                 new Route("GET dues reminder", "GET", d + "/reminder", null),
                 new Route("PUT dues reminder", "PUT", d + "/reminder", "{\"startDay\":1,\"endDay\":5}"),
                 new Route("DELETE dues reminder", "DELETE", d + "/reminder", null),
@@ -1804,6 +1806,7 @@ class IdorMatrixTest extends ProviderTestBase {
                         "{\"courseId\":\"" + UUID.randomUUID() + "\",\"quantity\":1,\"returnable\":true}", true),
                 new Route("POST equipment return", "POST", e + "/{item}/loans/{loan}/return", "{\"quantity\":1,\"condition\":\"SAGLAM\"}", true),
                 new Route("GET equipment overdue", "GET", e + "/overdue", null),
+                new Route("GET equipment loans (kurum)", "GET", e + "/loans", null),
                 new Route("GET student equipment", "GET", "/api/v1/providers/{p}/students/{student}/equipment", null, true),
                 new Route("GET equipment export", "GET", e + "/export?acknowledgeKvkk=true", null),
                 new Route("GET equipment template", "GET", e + "/import/template", null),

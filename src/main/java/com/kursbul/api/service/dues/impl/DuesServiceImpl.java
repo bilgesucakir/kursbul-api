@@ -10,10 +10,16 @@ import com.kursbul.api.dto.dues.DuesCorrectRequest;
 import com.kursbul.api.dto.dues.DuesCourseResponse;
 import com.kursbul.api.dto.dues.DuesMultiPeriodRequest;
 import com.kursbul.api.dto.dues.DuesNotRecordedResponse;
+import com.kursbul.api.dto.dues.DuesRecordPageResponse;
 import com.kursbul.api.dto.dues.DuesRecordRequest;
 import com.kursbul.api.dto.dues.DuesRecordResponse;
+import com.kursbul.api.dto.dues.DuesRecordSort;
+import com.kursbul.api.dto.dues.DuesStatusPageResponse;
 import com.kursbul.api.dto.dues.DuesStatusResponse;
+import com.kursbul.api.dto.dues.DuesStatusSort;
+import com.kursbul.api.dto.dues.DuesStudentsResponse;
 import com.kursbul.api.dto.dues.DuesTotalsResponse;
+import com.kursbul.api.dto.dues.DuesWindowResponse;
 import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.entity.course.enums.BillingPeriod;
 import com.kursbul.api.entity.dues.DuesPaymentEntity;
@@ -36,11 +42,21 @@ import com.kursbul.api.service.dues.DuesService;
 import com.kursbul.api.service.membership.EntitlementService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.StatsDays;
+import com.kursbul.api.util.SortSupport;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.attendance.AttendanceRules;
 import com.kursbul.api.util.dues.DuesRules;
 import com.kursbul.api.util.dues.DuesRules.Window;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.criteria.CriteriaBuilder;
+import jakarta.persistence.criteria.CriteriaQuery;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.JoinType;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
+import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.time.Clock;
 import java.time.LocalDate;
@@ -60,6 +76,7 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -73,6 +90,9 @@ import org.springframework.transaction.annotation.Transactional;
 public class DuesServiceImpl implements DuesService {
 
     private static final String CURRENCY = "TRY";
+    /** The payment entry screen shows a student's periods this many months back and ahead (a whole year can be paid in advance). */
+    private static final int STUDENT_MONTHS_BACK = 24;
+    private static final int STUDENT_MONTHS_AHEAD = 11;
 
     private final DuesPaymentRepository payments;
     private final CourseEnrolmentRepository enrolments;
@@ -84,10 +104,11 @@ public class DuesServiceImpl implements DuesService {
     private final DuesMapper mapper;
     private final ActivityLogService activity;
     private final Clock clock;
+    private final EntityManager em;
 
     public DuesServiceImpl(DuesPaymentRepository payments, CourseEnrolmentRepository enrolments, StudentRepository students, CourseRepository courses,
                            AccountRepository accounts, ProviderAccess access, EntitlementService entitlements, DuesMapper mapper,
-                           ActivityLogService activity, Clock clock) {
+                           ActivityLogService activity, Clock clock, EntityManager em) {
         this.payments = payments;
         this.enrolments = enrolments;
         this.students = students;
@@ -98,6 +119,7 @@ public class DuesServiceImpl implements DuesService {
         this.mapper = mapper;
         this.activity = activity;
         this.clock = clock;
+        this.em = em;
     }
 
     // ---------------------------------------------------------------- reads (never gated)
@@ -156,6 +178,82 @@ public class DuesServiceImpl implements DuesService {
         BigDecimal total = counted.stream().map(DuesPaymentEntity::getAmount).reduce(BigDecimal.ZERO, BigDecimal::add);
         return new DuesCourseResponse(courseId, billing, course.getPriceAmount(), CURRENCY, reference, out, notRecorded, counted.size(), total, false,
                 mapper.reminder(course));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DuesStudentsResponse students(UUID providerId, UUID courseId, LocalDate period) {
+        access.load(providerId);
+        CourseEntity course = findCourse(providerId, courseId);
+        LocalDate today = today();
+        if (!DuesRules.hasDues(course)) {
+            return new DuesStudentsResponse(courseId, null, null, CURRENCY, today, true, mapper.reminder(course), DuesWindowResponse.of(course), List.of());
+        }
+        BillingPeriod billing = course.getBillingPeriod();
+        boolean calendar = billing == BillingPeriod.MONTHLY || billing == BillingPeriod.YEARLY;
+        LocalDate chosen = calendar || billing == BillingPeriod.ONE_TIME || period == null ? today : period;
+        DuesRules.checkPeriod(billing, chosen, today);
+        LocalDate month = today.withDayOfMonth(1);
+        LocalDate lo = calendar ? month.minusMonths(STUDENT_MONTHS_BACK) : chosen;
+        LocalDate hi = calendar ? month.plusMonths(STUDENT_MONTHS_AHEAD) : chosen;
+
+        Map<UUID, List<CourseEnrolmentEntity>> byStudent = new LinkedHashMap<>();
+        for (CourseEnrolmentEntity e : enrolments.findOverlapping(courseId, hi.with(TemporalAdjusters.lastDayOfMonth()), lo)) {
+            byStudent.computeIfAbsent(e.getStudent().getId(), k -> new ArrayList<>()).add(e);
+        }
+        Map<UUID, List<DuesPaymentEntity>> paid = payments.findAllOfCourse(courseId).stream()
+                .filter(d -> d.getStatus() == DuesStatus.RECORDED && d.getBillingPeriod() == billing)
+                .collect(Collectors.groupingBy(d -> d.getStudent().getId()));
+
+        List<DuesStudentsResponse.Student> out = new ArrayList<>();
+        for (List<CourseEnrolmentEntity> own : byStudent.values()) {
+            CourseEnrolmentEntity latest = own.stream().max(Comparator.comparing(CourseEnrolmentEntity::getStartDate)).orElseThrow();
+            StudentEntity s = latest.getStudent();
+            List<DuesStudentsResponse.Period> periods = periodsOf(billing, own, paid.getOrDefault(s.getId(), List.of()), lo, hi);
+            if (periods.isEmpty()) {
+                continue; // the first aidat period is further ahead than the screen looks
+            }
+            out.add(new DuesStudentsResponse.Student(s.getId(), s.getFirstName(), s.getLastName(), s.getStatus() == StudentStatus.PASSIVE,
+                    DuesRules.prefill(latest, course), latest.getPersonalAmount(), periods));
+        }
+        out.sort(Comparator.comparing((DuesStudentsResponse.Student r) -> Text.fold(r.firstName())).thenComparing(r -> Text.fold(r.lastName()))
+                .thenComparing(DuesStudentsResponse.Student::studentId));
+        return new DuesStudentsResponse(courseId, billing, course.getPriceAmount(), CURRENCY, today, false, mapper.reminder(course), DuesWindowResponse.of(course),
+                out);
+    }
+
+    /** The periods of one student, oldest first: every period an enrolment covers between {@code lo} and {@code hi}, and every record from {@code lo} on. */
+    private static List<DuesStudentsResponse.Period> periodsOf(BillingPeriod billing, List<CourseEnrolmentEntity> own, List<DuesPaymentEntity> paid,
+                                                               LocalDate lo, LocalDate hi) {
+        if (billing == BillingPeriod.ONE_TIME) {
+            return List.of(new DuesStudentsResponse.Period(null, null, paid.isEmpty() ? null : paidOf(paid.get(0))));
+        }
+        boolean calendar = billing == BillingPeriod.MONTHLY || billing == BillingPeriod.YEARLY;
+        java.util.TreeMap<LocalDate, DuesStudentsResponse.Period> found = new java.util.TreeMap<>();
+        for (DuesPaymentEntity d : paid) {
+            if (!calendar || !DuesRules.periodEnd(billing, d.getPeriodStart()).isBefore(lo)) {
+                found.put(d.getPeriodStart(), new DuesStudentsResponse.Period(d.getPeriodStart(), DuesRules.periodEnd(billing, d.getPeriodStart()), paidOf(d)));
+            }
+        }
+        for (CourseEnrolmentEntity e : own) {
+            for (LocalDate ref = lo; !ref.isAfter(hi); ref = ref.plusMonths(1)) {
+                Window w = DuesRules.windowOf(billing, ref, e);
+                if (w == null || !DuesRules.overlaps(e, w)) {
+                    continue;
+                }
+                // The rule of a new record: yearly periods may not overlap a recorded one.
+                boolean taken = found.values().stream().anyMatch(p -> p.start().equals(w.start())
+                        || p.paid() != null && !p.start().isAfter(w.end()) && !p.end().isBefore(w.start()));
+                if (!taken) {
+                    found.put(w.start(), new DuesStudentsResponse.Period(w.start(), w.end(), null));
+                }
+            }
+        }
+        return List.copyOf(found.values());
+    }
+
+    private static DuesStudentsResponse.Paid paidOf(DuesPaymentEntity d) {
+        return new DuesStudentsResponse.Paid(d.getId(), d.getAmount(), d.getPaidOn(), d.getPeriodLabel());
     }
 
     /**
@@ -233,16 +331,114 @@ public class DuesServiceImpl implements DuesService {
 
     @Override
     @Transactional(readOnly = true)
-    public PageResponse<DuesStatusResponse> status(UUID providerId, UUID courseId, boolean overdueOnly, int page, int size) {
+    public DuesRecordPageResponse records(UUID providerId, UUID courseId, String q, LocalDate from, LocalDate to, DuesRecordSort sort,
+                                          int page, int size) {
         access.load(providerId);
         if (courseId != null) {
             findCourse(providerId, courseId); // a foreign course id is a 404
         }
+        if (from != null && to != null && from.isAfter(to)) {
+            throw bad("INVALID_PERIOD", "from must not be after to.");
+        }
+        Specification<DuesPaymentEntity> spec = recordFilter(providerId, courseId, needle(q), from, to, sort);
+        Page<DuesPaymentEntity> result = payments.findAll(spec, PageRequest.of(page, size));
+        CriteriaBuilder cb = em.getCriteriaBuilder();
+        CriteriaQuery<BigDecimal> sum = cb.createQuery(BigDecimal.class);
+        Root<DuesPaymentEntity> d = sum.from(DuesPaymentEntity.class);
+        sum.select(cb.sum(d.<BigDecimal>get("amount"))).where(recordPredicates(d, cb, providerId, courseId, needle(q), from, to));
+        BigDecimal total = em.createQuery(sum).getSingleResult();
+        return new DuesRecordPageResponse(result.getContent().stream().map(mapper::record).toList(), page, size, result.getTotalElements(),
+                result.getTotalPages(), total == null ? BigDecimal.ZERO : total, CURRENCY);
+    }
+
+    /** The folded LIKE pattern of a name search; null when nothing is searched. */
+    private static String needle(String q) {
+        return Text.trimToNull(q) == null ? null : "%" + Text.escapeLike(Text.fold(Text.normalizeName(q))) + "%";
+    }
+
+    private static Specification<DuesPaymentEntity> recordFilter(UUID providerId, UUID courseId, String needle, LocalDate from, LocalDate to,
+                                                                 DuesRecordSort sort) {
+        return (root, query, cb) -> {
+            if (SortSupport.isRowQuery(query)) {
+                for (String name : List.of("student", "course", "recordedBy", "updatedBy", "cancelledBy")) {
+                    root.fetch(name, JoinType.LEFT); // the answer shows their names: one query, not one per row
+                }
+                query.orderBy(recordOrder(sort, root, cb));
+            }
+            return cb.and(recordPredicates(root, cb, providerId, courseId, needle, from, to));
+        };
+    }
+
+    private static Predicate[] recordPredicates(Root<DuesPaymentEntity> root, CriteriaBuilder cb, UUID providerId, UUID courseId, String needle,
+                                                LocalDate from, LocalDate to) {
+        List<Predicate> p = new ArrayList<>();
+        p.add(cb.equal(root.get("course").get("provider").get("id"), providerId));
+        p.add(cb.equal(root.get("status"), DuesStatus.RECORDED));
+        if (courseId != null) {
+            p.add(cb.equal(root.get("course").get("id"), courseId));
+        }
+        if (from != null) {
+            p.add(cb.greaterThanOrEqualTo(root.<LocalDate>get("paidOn"), from));
+        }
+        if (to != null) {
+            p.add(cb.lessThanOrEqualTo(root.<LocalDate>get("paidOn"), to));
+        }
+        if (needle != null) {
+            Path<Object> student = root.get("student");
+            Expression<String> full = cb.concat(cb.concat(student.<String>get("firstName"), " "), student.<String>get("lastName"));
+            p.add(cb.like(SortSupport.fold(cb, full), needle, '\\'));
+        }
+        return p.toArray(new Predicate[0]);
+    }
+
+    /** The fixed whitelist; the last orders are tie breakers so a page never repeats or skips a row. A one-time record has no period: last both ways. */
+    private static List<Order> recordOrder(DuesRecordSort sort, Root<DuesPaymentEntity> root, CriteriaBuilder cb) {
+        DuesRecordSort s = sort == null ? DuesRecordSort.PAID_ON_DESC : sort;
+        Path<Object> student = root.get("student");
+        Order noPeriodLast = cb.asc(cb.selectCase().when(cb.equal(root.get("billingPeriod"), BillingPeriod.ONE_TIME), 1).otherwise(0));
+        List<Order> period = List.of(noPeriodLast, cb.desc(root.get("periodStart")));
+        Order paidOn = SortSupport.order(cb, root.get("paidOn"), s == DuesRecordSort.PAID_ON_ASC);
+        List<Order> name = List.of(SortSupport.order(cb, SortSupport.fold(cb, student.get("firstName")), s != DuesRecordSort.NAME_DESC),
+                SortSupport.order(cb, SortSupport.fold(cb, student.get("lastName")), s != DuesRecordSort.NAME_DESC));
+        List<Order> orders = new ArrayList<>();
+        switch (s) {
+            case PAID_ON_ASC, PAID_ON_DESC -> {
+                orders.add(paidOn);
+                orders.addAll(name);
+                orders.addAll(period);
+            }
+            case AMOUNT_ASC, AMOUNT_DESC -> {
+                orders.add(SortSupport.order(cb, root.get("amount"), s == DuesRecordSort.AMOUNT_ASC));
+                orders.add(paidOn);
+                orders.addAll(name);
+                orders.addAll(period);
+            }
+            case NAME_ASC, NAME_DESC -> {
+                orders.addAll(name);
+                orders.add(paidOn);
+                orders.addAll(period);
+            }
+        }
+        orders.add(cb.asc(root.get("id")));
+        return orders;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public DuesStatusPageResponse status(UUID providerId, UUID courseId, String q, boolean overdueOnly, DuesStatusSort sort, int page, int size) {
+        access.load(providerId);
+        if (courseId != null) {
+            findCourse(providerId, courseId); // a foreign course id is a 404
+        }
+        String name = Text.trimToNull(q) == null ? null : Text.fold(Text.normalizeName(q));
         LocalDate today = today();
         // One enrolment per student and course: the one that started last (the same choice as "not recorded").
         Map<String, CourseEnrolmentEntity> latest = new LinkedHashMap<>();
         for (CourseEnrolmentEntity e : payments.openEnrolmentsOfProvider(providerId, today)) {
             if (!DuesRules.hasDues(e.getCourse()) || courseId != null && !courseId.equals(e.getCourse().getId())) {
+                continue;
+            }
+            if (name != null && !Text.fold(e.getStudent().getFirstName() + " " + e.getStudent().getLastName()).contains(name)) {
                 continue;
             }
             latest.merge(key(e.getCourse().getId(), e.getStudent().getId()), e, (a, b) -> b.getStartDate().isAfter(a.getStartDate()) ? b : a);
@@ -254,7 +450,7 @@ public class DuesServiceImpl implements DuesService {
         Map<BillingPeriod, Set<String>> covered = new HashMap<>(); // students whose period of today is recorded, per billing period
         for (BillingPeriod billing : latest.values().stream().map(e -> e.getCourse().getBillingPeriod()).collect(Collectors.toSet())) {
             if (billing == BillingPeriod.PER_TERM || billing == BillingPeriod.PER_SESSION) {
-                continue; // no calendar rule, so no "overdue"
+                continue; // no calendar period; a term is looked up in lastPaid below
             }
             LocalDate[] range = DuesRules.recordRange(billing, today);
             Set<String> keys = new HashSet<>();
@@ -278,21 +474,47 @@ public class DuesServiceImpl implements DuesService {
             boolean isCovered = covered.getOrDefault(billing, Set.of()).contains(k);
             Boolean overdue = switch (billing) {
                 case MONTHLY, YEARLY -> current != null && !isCovered;
-                case ONE_TIME -> !isCovered;
-                case PER_TERM, PER_SESSION -> null;
+                case ONE_TIME -> !isCovered && (c.getDuesWindowStart() == null || !today.isBefore(c.getDuesWindowStart()));
+                case PER_TERM -> lastStart == null || lastStart.isBefore(e.getStartDate()); // nothing recorded for this enrolment
+                case PER_SESSION -> null;
             };
+            LocalDate dueOn = DuesRules.dueDay(c, billing, current == null ? null : current.start());
             if (overdueOnly && !Boolean.TRUE.equals(overdue)) {
                 continue;
             }
             rows.add(new DuesStatusResponse(c.getId(), c.getName(), billing, s.getId(), s.getFirstName(), s.getLastName(), e.getId(),
-                    current == null ? null : current.start(), current == null ? null : current.end(), lastStart, paidUntil, paid == null ? null : paid[1], overdue));
+                    current == null ? null : current.start(), current == null ? null : current.end(), lastStart, paidUntil, paid == null ? null : paid[1], overdue,
+                    dueOn, Boolean.TRUE.equals(overdue) && dueOn != null && today.isAfter(dueOn),
+                    DuesRules.prefill(e, c)));
         }
-        rows.sort(Comparator.comparing((DuesStatusResponse r) -> Text.fold(r.courseName())).thenComparing(DuesStatusResponse::courseId)
-                .thenComparing(r -> Text.fold(r.firstName())).thenComparing(r -> Text.fold(r.lastName()))
-                .thenComparing(DuesStatusResponse::firstName).thenComparing(DuesStatusResponse::lastName).thenComparing(DuesStatusResponse::studentId));
+        rows.sort(statusOrder(sort));
         int from = (int) Math.min((long) page * size, rows.size());
         int to = Math.min(from + size, rows.size());
-        return new PageResponse<>(rows.subList(from, to), page, size, rows.size(), (int) Math.ceil(rows.size() / (double) size));
+        List<DuesStatusResponse> open = rows.stream().filter(r -> Boolean.TRUE.equals(r.overdue())).toList();
+        return new DuesStatusPageResponse(rows.subList(from, to), page, size, rows.size(), (int) Math.ceil(rows.size() / (double) size),
+                open.stream().map(DuesStatusResponse::studentId).distinct().count(),
+                open.stream().map(DuesStatusResponse::amount).reduce(BigDecimal.ZERO, BigDecimal::add), CURRENCY);
+    }
+
+    /** The fixed whitelist of the paid-until view; every order ends in course and student id, so a page never repeats or skips a row. */
+    private static Comparator<DuesStatusResponse> statusOrder(DuesStatusSort sort) {
+        Comparator<DuesStatusResponse> course = Comparator.comparing((DuesStatusResponse r) -> Text.fold(r.courseName())).thenComparing(DuesStatusResponse::courseId);
+        Comparator<DuesStatusResponse> student = Comparator.comparing((DuesStatusResponse r) -> Text.fold(r.firstName())).thenComparing(r -> Text.fold(r.lastName()))
+                .thenComparing(DuesStatusResponse::firstName).thenComparing(DuesStatusResponse::lastName).thenComparing(DuesStatusResponse::studentId);
+        return switch (sort == null ? DuesStatusSort.COURSE_ASC : sort) {
+            case COURSE_ASC -> course.thenComparing(student);
+            case COURSE_DESC -> course.reversed().thenComparing(student);
+            case NAME_ASC -> student.thenComparing(course);
+            case NAME_DESC -> student.reversed().thenComparing(course);
+            case PAID_UNTIL_ASC -> paidUntil(Comparator.naturalOrder()).thenComparing(student).thenComparing(course);
+            case PAID_UNTIL_DESC -> paidUntil(Comparator.reverseOrder()).thenComparing(student).thenComparing(course);
+            case AMOUNT_ASC -> Comparator.comparing(DuesStatusResponse::amount).thenComparing(student).thenComparing(course);
+            case AMOUNT_DESC -> Comparator.comparing(DuesStatusResponse::amount).reversed().thenComparing(student).thenComparing(course);
+        };
+    }
+
+    private static Comparator<DuesStatusResponse> paidUntil(Comparator<LocalDate> days) {
+        return Comparator.comparing(DuesStatusResponse::paidUntil, Comparator.nullsLast(days));
     }
 
     private static String key(UUID courseId, UUID studentId) {

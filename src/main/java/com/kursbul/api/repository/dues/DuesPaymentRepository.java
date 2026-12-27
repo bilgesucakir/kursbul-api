@@ -11,11 +11,12 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.JpaSpecificationExecutor;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 /** Spring Data repository for {@link DuesPaymentEntity}. A record is always looked up together with its course and the provider of the path. */
-public interface DuesPaymentRepository extends JpaRepository<DuesPaymentEntity, UUID> {
+public interface DuesPaymentRepository extends JpaRepository<DuesPaymentEntity, UUID>, JpaSpecificationExecutor<DuesPaymentEntity> {
 
     @EntityGraph(attributePaths = {"student", "course", "recordedBy", "updatedBy", "cancelledBy"})
     @Query("select d from DuesPaymentEntity d where d.id = :id and d.course.id = :courseId and d.course.provider.id = :providerId")

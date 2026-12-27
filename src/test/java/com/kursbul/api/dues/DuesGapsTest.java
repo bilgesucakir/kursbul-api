@@ -199,6 +199,64 @@ class DuesGapsTest extends DuesTestBase {
         assertThat(list(json, "$.courses")).isEmpty();
     }
 
+    // ---------------------------------------------------------------- the students with their periods (payment entry)
+
+    private List<Object> periods(String json, String studentId, String filter) {
+        return JsonPath.read(json, "$.students[?(@.studentId=='" + studentId + "')].periods[" + filter + "].start");
+    }
+
+    @Test
+    void theStudentsViewListsEachStudentsOwnPeriodsAndWhichArePaid() throws Exception {
+        Org org = org();
+        Org other = org();
+        String monthly = paid(org, "MONTHLY", "100");
+        String yearly = paid(org, "YEARLY", "1200");
+        String term = paid(org, "PER_TERM", "500");
+        String once = paid(org, "ONE_TIME", "300");
+        String free = course(org, "SPORTS", b -> { b.put("ageMin", 5); b.put("ageMax", 80); });
+        String cem = student(org.owner(), org, "Cem", "Demir");
+        String ali = student(org.owner(), org, "Ali", "Veli");
+        String ender = student(org.owner(), org, "Ender", "Ucar");
+        enrol(cem, monthly, monthStart(-3).toString(), null, monthStart(-2).toString(), "80");
+        enrol(ali, monthly, monthStart(-40).toString(), null);
+        enrol(ender, monthly, monthStart(-3).toString(), monthStart(-1).minusDays(1).toString());
+        String march = read(record(org.owner(), org, monthly, rec(cem, monthStart(-1).toString(), null)), "$.id");
+        String mistake = read(record(org.owner(), org, monthly, rec(cem, monthStart(0).toString(), null)), "$.id");
+        ok(call(org.owner(), "POST", url(org, monthly) + "/" + mistake + "/cancel", Map.of("version", 0, "reason", "x")), 200);
+
+        String all = ok(call(org.staff(), "GET", url(org, monthly) + "/students", null), 200);
+        assertThat(JsonPath.<List<String>>read(all, "$.students[*].firstName")).containsExactly("Ali", "Cem", "Ender");
+        assertThat(JsonPath.<String>read(all, "$.today")).isEqualTo(today().toString());
+        // Cem: from the first aidat month (not the enrolment) to 11 months ahead; only last month is paid, a cancelled record is not.
+        assertThat(periods(all, cem, "*")).hasSize(14).startsWith(monthStart(-2).toString(), monthStart(-1).toString(), monthStart(0).toString()).endsWith(monthStart(11).toString());
+        assertThat(periods(all, cem, "?(@.paid != null)")).containsExactly(monthStart(-1).toString());
+        assertThat(JsonPath.<List<String>>read(all, "$.students[1].periods[?(@.paid != null)].paid.duesId")).containsExactly(march);
+        assertThat(dec(all, "$.students[1].amount")).isEqualByComparingTo("80");
+        assertThat(periods(all, ali, "*")).hasSize(36).startsWith(monthStart(-24).toString());
+        assertThat(periods(all, ender, "*")).containsExactly(monthStart(-3).toString(), monthStart(-2).toString());
+
+        // Yearly: the student's own twelve months; a record that starts in another month still covers the period it overlaps.
+        enrol(ali, yearly, monthStart(-14).toString(), null);
+        String y = ok(call(org.owner(), "GET", url(org, yearly) + "/students", null), 200);
+        assertThat(periods(y, ali, "*")).containsExactly(monthStart(-14).toString(), monthStart(-2).toString(), monthStart(10).toString());
+        record(org.owner(), org, yearly, rec(ali, monthStart(-2).toString(), null));
+        assertThat(periods(ok(call(org.owner(), "GET", url(org, yearly) + "/students", null), 200), ali, "?(@.paid != null)")).containsExactly(monthStart(-2).toString());
+
+        // A term: the chosen date and what is recorded; one-time: a single period without a date.
+        enrol(ali, term, "2026-01-01", null);
+        record(org.owner(), org, term, rec(ali, "2026-02-02", null));
+        String t = ok(call(org.owner(), "GET", url(org, term) + "/students?period=2026-09-14", null), 200);
+        assertThat(periods(t, ali, "*")).containsExactly("2026-02-02", "2026-09-14");
+        enrol(ali, once, "2026-01-01", null);
+        String o = ok(call(org.owner(), "GET", url(org, once) + "/students", null), 200);
+        assertThat(JsonPath.<Integer>read(o, "$.students[0].periods.length()")).isEqualTo(1);
+        assertThat(JsonPath.<Object>read(o, "$.students[0].periods[0].start")).isNull();
+
+        String f = ok(call(org.owner(), "GET", url(org, free) + "/students", null), 200);
+        assertThat(JsonPath.<Boolean>read(f, "$.courseFree")).isTrue();
+        assertThat(code(call(org.owner(), "GET", url(org, paid(other, "MONTHLY", "100")) + "/students", null), 404)).isEqualTo("COURSE_NOT_FOUND");
+    }
+
     // ---------------------------------------------------------------- paid until and overdue
 
     private Map<String, Object> row(String json, String studentId) {
@@ -295,8 +353,8 @@ class DuesGapsTest extends DuesTestBase {
         assertThat(r.get("paidUntil")).isEqualTo(monthStart(-3).plusMonths(12).minusDays(1).toString());
         assertThat(row(all, gul).get("overdue")).isEqualTo(true);
 
-        r = row(all, hakan); // a term has no calendar rule: not applicable
-        assertThat(r.get("overdue")).isNull();
+        r = row(all, hakan); // a term is recorded for this enrolment
+        assertThat(r.get("overdue")).isEqualTo(false);
         assertThat(r.get("lastPaidPeriodStart")).isEqualTo("2026-09-14");
         assertThat(r.get("paidUntil")).isEqualTo("2026-09-14");
         assertThat(r.get("currentPeriodStart")).isNull();
@@ -314,11 +372,27 @@ class DuesGapsTest extends DuesTestBase {
         assertThat(JsonPath.<List<String>>read(ok(call(org.staff(), "GET", statusUrl(org) + "?courseId=" + monthly + "&size=100", null), 200), "$.items[*].firstName"))
                 .containsExactly("Ali", "Bora", "Cem", "Dilek", "Ece");
 
+        // The sort whitelist; a row without paidUntil (cem never paid, dilek not yet) is last in both directions.
+        assertThat(statusNames(org, monthly, "NAME_DESC")).containsExactly("Ece", "Dilek", "Cem", "Bora", "Ali");
+        assertThat(statusNames(org, monthly, "PAID_UNTIL_ASC")).containsExactly("Bora", "Ali", "Ece", "Cem", "Dilek");
+        assertThat(statusNames(org, monthly, "PAID_UNTIL_DESC")).containsExactly("Ece", "Ali", "Bora", "Cem", "Dilek");
+        assertThat(JsonPath.<List<String>>read(ok(call(org.owner(), "GET", statusUrl(org) + "?sort=NAME_ASC&size=100", null), 200), "$.items[*].firstName"))
+                .containsExactly("Ali", "Bora", "Cem", "Dilek", "Ece", "Fatma", "Gul", "Hakan", "Ismail", "Jale");
+        assertThat(ok(call(org.owner(), "GET", statusUrl(org) + "?sort=COURSE_ASC&size=100", null), 200)).isEqualTo(all);
+        assertThat(code(call(org.owner(), "GET", statusUrl(org) + "?sort=NOTE", null), 400)).isEqualTo("INVALID_REQUEST");
+
         // overdueOnly keeps overdue == true: bora, cem, ece, gul, ismail.
         String overdue = ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true&size=100", null), 200);
         assertThat(JsonPath.<List<String>>read(overdue, "$.items[*].studentId")).containsExactlyInAnyOrder(bora, cem, ece, gul, ismail);
         overdue = ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true&courseId=" + monthly, null), 200);
         assertThat(JsonPath.<List<String>>read(overdue, "$.items[*].studentId")).containsExactlyInAnyOrder(bora, cem, ece);
+
+        assertThat(JsonPath.<Integer>read(overdue, "$.overdueStudentCount")).isEqualTo(3);
+        assertThat(dec(overdue, "$.overdueAmount")).isEqualByComparingTo("300");
+        assertThat(list(ok(call(org.owner(), "GET", statusUrl(org) + "?q=ca ka", null), 200), "$.items")).isEmpty();
+        assertThat(list(ok(call(org.owner(), "GET", statusUrl(org) + "?q=BORA ka", null), 200), "$.items[*].firstName")).containsExactly("Bora");
+        assertThat(JsonPath.<List<Number>>read(ok(call(org.owner(), "GET", statusUrl(org) + "?sort=AMOUNT_DESC&size=3", null), 200), "$.items[*].amount").stream()
+                .map(Number::intValue)).containsExactly(1200, 1200, 500);
 
         // Paging.
         String page = ok(call(org.owner(), "GET", statusUrl(org) + "?size=4&page=2", null), 200);
@@ -340,5 +414,194 @@ class DuesGapsTest extends DuesTestBase {
         assertThat(JsonPath.<Integer>read(foreignRows, "$.totalElements")).isZero();
         assertThat(foreignRows).doesNotContain("Veli");
         assertThat(code(call(org.owner(), "GET", statusUrl(org) + "?courseId=" + UUID.randomUUID(), null), 404)).isEqualTo("COURSE_NOT_FOUND");
+    }
+
+    // ---------------------------------------------------------------- the list of payments
+
+    @Test
+    void theListOfPaymentsFiltersSortsPagesAndSumsEveryMatch() throws Exception {
+        Org org = org();
+        Org other = org();
+        String monthly = paid(org, "MONTHLY", "100");
+        String once = paid(org, "ONE_TIME", "300");
+        String isik = student(org.owner(), org, "Işık", "Yilmaz");
+        String bora = student(org.owner(), org, "Bora", "Kaya");
+        for (String s : List.of(isik, bora)) {
+            enrol(s, monthly, "2026-01-01", null);
+            enrol(s, once, "2026-01-01", null);
+        }
+        record(org.owner(), org, monthly, paidOn(isik, "2026-09-01", null, "2026-09-03"));
+        record(org.owner(), org, monthly, paidOn(isik, "2026-10-01", "80", "2026-10-05"));
+        record(org.owner(), org, monthly, paidOn(bora, "2026-10-01", null, "2026-10-31"));
+        record(org.owner(), org, once, paidOn(bora, null, null, "2026-10-05"));
+        String wrong = read(record(org.owner(), org, monthly, rec(bora, "2026-09-01", null)), "$.id");
+        ok(call(org.owner(), "POST", url(org, monthly) + "/" + wrong + "/cancel", Map.of("version", 0, "reason", "x")), 200);
+
+        String base = "/api/v1/providers/" + org.providerId() + "/dues/records";
+        String json = ok(call(org.staff(), "GET", base, null), 200);
+        // Newest payment first, then by name; the cancelled one is left out.
+        assertThat(list(json, "$.items[*].firstName")).containsExactly("Bora", "Bora", "Işık", "Işık");
+        assertThat(list(json, "$.items[*].paidOn")).containsExactly("2026-10-31", "2026-10-05", "2026-10-05", "2026-09-03");
+        assertThat(JsonPath.<Integer>read(json, "$.totalElements")).isEqualTo(4);
+        assertThat(dec(json, "$.totalAmount")).isEqualByComparingTo("580");
+
+        assertThat(list(ok(call(org.owner(), "GET", base + "?sort=PAID_ON_ASC", null), 200), "$.items[*].paidOn"))
+                .containsExactly("2026-09-03", "2026-10-05", "2026-10-05", "2026-10-31");
+        assertThat(JsonPath.<List<Number>>read(ok(call(org.owner(), "GET", base + "?sort=AMOUNT_ASC", null), 200), "$.items[*].amount").stream().map(Number::intValue))
+                .containsExactly(80, 100, 100, 300);
+        assertThat(JsonPath.<List<Number>>read(ok(call(org.owner(), "GET", base + "?sort=AMOUNT_DESC", null), 200), "$.items[*].amount").stream().map(Number::intValue))
+                .containsExactly(300, 100, 100, 80);
+        assertThat(list(ok(call(org.owner(), "GET", base + "?sort=NAME_DESC", null), 200), "$.items[*].firstName")).containsExactly("Işık", "Işık", "Bora", "Bora");
+
+        // The filters; the sum follows them, not the page.
+        json = ok(call(org.owner(), "GET", base + "?q=ISIK&size=1&page=1", null), 200);
+        assertThat(list(json, "$.items[*].periodStart")).containsExactly("2026-09-01");
+        assertThat(JsonPath.<Integer>read(json, "$.totalPages")).isEqualTo(2);
+        assertThat(dec(json, "$.totalAmount")).isEqualByComparingTo("180");
+        // The payment date, both days included, whatever the billing period; each side may be open.
+        json = ok(call(org.owner(), "GET", base + "?from=2026-10-05&to=2026-10-31", null), 200);
+        assertThat(JsonPath.<Integer>read(json, "$.totalElements")).isEqualTo(3);
+        assertThat(dec(json, "$.totalAmount")).isEqualByComparingTo("480");
+        assertThat(JsonPath.<Integer>read(ok(call(org.owner(), "GET", base + "?from=2026-10-06&courseId=" + monthly, null), 200), "$.totalElements")).isEqualTo(1);
+        assertThat(JsonPath.<Integer>read(ok(call(org.owner(), "GET", base + "?to=2026-10-04", null), 200), "$.totalElements")).isEqualTo(1);
+        json = ok(call(org.owner(), "GET", base + "?q=%25", null), 200);
+        assertThat(JsonPath.<Integer>read(json, "$.totalElements")).isZero();
+        assertThat(dec(json, "$.totalAmount")).isEqualByComparingTo("0");
+
+        assertThat(code(call(org.owner(), "GET", base + "?from=2026-10-02&to=2026-10-01", null), 400)).isEqualTo("INVALID_PERIOD");
+        assertThat(code(call(org.owner(), "GET", base + "?from=2026-13-01", null), 400)).isEqualTo("INVALID_REQUEST");
+        assertThat(code(call(org.owner(), "GET", base + "?sort=NOTE", null), 400)).isEqualTo("INVALID_REQUEST");
+        assertThat(code(call(org.owner(), "GET", base + "?courseId=" + paid(other, "MONTHLY", "100"), null), 404)).isEqualTo("COURSE_NOT_FOUND");
+        assertThat(code(call(other.owner(), "GET", base, null), 403)).isEqualTo("FORBIDDEN");
+        assertThat(code(call(admin(), "GET", base, null), 403)).isEqualTo("FORBIDDEN");
+        assertThat(call(null, "GET", base, null).getResponse().getStatus()).isEqualTo(401);
+        assertThat(JsonPath.<Integer>read(ok(call(other.owner(), "GET", "/api/v1/providers/" + other.providerId() + "/dues/records", null), 200), "$.totalElements")).isZero();
+    }
+
+    @Test
+    void aLatePaymentIsMarkedByThePaymentDaysElseByTheEndOfThePeriod() throws Exception {
+        Org org = org();
+        String course = paid(org, "MONTHLY", "100");
+        String student = student(org.owner(), org, "Ada", "Örnek");
+        enrol(student, course, "2026-08-01", null);
+        Map<String, Object> inTime = rec(student, "2026-09-01", null);
+        inTime.put("paidOn", "2026-09-20");
+        Map<String, Object> late = rec(student, "2026-10-01", null);
+        late.put("paidOn", "2026-11-01");
+        record(org.owner(), org, course, inTime);
+        record(org.owner(), org, course, late);
+        String base = "/api/v1/providers/" + org.providerId() + "/dues/records?sort=PAID_ON_ASC";
+        assertThat(JsonPath.<List<Boolean>>read(ok(call(org.owner(), "GET", base, null), 200), "$.items[*].paidLate")).containsExactly(false, true);
+        ok(call(org.owner(), "PUT", url(org, course) + "/reminder", Map.of("startDay", 1, "endDay", 5)), 200);
+        assertThat(JsonPath.<List<Boolean>>read(ok(call(org.owner(), "GET", base, null), 200), "$.items[*].paidLate")).containsExactly(true, true);
+    }
+
+    @Test
+    void aTermStudentIsUnpaidUntilATermIsRecordedForTheEnrolment() throws Exception {
+        Org org = org();
+        String term = paid(org, "PER_TERM", "500");
+        String lesson = paid(org, "PER_SESSION", "20");
+        String ada = student(org.owner(), org, "Ada", "Kaya");
+        String can = student(org.owner(), org, "Can", "Tas"); // came back: the term of the old enrolment does not count for the new one
+        enrol(ada, term, "2026-01-01", null);
+        enrol(ada, lesson, "2026-01-01", null);
+        enrol(can, term, "2026-01-01", "2026-06-30");
+        enrol(can, term, "2026-09-01", null);
+        record(org.owner(), org, term, rec(can, "2026-02-01", null));
+
+        String open = ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true", null), 200);
+        assertThat(list(open, "$.items[*].studentId")).containsExactly(ada, can);
+        assertThat(list(open, "$.items[*].billingPeriod")).containsExactly("PER_TERM", "PER_TERM"); // a per-lesson course stays out
+        assertThat(JsonPath.<List<Boolean>>read(open, "$.items[*].late")).containsExactly(false, false);
+        assertThat(dec(open, "$.overdueAmount")).isEqualByComparingTo("1000");
+
+        record(org.owner(), org, term, rec(ada, "2026-09-14", null));
+        record(org.owner(), org, term, rec(can, "2026-09-14", null));
+        assertThat(list(ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true", null), 200), "$.items")).isEmpty();
+    }
+
+    @Test
+    void thePaymentDatesOfAOneTimeCourseDecideWhoIsExpectedAndWhoIsLate() throws Exception {
+        Org org = org();
+        Org other = org();
+        String once = paid(org, "ONE_TIME", "300");
+        String window = url(org, once) + "/payment-window";
+        String ada = student(org.owner(), org, "Ada", "Kaya");
+        String can = student(org.owner(), org, "Can", "Tas");
+        enrol(ada, once, "2026-01-01", null);
+        enrol(can, once, "2026-01-01", null);
+        int version = jdbc.queryForObject("select version from course where id = ?::uuid", Integer.class, once);
+
+        assertThat(JsonPath.<Boolean>read(ok(call(org.owner(), "GET", window, null), 200), "$.enabled")).isFalse();
+        Map<String, Object> r = row(ok(call(org.owner(), "GET", statusUrl(org), null), 200), ada);
+        assertThat(r.get("overdue")).isEqualTo(true); // no dates: unpaid, never late
+        assertThat(r.get("late")).isEqualTo(false);
+        assertThat(r.get("dueOn")).isNull();
+
+        // Still ahead: nobody is expected to have paid.
+        ok(call(org.owner(), "PUT", window, dates(today().plusDays(1), today().plusDays(9))), 200);
+        assertThat(row(ok(call(org.owner(), "GET", statusUrl(org), null), 200), ada).get("overdue")).isEqualTo(false);
+        // Open, the last day included: unpaid, not late.
+        ok(call(org.staff(), "PUT", window, dates(today().minusDays(3), today())), 200);
+        r = row(ok(call(org.owner(), "GET", statusUrl(org), null), 200), ada);
+        assertThat(r.get("overdue")).isEqualTo(true);
+        assertThat(r.get("late")).isEqualTo(false);
+        assertThat(r.get("dueOn")).isEqualTo(today().toString());
+        // Over: late, and a payment after the last day is marked, one on the last day is not.
+        LocalDate end = today().minusDays(2);
+        ok(call(org.owner(), "PUT", window, dates(end.minusDays(5), end)), 200);
+        assertThat(row(ok(call(org.owner(), "GET", statusUrl(org), null), 200), ada).get("late")).isEqualTo(true);
+        Map<String, Object> onTime = rec(ada, null, null);
+        onTime.put("paidOn", end.toString());
+        Map<String, Object> tooLate = rec(can, null, null);
+        tooLate.put("paidOn", end.plusDays(1).toString());
+        assertThat(JsonPath.<Boolean>read(record(org.owner(), org, once, onTime), "$.paidLate")).isFalse();
+        assertThat(JsonPath.<Boolean>read(record(org.owner(), org, once, tooLate), "$.paidLate")).isTrue();
+        assertThat(row(ok(call(org.owner(), "GET", statusUrl(org), null), 200), can).get("late")).isEqualTo(false); // paid: not late any more
+        assertThat(JsonPath.<String>read(ok(call(org.owner(), "GET", url(org, once) + "/students", null), 200), "$.paymentWindow.endDate")).isEqualTo(end.toString());
+
+        assertThat(code(call(org.owner(), "PUT", window, dates(today(), today().minusDays(1))), 400)).isEqualTo("VALIDATION_FAILED");
+        assertThat(code(call(org.owner(), "PUT", window, dates(today(), today().plusYears(3))), 400)).isEqualTo("VALIDATION_FAILED");
+        assertThat(code(call(org.owner(), "PUT", window, dates(null, today())), 400)).isEqualTo("VALIDATION_FAILED");
+        String monthly = paid(org, "MONTHLY", "100");
+        assertThat(code(call(org.owner(), "PUT", url(org, monthly) + "/payment-window", dates(today(), today())), 400)).isEqualTo("DUES_WINDOW_ONE_TIME_ONLY");
+        assertThat(code(call(other.owner(), "GET", window, null), 403)).isEqualTo("FORBIDDEN");
+        assertThat(code(call(other.owner(), "PUT", window, dates(today(), today())), 403)).isEqualTo("FORBIDDEN");
+        assertThat(code(call(other.owner(), "GET", "/api/v1/providers/" + other.providerId() + "/courses/" + once + "/dues/payment-window", null), 404))
+                .isEqualTo("COURSE_NOT_FOUND");
+        assertThat(jdbc.queryForObject("select version from course where id = ?::uuid", Integer.class, once)).isEqualTo(version);
+
+        ok(call(org.owner(), "DELETE", window, null), 204);
+        ok(call(org.owner(), "DELETE", window, null), 204);
+        String records = ok(call(org.owner(), "GET", "/api/v1/providers/" + org.providerId() + "/dues/records", null), 200);
+        assertThat(JsonPath.<List<Boolean>>read(records, "$.items[*].paidLate")).containsExactly(null, null); // no day to compare with
+        assertThat(JsonPath.<Boolean>read(ok(call(org.owner(), "GET", window, null), 200), "$.enabled")).isFalse();
+        assertThat(actions(org.providerId()).stream().filter("DUES_WINDOW_CLEARED"::equals).count()).isEqualTo(1);
+
+        // A change of the billing period drops the dates.
+        ok(call(org.owner(), "PUT", window, dates(today(), today())), 200);
+        String current = ok(call(org.owner(), "GET", "/api/v1/providers/" + org.providerId() + "/courses/" + once, null), 200);
+        Map<String, Object> body = courseBody("SPORTS", read(current, "$.name"));
+        body.putAll(Map.of("ageMin", 5, "ageMax", 80, "version", JsonPath.<Integer>read(current, "$.version"), "free", false, "priceAmount", 100,
+                "billingPeriod", "MONTHLY"));
+        ok(call(org.owner(), "PUT", "/api/v1/providers/" + org.providerId() + "/courses/" + once, body), 200);
+        assertThat(jdbc.queryForObject("select dues_window_start from course where id = ?::uuid", java.sql.Date.class, once)).isNull();
+    }
+
+    private Map<String, Object> paidOn(String student, String period, String amount, String day) {
+        Map<String, Object> m = rec(student, period, amount);
+        m.put("paidOn", day);
+        return m;
+    }
+
+    private static Map<String, Object> dates(LocalDate start, LocalDate end) {
+        Map<String, Object> m = new java.util.HashMap<>();
+        m.put("startDate", start == null ? null : start.toString());
+        m.put("endDate", end == null ? null : end.toString());
+        return m;
+    }
+
+    private List<String> statusNames(Org org, String course, String sort) throws Exception {
+        return JsonPath.read(ok(call(org.owner(), "GET", statusUrl(org) + "?courseId=" + course + "&sort=" + sort + "&size=100", null), 200), "$.items[*].firstName");
     }
 }

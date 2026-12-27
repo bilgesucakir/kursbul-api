@@ -30,8 +30,6 @@ import com.kursbul.api.util.export.ExportSupport;
 import com.kursbul.api.util.export.XlsxBook;
 import com.kursbul.api.util.export.XlsxCalc;
 import com.kursbul.api.util.export.XlsxCalc.When;
-import com.kursbul.api.util.export.XlsxChart;
-import com.kursbul.api.util.export.XlsxChart.Series;
 import com.kursbul.api.util.export.XlsxFormula;
 import com.kursbul.api.util.export.XlsxFormula.Ref;
 import com.kursbul.api.util.export.XlsxSheet;
@@ -60,7 +58,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 /**
- * The aidat Excel (doc 33, doc 24 sections 4a and 11): the page "Özet" with filters and a chart, "Öğrenci ve ay" (who has a record for which month)
+ * The aidat Excel (doc 33, doc 24 sections 4a and 11): the page "Özet" with filters, "Öğrenci ve ay" (who has a record for which month)
  * and the list "Aidat", one row per record paid in the range, any status, sorted by payment date, period, then student name. Texts
  * go through {@link XlsxSheet} (string cells, formula-injection guard); the amount is a number cell.
  */
@@ -69,6 +67,9 @@ public class DuesExportServiceImpl implements DuesExportService {
 
     /** The most rows a file may have (the workbook is built in memory). */
     static final int MAX_ROWS = 50_000;
+
+    /** The course columns of the summary table; the courses beyond them share the last one. */
+    private static final int MAX_COLUMNS = 5;
 
     private final CourseRepository courses;
     private final DuesPaymentRepository payments;
@@ -139,7 +140,7 @@ public class DuesExportServiceImpl implements DuesExportService {
                     .row("Kayıtlı toplam tutar (TRY)", total)
                     .text("Bu dosya kurumun tuttuğu kayıtların dökümüdür; resmi bir belge değildir.")
                     .finish();
-            byte[] bytes = book.bytes();
+            byte[] bytes = book.tablesFirst().bytes();
 
             // Dates and counts only: nothing of what is in the file (doc 11).
             Map<String, Object> details = new LinkedHashMap<>();
@@ -220,7 +221,7 @@ public class DuesExportServiceImpl implements DuesExportService {
         // The courses with the most money get their own column; the others share the last one.
         Map<UUID, BigDecimal> money = new HashMap<>();
         rows.stream().filter(d -> d.getStatus() == DuesStatus.RECORDED).forEach(d -> money.merge(d.getCourse().getId(), d.getAmount(), BigDecimal::add));
-        int own = courseIds.size() <= XlsxChart.COURSE_COLOURS.size() ? courseIds.size() : XlsxChart.COURSE_COLOURS.size() - 1;
+        int own = courseIds.size() <= MAX_COLUMNS ? courseIds.size() : MAX_COLUMNS - 1;
         Set<UUID> top = new HashSet<>(courseIds.stream().sorted(Comparator.comparing((UUID id) -> money.getOrDefault(id, BigDecimal.ZERO), Collections.reverseOrder()))
                 .limit(own).toList());
         List<String> columns = new ArrayList<>();
@@ -256,36 +257,36 @@ public class DuesExportServiceImpl implements DuesExportService {
             }
         }
         calc.write();
-        summary(summary.banner("Aidat özeti", subtitle), calc, courseNames, columns, own, months, !lines.isEmpty());
+        summary(summary.banner("Aidat özeti", subtitle), calc, courseNames, columns, months, !lines.isEmpty());
+        list(book.sheet("Aidat"), rows);
         if (!lines.isEmpty()) {
             grid(book.sheet("Öğrenci ve ay"), lines, gridMonths);
         }
-        list(book.sheet("Aidat"), rows);
     }
 
-    private static void summary(XlsxSummary page, XlsxCalc calc, List<String> courseNames, List<String> columns, int own, List<LocalDate> months, boolean monthly) {
+    private static void summary(XlsxSummary page, XlsxCalc calc, List<String> courseNames, List<String> columns, List<LocalDate> months, boolean monthly) {
         int boxes = page.next();
         List<String> monthNames = months.stream().map(DuesRules::monthName).toList();
         When course = page.filter(calc, 0, "Kurs seçin", "Tüm kurslar", courseNames);
         When month = page.filter(calc, 1, "Ay seçin", "Tüm aylar", monthNames);
         if (page.next() > boxes) {
-            page.filterHint(boxes, "Sarı kutudan seçin; bu sayfadaki sayılar ve grafik değişir.").skip(1);
+            page.filterHint(boxes, "Sarı kutudan seçin; bu sayfadaki sayılar değişir.").skip(1);
         }
         int numbers = page.next() + 1;
         List<Card> cards = new ArrayList<>(List.of(new Card("Toplanan tutar", calc.sum(0, course, month), Format.MONEY),
-                new Card("Ödeme kaydı", calc.sum(1, course, month), Format.INT),
+                new Card("Ödeme sayısı", calc.sum(1, course, month), Format.INT),
                 new Card("Ortalama tutar", XlsxFormula.share(new Ref(numbers, 0), new Ref(numbers, 1)), Format.MONEY)));
         if (monthly) {
-            cards.add(new Card("Kaydı olmayan ay", calc.sum(4, course, month), Format.INT));
+            cards.add(new Card("Ödenmeyen ay", calc.sum(4, course, month), Format.INT));
         }
-        cards.add(new Card("Farklı tutarlı kayıt", calc.sum(2, course, month), Format.INT));
-        cards.add(new Card("İptal edilen kayıt", calc.sum(3, course, month), Format.INT));
+        cards.add(new Card("Farklı tutarlı ödeme", calc.sum(2, course, month), Format.INT));
+        cards.add(new Card("İptal edilen ödeme", calc.sum(3, course, month), Format.INT));
         page.cards(cards.toArray(Card[]::new));
         if (monthly) {
-            page.note("Kaydı olmayan ay: aylık kurslarda, öğrencinin aidat dönemi başladığı hâlde kaydı bulunmayan aylar. Kimler olduğu Öğrenci ve ay sayfasında kırmızı.").skip(1);
+            page.note("Ödenmeyen ay: aylık kurslarda, öğrencinin aidat dönemi başladığı hâlde ödemesi girilmemiş aylar. Kimler olduğu Öğrenci ve ay sayfasında kırmızı.").skip(1);
         }
         if (months.isEmpty()) {
-            page.note("Bu tarih aralığında aidat kaydı yok.");
+            page.note("Bu tarih aralığında ödeme yok.");
             return;
         }
         int top = page.tableTop();
@@ -314,15 +315,10 @@ public class DuesExportServiceImpl implements DuesExportService {
             total[c] = XlsxFormula.sum(new Ref(top, c), new Ref(last, c));
         }
         page.table(several ? "Aylara ve kurslara göre toplanan tutar" : "Aylara göre toplanan tutar", head, Collections.nCopies(head.size() - 1, Format.MONEY), rows, total);
-        List<Series> series = new ArrayList<>();
-        for (int c = 0; c < columns.size(); c++) {
-            series.add(new Series(columns.get(c), c + 1, c < own ? XlsxChart.COURSE_COLOURS.get(c) : XlsxChart.REST));
-        }
-        page.chart(new XlsxChart("Aylara göre toplanan tutar (₺)", false, true, false, top, last, series, 0), 0, page.next(), 5, page.next() + 18);
     }
 
     private static void grid(XlsxSheet sheet, List<Line> lines, List<LocalDate> months) {
-        sheet.banner("Kim hangi ayı ödedi", "Kırmızı: o ay için aidat kaydı yok. Boş: öğrencinin o ay aidat dönemi yok. Yalnızca aylık kurslar; aidatın ait olduğu aya bakar, tutarlar ₺.",
+        sheet.banner("Kim hangi ayı ödedi", "Kırmızı: o ayın ödemesi girilmemiş. Boş: öğrencinin o ay aidat dönemi yok. Yalnızca aylık kurslar; aidatın ait olduğu aya bakar, tutarlar ₺.",
                 Math.max(months.size() + 3, 8));
         List<String> head = new ArrayList<>(List.of("Öğrenci", "Kurs"));
         months.forEach(m -> head.add(DuesRules.monthName(m)));
@@ -358,13 +354,19 @@ public class DuesExportServiceImpl implements DuesExportService {
         sheet.totalRow(total).finish();
     }
 
+    /** "Geç" / "Zamanında"; empty when there is no day to compare with (the same words as the web list). */
+    private static String paidInTime(DuesPaymentEntity d) {
+        Boolean late = DuesRules.paidLate(d);
+        return late == null ? null : late ? "Geç" : "Zamanında";
+    }
+
     private static void list(XlsxSheet sheet, List<DuesPaymentEntity> rows) {
-        sheet.list("Dönem", "Öğrenci", "Kurs", "Tutar", "Farklı tutar", "Ödeme tarihi", "Not", "Durum", "İptal nedeni");
+        sheet.list("Dönem", "Öğrenci", "Kurs", "Tutar", "Farklı tutar", "Ödeme tarihi", "Ödeme durumu", "Not", "Durum", "İptal nedeni");
         for (DuesPaymentEntity d : rows) {
             boolean cancelled = d.getStatus() == DuesStatus.CANCELLED;
             Object[] cells = {DuesRules.periodText(d.getBillingPeriod(), d.getPeriodStart(), d.getPeriodLabel()), AttendanceRules.fullName(d.getStudent()),
-                    d.getCourse().getName(), Styled.of(d.getAmount(), Format.MONEY_EXACT), d.isDifferentAmountEntered(), d.getPaidOn(), d.getNote(),
-                    cancelled ? "İptal edildi" : "Kayıtlı", d.getCancelReason()};
+                    d.getCourse().getName(), Styled.of(d.getAmount(), Format.MONEY_EXACT), d.isDifferentAmountEntered(), d.getPaidOn(), paidInTime(d), d.getNote(),
+                    cancelled ? "İptal edildi" : "Ödendi", d.getCancelReason()};
             if (cancelled) {
                 sheet.greyRow(cells);
             } else {

@@ -20,7 +20,7 @@ public class DuesMapper {
         return new DuesRecordResponse(d.getId(), d.getCourse().getId(), d.getCourse().getName(), d.getStudent().getId(), d.getStudent().getFirstName(),
                 d.getStudent().getLastName(), d.getVersion(), d.getBillingPeriod(), start,
                 oneTime ? null : DuesRules.periodEnd(d.getBillingPeriod(), d.getPeriodStart()), d.getPeriodLabel(), d.getAmount(), d.getPrefillAmount(),
-                d.isDifferentAmountEntered(), d.getPaidOn(), d.getNote(), d.getStatus(), d.getCancelReason(), d.getCancelledAt(),
+                d.isDifferentAmountEntered(), d.getPaidOn(), DuesRules.paidLate(d), d.getNote(), d.getStatus(), d.getCancelReason(), d.getCancelledAt(),
                 AttendanceRules.personName(d.getCancelledBy()), AttendanceRules.personName(d.getRecordedBy()),
                 AttendanceRules.personName(d.getUpdatedBy()), d.getCreatedAt(), d.getUpdatedAt());
     }
