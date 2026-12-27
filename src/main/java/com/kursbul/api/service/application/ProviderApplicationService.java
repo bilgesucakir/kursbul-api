@@ -18,7 +18,7 @@ import java.util.UUID;
  */
 public interface ProviderApplicationService {
 
-    PageResponse<ProviderApplicationSummaryResponse> list(UUID providerId, UUID courseId, ApplicationStatus status, Boolean unseen,
+    PageResponse<ProviderApplicationSummaryResponse> list(UUID providerId, UUID courseId, ApplicationStatus status, Boolean unseen, String q,
                                                          ApplicationListSort sort, int page, int size);
 
     ApplicationResponse get(UUID providerId, UUID applicationId);

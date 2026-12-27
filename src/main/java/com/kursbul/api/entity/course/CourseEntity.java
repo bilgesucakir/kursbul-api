@@ -181,6 +181,13 @@ public class CourseEntity extends AuditedEntity {
     @Column(name = "dues_reminder_end_day")
     private Short duesReminderEndDay;
 
+    /** The days in which the fee of a ONE_TIME course is expected (V40, doc 33 section 18); both null = not set. Set only through the payment window routes. */
+    @Column(name = "dues_window_start")
+    private LocalDate duesWindowStart;
+
+    @Column(name = "dues_window_end")
+    private LocalDate duesWindowEnd;
+
     @Column(name = "price_notes", length = 300)
     private String priceNotes;
 
@@ -548,6 +555,22 @@ public class CourseEntity extends AuditedEntity {
 
     public void setDuesReminderEndDay(Short duesReminderEndDay) {
         this.duesReminderEndDay = duesReminderEndDay;
+    }
+
+    public LocalDate getDuesWindowStart() {
+        return duesWindowStart;
+    }
+
+    public void setDuesWindowStart(LocalDate duesWindowStart) {
+        this.duesWindowStart = duesWindowStart;
+    }
+
+    public LocalDate getDuesWindowEnd() {
+        return duesWindowEnd;
+    }
+
+    public void setDuesWindowEnd(LocalDate duesWindowEnd) {
+        this.duesWindowEnd = duesWindowEnd;
     }
 
     public DiscountType getDiscountType() {

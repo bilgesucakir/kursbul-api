@@ -21,8 +21,6 @@ import com.kursbul.api.util.equipment.EquipmentRules;
 import com.kursbul.api.util.export.ExportNames;
 import com.kursbul.api.util.export.ExportSupport;
 import com.kursbul.api.util.export.XlsxBook;
-import com.kursbul.api.util.export.XlsxChart;
-import com.kursbul.api.util.export.XlsxChart.Series;
 import com.kursbul.api.util.export.XlsxSheet;
 import com.kursbul.api.util.export.XlsxSheet.Styled;
 import com.kursbul.api.util.export.XlsxStyles.Format;
@@ -94,7 +92,7 @@ public class EquipmentExportServiceImpl implements EquipmentExportService {
                     .row("Öğrencilerdeki açık kayıt sayısı", open.size())
                     .text("Bu dosya kurumun tuttuğu kayıtların dökümüdür; resmi bir belge değildir.")
                     .finish();
-            byte[] bytes = book.bytes();
+            byte[] bytes = book.tablesFirst().bytes();
 
             // Counts only: nothing of what is in the file (doc 11).
             Map<String, Object> details = new LinkedHashMap<>();
@@ -110,14 +108,7 @@ public class EquipmentExportServiceImpl implements EquipmentExportService {
         XlsxSummary page = book.summary(30, 18, 18, 18, 20, 4, 14, 14);
         summary(page.banner("Malzeme özeti", subtitle), stock, open.stream().filter(l -> overdue(l, today)).mapToLong(EquipmentLoanEntity::outstanding).sum());
 
-        XlsxSheet late = book.sheet("Geciken iadeler");
-        late.list("Öğrenci", "Malzeme tipi", "Adet", "Veriliş tarihi", "Beklenen iade tarihi", "Gecikme (gün)");
-        open.stream().filter(l -> overdue(l, today)).sorted(Comparator.comparing(EquipmentLoanEntity::getExpectedBackOn)) // the longest overdue first
-                .forEach(l -> late.row(AttendanceRules.fullName(l.getStudent()), l.getItem().getName(), l.outstanding(), l.getGivenOn(), l.getExpectedBackOn(),
-                        ChronoUnit.DAYS.between(l.getExpectedBackOn(), today)));
-        late.finish();
-
-        XlsxSheet held = book.sheet("Öğrencilerde");
+        XlsxSheet held = book.sheet("Kimde ne var"); // who holds what, first (owner, 2026-12-27)
         held.list("Malzeme tipi", "Öğrenci", "Adet", "Veriliş tarihi", "Beklenen iade tarihi", "Gecikti", "Not");
         for (EquipmentLoanEntity l : open) {
             held.row(l.getItem().getName(), AttendanceRules.fullName(l.getStudent()), l.outstanding(), l.getGivenOn(), l.getExpectedBackOn(),
@@ -132,7 +123,14 @@ public class EquipmentExportServiceImpl implements EquipmentExportService {
             long out = out(row);
             list.row(i.getName(), i.getTotalQuantity(), out, i.getTotalQuantity() - out, i.getNote(), Styled.of(share(out, i.getTotalQuantity()), Format.PERCENT));
         }
-        list.bars(5).finish();
+        list.finish();
+
+        XlsxSheet late = book.sheet("Geciken iadeler");
+        late.list("Öğrenci", "Malzeme tipi", "Adet", "Veriliş tarihi", "Beklenen iade tarihi", "Gecikme (gün)");
+        open.stream().filter(l -> overdue(l, today)).sorted(Comparator.comparing(EquipmentLoanEntity::getExpectedBackOn)) // the longest overdue first
+                .forEach(l -> late.row(AttendanceRules.fullName(l.getStudent()), l.getItem().getName(), l.outstanding(), l.getGivenOn(), l.getExpectedBackOn(),
+                        ChronoUnit.DAYS.between(l.getExpectedBackOn(), today)));
+        late.finish();
     }
 
     private static void summary(XlsxSummary page, List<Object[]> stock, long late) {
@@ -146,15 +144,10 @@ public class EquipmentExportServiceImpl implements EquipmentExportService {
         }
         boolean all = stock.size() <= XlsxSummary.CHART_ROWS;
         List<Object[]> shown = all ? stock : stock.stream().sorted(Comparator.comparingLong(EquipmentExportServiceImpl::out).reversed()).limit(XlsxSummary.CHART_ROWS).toList();
-        int top = page.tableTop();
-        int last = top + shown.size() - 1;
         page.table(all ? "Malzemelere göre" : "Öğrencilerde en çok olan " + shown.size() + " malzeme", List.of("Malzeme tipi", "Toplam", "Öğrencilerde", "Depoda", "Kullanım oranı"),
                 List.of(Format.INT, Format.INT, Format.INT, Format.PERCENT), shown.stream().map(r -> new Object[]{((EquipmentItemEntity) r[0]).getName(), total(r), out(r),
                         total(r) - out(r), share(out(r), total(r))}).toList(), null);
-        page.bars(top, last, 4);
-        page.note((all ? "" : "Bütün malzemeler Stok sayfasında. ") + "Geciken iadelerin kimde olduğu Geciken iadeler sayfasında; en uzun geciken en üstte.").skip(1);
-        page.chart(new XlsxChart("Depoda ve öğrencilerde", true, true, false, top, last,
-                List.of(new Series("Depoda", 3, XlsxChart.BLUE), new Series("Öğrencilerde", 2, XlsxChart.ORANGE)), shown.stream().mapToLong(EquipmentExportServiceImpl::total).max().orElse(0)), 0, page.next(), 5, page.next() + 19);
+        page.note((all ? "" : "Bütün malzemeler Stok sayfasında. ") + "Geciken iadelerin kimde olduğu Geciken iadeler sayfasında; en uzun geciken en üstte.");
     }
 
     private static boolean overdue(EquipmentLoanEntity l, LocalDate today) {

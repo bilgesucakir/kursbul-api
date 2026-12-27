@@ -8,6 +8,7 @@ import com.kursbul.api.dto.dues.DuesCourseResponse;
 import com.kursbul.api.dto.dues.DuesMultiPeriodRequest;
 import com.kursbul.api.dto.dues.DuesRecordRequest;
 import com.kursbul.api.dto.dues.DuesRecordResponse;
+import com.kursbul.api.dto.dues.DuesStudentsResponse;
 import com.kursbul.api.service.dues.DuesService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -53,6 +54,14 @@ public class DuesController {
     public DuesCourseResponse list(@PathVariable UUID providerId, @PathVariable UUID courseId,
                                    @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate period) {
         return dues.list(providerId, courseId, period);
+    }
+
+    @Operation(summary = "The students of the course, each with their own periods and which are paid (the payment entry screen): MONTHLY and YEARLY from the first aidat period (at most 24 months back) to 11 months ahead; PER_TERM and PER_SESSION the date `period` (default today) plus the recorded ones; ONE_TIME a single period. A free course answers courseFree true and no students. Never gated")
+    @GetMapping("/students")
+    @PreAuthorize(MEMBER)
+    public DuesStudentsResponse students(@PathVariable UUID providerId, @PathVariable UUID courseId,
+                                         @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate period) {
+        return dues.students(providerId, courseId, period);
     }
 
     @Operation(summary = "Record one period of one student (\"Ödendi\"). Amount default = the pre-fill (personal amount, else the regular price, never the İndirim); another amount sets differentAmountEntered. 409 DUES_ALREADY_RECORDED for a period that is recorded. Needs DUES")

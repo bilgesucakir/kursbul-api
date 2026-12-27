@@ -7,10 +7,15 @@ import com.kursbul.api.dto.dues.DuesCancelRequest;
 import com.kursbul.api.dto.dues.DuesCorrectRequest;
 import com.kursbul.api.dto.dues.DuesCourseResponse;
 import com.kursbul.api.dto.dues.DuesMultiPeriodRequest;
+import com.kursbul.api.dto.dues.DuesRecordPageResponse;
 import com.kursbul.api.dto.dues.DuesRecordRequest;
 import com.kursbul.api.dto.dues.DuesRecordResponse;
-import com.kursbul.api.dto.dues.DuesStatusResponse;
+import com.kursbul.api.dto.dues.DuesRecordSort;
+import com.kursbul.api.dto.dues.DuesStatusPageResponse;
+import com.kursbul.api.dto.dues.DuesStatusSort;
+import com.kursbul.api.dto.dues.DuesStudentsResponse;
 import com.kursbul.api.dto.dues.DuesTotalsResponse;
+import com.kursbul.api.entity.course.enums.BillingPeriod;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.UUID;
@@ -28,6 +33,12 @@ public interface DuesService {
      * price any more) still lists its old records, with {@code courseFree} true (see {@link DuesCourseResponse}); only new records are refused for it.
      */
     DuesCourseResponse list(UUID providerId, UUID courseId, LocalDate period);
+
+    /**
+     * The students of the course, each with their own periods and which of them are paid: for a monthly or yearly course from the first aidat period (at most
+     * 24 months back) to 11 months ahead; for a term or a lesson the date {@code period} (default today) plus the recorded ones; one period for a one-time course.
+     */
+    DuesStudentsResponse students(UUID providerId, UUID courseId, LocalDate period);
 
     DuesRecordResponse record(UUID providerId, UUID courseId, DuesRecordRequest request);
 
@@ -51,9 +62,17 @@ public interface DuesService {
     DuesTotalsResponse totals(UUID providerId, UUID courseId, LocalDate from, LocalDate to);
 
     /**
+     * The RECORDED payments of the provider, one row each, with the sum over every match. All filters are optional: the course, the student's name
+     * ({@code q}, Turkish letters folded), and the payment date ({@code from} to {@code to}, both included, each may be left out). 404
+     * {@code COURSE_NOT_FOUND} for a foreign {@code courseId}, 400 {@code INVALID_PERIOD} when {@code from} is after {@code to}.
+     */
+    DuesRecordPageResponse records(UUID providerId, UUID courseId, String q, LocalDate from, LocalDate to, DuesRecordSort sort, int page, int size);
+
+    /**
      * The "paid until" view: every active student with an open enrolment today in the courses of the provider that have aidat (optionally one course),
-     * with the latest recorded period and whether the period of today is recorded. Sorted by course name, then student name; paged in memory.
+     * with the latest recorded period and whether the period of today is recorded. Sorted by {@code sort} (default course name, then student name); paged in memory.
+     * {@code q} keeps the students whose name contains it.
      * {@code overdueOnly} keeps only the rows with {@code overdue == true}. 404 {@code COURSE_NOT_FOUND} for a foreign {@code courseId}.
      */
-    PageResponse<DuesStatusResponse> status(UUID providerId, UUID courseId, boolean overdueOnly, int page, int size);
+    DuesStatusPageResponse status(UUID providerId, UUID courseId, String q, boolean overdueOnly, DuesStatusSort sort, int page, int size);
 }

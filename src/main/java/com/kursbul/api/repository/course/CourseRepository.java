@@ -3,6 +3,7 @@ package com.kursbul.api.repository.course;
 import com.kursbul.api.entity.course.CourseEntity;
 import com.kursbul.api.entity.course.enums.CourseStatus;
 import com.kursbul.api.entity.course.enums.LocationMode;
+import java.time.LocalDate;
 import java.util.Optional;
 import java.util.UUID;
 import jakarta.persistence.LockModeType;
@@ -44,6 +45,11 @@ public interface CourseRepository extends JpaRepository<CourseEntity, UUID>, Jpa
     @Modifying(flushAutomatically = true, clearAutomatically = true)
     @Query("update CourseEntity c set c.duesReminderStartDay = :startDay, c.duesReminderEndDay = :endDay where c.id = :id")
     int setDuesReminder(@Param("id") UUID id, @Param("startDay") Short startDay, @Param("endDay") Short endDay);
+
+    /** Sets or clears the payment dates of a ONE_TIME course, leaving the version of the course alone (as {@link #setDuesReminder}). Both null clears. */
+    @Modifying(flushAutomatically = true, clearAutomatically = true)
+    @Query("update CourseEntity c set c.duesWindowStart = :start, c.duesWindowEnd = :end where c.id = :id")
+    int setDuesWindow(@Param("id") UUID id, @Param("start") LocalDate start, @Param("end") LocalDate end);
 
     /**
      * The courses the daily dues reminder job looks at (doc 33 section 17): reminder days set, MONTHLY, not free, not archived, of an active provider.

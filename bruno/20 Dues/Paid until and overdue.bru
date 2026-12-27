@@ -15,6 +15,8 @@ params:query {
   size: 20
   ~courseId: {{courseId}}
   ~overdueOnly: true
+  ~q: ada
+  ~sort: PAID_UNTIL_ASC
 }
 
 tests {
@@ -24,5 +26,5 @@ tests {
 }
 
 docs {
-  Read-only. Active students with an open enrolment today in the courses that have aidat, one row per student and course: lastPaidPeriodStart, paidUntil (last day of the latest recorded period, null for ONE_TIME), lastPaidOn, the period of today (currentPeriodStart / End) and overdue = the period of today is not recorded (MONTHLY, YEARLY, ONE_TIME; null for PER_TERM and PER_SESSION; false while the first aidat period is ahead). Optional courseId, overdueOnly=true. Sorted by course then name. Never gated. Errors: 404 COURSE_NOT_FOUND.
+  Read-only. Active students with an open enrolment today in the courses that have aidat, one row per student and course: lastPaidPeriodStart, paidUntil (last day of the latest recorded period, null for ONE_TIME), lastPaidOn, the period of today (currentPeriodStart / End) and overdue = the period of today is not recorded (MONTHLY, YEARLY, ONE_TIME, and PER_TERM with no term recorded for the enrolment; null for PER_SESSION; false while the first aidat period or the payment dates are ahead), dueOn (the last payment day the kurum set) and late. Optional courseId, overdueOnly=true. q searches the student name. sort: COURSE_ASC (default), COURSE_DESC, NAME_ASC, NAME_DESC, PAID_UNTIL_ASC, PAID_UNTIL_DESC, AMOUNT_ASC, AMOUNT_DESC. Also overdueStudentCount and overdueAmount over every match. Never gated. Errors: 404 COURSE_NOT_FOUND.
 }

@@ -36,10 +36,6 @@ public record XlsxChart(String title, boolean lying, boolean stacked, boolean pe
     public static final String GREEN = "2EC27E";
     public static final String ORANGE = "FF9F1C";
     public static final String PINK = "FF8A80";
-    /** The order of the course colours; checked for colour-blind readers (doc 24 section 4a). */
-    public static final List<String> COURSE_COLOURS = List.of(BLUE, GREEN, ORANGE, "7A3FC4", "E0567A");
-    /** "The other courses" together. */
-    public static final String REST = "9AA5B8";
 
     /** One set of bars: its name in the legend, the column with its numbers and its colour. */
     public record Series(String name, int col, String colour) {

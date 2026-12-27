@@ -8,6 +8,7 @@ import com.kursbul.api.dto.equipment.EquipmentGiveCourseRequest;
 import com.kursbul.api.dto.equipment.EquipmentGiveRequest;
 import com.kursbul.api.dto.equipment.EquipmentGiveResponse;
 import com.kursbul.api.dto.equipment.EquipmentLoanResponse;
+import com.kursbul.api.dto.equipment.EquipmentLoanSort;
 import com.kursbul.api.dto.equipment.EquipmentLoanStudentRequest;
 import com.kursbul.api.dto.equipment.EquipmentReturnRequest;
 import com.kursbul.api.dto.equipment.EquipmentReturnResponse;
@@ -34,8 +35,14 @@ import com.kursbul.api.service.equipment.support.EquipmentStock;
 import com.kursbul.api.service.membership.EntitlementService;
 import com.kursbul.api.service.provider.support.ProviderAccess;
 import com.kursbul.api.util.StatsDays;
+import com.kursbul.api.util.Text;
+import com.kursbul.api.util.SortSupport;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.attendance.AttendanceRules;
+import jakarta.persistence.criteria.Expression;
+import jakarta.persistence.criteria.Order;
+import jakarta.persistence.criteria.Path;
+import jakarta.persistence.criteria.Predicate;
 import java.time.Clock;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -47,6 +54,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -257,6 +265,60 @@ public class EquipmentLoanServiceImpl implements EquipmentLoanService {
         items.findByIdAndProvider_Id(itemId, providerId).orElseThrow(EquipmentServiceImpl::notFound);
         LocalDate today = StatsDays.today(clock);
         return PageResponse.of(loans.findOfItemByStatus(itemId, filter(status), PageRequest.of(page, size)), l -> mapper.loan(l, today));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PageResponse<EquipmentLoanResponse> allLoans(UUID providerId, UUID itemId, String q, LoanStatusFilter status, boolean overdueOnly,
+                                                        EquipmentLoanSort sort, int page, int size) {
+        access.load(providerId);
+        if (itemId != null) {
+            items.findByIdAndProvider_Id(itemId, providerId).orElseThrow(EquipmentServiceImpl::notFound);
+        }
+        LocalDate today = StatsDays.today(clock);
+        String needle = Text.trimToNull(q) == null ? null : "%" + Text.escapeLike(Text.fold(Text.normalizeName(q))) + "%";
+        Specification<EquipmentLoanEntity> spec = (root, query, cb) -> {
+            Path<EquipmentItemEntity> item = root.get("item");
+            Path<StudentEntity> student = root.get("student");
+            List<Predicate> where = new ArrayList<>();
+            where.add(cb.equal(item.get("provider").get("id"), providerId));
+            if (itemId != null) {
+                where.add(cb.equal(item.get("id"), itemId));
+            }
+            Expression<String> studentName = SortSupport.fold(cb, cb.concat(cb.concat(student.get("firstName"), " "), student.get("lastName")));
+            Expression<String> itemName = SortSupport.fold(cb, item.get("name"));
+            if (needle != null) {
+                where.add(cb.or(cb.like(studentName, needle, '\\'), cb.like(itemName, needle, '\\')));
+            }
+            Predicate open = cb.and(cb.isTrue(root.get("returnable")), cb.lessThan(root.<Integer>get("returnedQuantity"), root.<Integer>get("quantity")));
+            if (overdueOnly) {
+                where.add(cb.and(open, cb.lessThan(root.<LocalDate>get("expectedBackOn"), today)));
+            } else if (status == LoanStatusFilter.OPEN) {
+                where.add(open);
+            } else if (status == LoanStatusFilter.CLOSED) {
+                where.add(cb.not(open));
+            }
+            if (query.getResultType() != Long.class && query.getResultType() != long.class) {
+                List<Order> order = new ArrayList<>();
+                EquipmentLoanSort by = sort == null ? EquipmentLoanSort.GIVEN_DESC : sort;
+                switch (by) {
+                    case GIVEN_ASC, GIVEN_DESC -> { }
+                    case EXPECTED_ASC, EXPECTED_DESC -> {
+                        order.add(cb.asc(cb.selectCase().when(cb.isNull(root.get("expectedBackOn")), 1).otherwise(0)));
+                        order.add(SortSupport.order(cb, root.get("expectedBackOn"), by == EquipmentLoanSort.EXPECTED_ASC));
+                    }
+                    case ITEM_ASC, ITEM_DESC -> order.add(SortSupport.order(cb, itemName, by == EquipmentLoanSort.ITEM_ASC));
+                    case STUDENT_ASC, STUDENT_DESC -> order.add(SortSupport.order(cb, studentName, by == EquipmentLoanSort.STUDENT_ASC));
+                    case QUANTITY_ASC, QUANTITY_DESC -> order.add(SortSupport.order(cb, root.get("quantity"), by == EquipmentLoanSort.QUANTITY_ASC));
+                }
+                order.add(SortSupport.order(cb, root.get("givenOn"), by == EquipmentLoanSort.GIVEN_ASC));
+                order.add(SortSupport.order(cb, root.get("createdAt"), by == EquipmentLoanSort.GIVEN_ASC));
+                order.add(cb.desc(root.get("id")));
+                query.orderBy(order);
+            }
+            return cb.and(where.toArray(Predicate[]::new));
+        };
+        return PageResponse.of(loans.findAll(spec, PageRequest.of(page, size)), l -> mapper.loan(l, today));
     }
 
     @Override

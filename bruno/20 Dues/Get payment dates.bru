@@ -1,0 +1,21 @@
+meta {
+  name: Get payment dates
+  type: http
+  seq: 20
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/payment-window
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  The payment dates of a one-time course: {enabled, startDate, endDate}, nulls when none are set. Never gated. Errors: 403 FORBIDDEN; 404 COURSE_NOT_FOUND.
+}

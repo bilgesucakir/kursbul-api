@@ -29,7 +29,7 @@ All routes need a logged-in account that is **OWNER or STAFF of the provider** i
 
 - **`acknowledgeKvkk=true` is required.** The web app shows the warning (the provider becomes the data controller of the file under KVKK) and sends the flag. Missing or false: **400 `KVKK_ACKNOWLEDGEMENT_REQUIRED`**, nothing is read, nothing is logged.
 - `statuses`: comma separated `ApplicationStatus` values; default every status (except `COURSE_DELETED`, which a live course never has). An unknown value is 400.
-- Sheets: `Özet` (section 4a), `Başvurular`, `Bilgi`.
+- Sheets: `Başvurular`, `Özet`, `Bilgi` (section 4a).
 - Rows: the applications of the course, newest first. The sheet "Başvurular" has Turkish headers: `Ad Soyad`, `Yaş` (`Yaş / Sınıf` for Eğitim: the grade as "8. sınıf", "Üniversite" for 13), `Cinsiyet` (**sports courses only**), `Başvuran` (Kendisi / Çocuğu / Diğer), `Veli / vasi adı soyadı`, `Veli / vasi telefonu` (only when the applicant is under 18 and has a guardian), `Başvuranın telefonu`, `Durum`, `Başvuru tarihi`, `Kabul tarihi` (real date cells), `Başvuru ayı`, `Kabule kadar (gün)`. The age is the age today.
 - **No account email or account id** is read or written: the rows come from the application only.
 - **Health data is never exported** (owner decision 2026-12-06). There are no `Boy (cm)`, `Kilo (kg)`, `Destek ihtiyacı` or `Destek ihtiyacı açıklaması` columns, and the support-needs text is not decrypted here. The old `includeHealth` parameter is gone; a client that still sends it is ignored, with no error.
@@ -74,17 +74,19 @@ Pages: a title page (provider name, period, date) and then: the funnel (this per
 
 All five files share one design (`util/export`: `XlsxBook`, `XlsxSummary`, `XlsxSheet`, `XlsxStyles`, `XlsxChart`, `XlsxCalc`, `XlsxFormula`).
 
-- **`Özet` comes first**: a navy title band (kurum, course, range), a row of totals, small tables with bars, and a chart. No pivot table (owner).
-- **Yellow boxes** choose a course or a month; the totals, tables and charts of the sheet follow. They read the hidden sheet `Hesap`, which holds sums per course and month and never a person. A box with fewer than two choices is left out. The values are also stored in the file, so a phone preview shows them without calculating.
-- **List sheets**: a navy heading row that stays in place, filters on every column, real dates and amounts, a total row where one makes sense. Red marks what needs a look (attendance under 70 %, a month without an aidat record, a late return).
+- **The lists come first** and the file opens on them (owner, 2026-12-27; `XlsxBook.tablesFirst()`). Each list is a real Excel table (`XlsxSheet.finish()`), so every column filters and sorts. They are not aggregating pivot tables.
+- **Charts and bars only in the İstatistikler file**, where `Özet` stays first.
+- **`Özet`** follows the lists: a navy title band (kurum, course, range), a row of totals and small tables.
+- **Yellow boxes** choose a course or a month; the totals and tables of the sheet follow. They read the hidden sheet `Hesap`, which holds sums per course and month and never a person. A box with fewer than two choices is left out. The values are also stored in the file, so a phone preview shows them without calculating.
+- **List sheets**: a navy heading row that stays in place, real dates and amounts, a total row where one makes sense. Red marks what needs a look (attendance under 70 %, a month without an aidat record, a late return).
 - **`Bilgi` comes last**: the range, the row count and the KVKK warning.
 
 | File | Sheets |
 |---|---|
-| Yoklama | `Özet`, `Öğrenciler` (rate per student), `Çizelge` (student by day, to print), `Yoklama`, `Bilgi` |
-| Aidat | `Özet`, `Öğrenci ve ay` (who paid which month; monthly courses only), `Aidat`, `Bilgi` |
-| Malzeme | `Özet`, `Geciken iadeler`, `Öğrencilerde`, `Stok`, `Bilgi` |
-| Başvurular | `Özet`, `Başvurular`, `Bilgi` |
+| Yoklama | `Öğrenciler` (rate per student), `Çizelge` (student by day, to print), `Yoklama`, `Özet`, `Bilgi` |
+| Aidat | `Aidat` (one row per payment, with `Ödeme durumu` (`Zamanında` / `Geç`, empty when not known)), `Öğrenci ve ay` (who paid which month; monthly courses only), `Özet`, `Bilgi` |
+| Malzeme | `Kimde ne var`, `Stok`, `Geciken iadeler`, `Özet`, `Bilgi` |
+| Başvurular | `Başvurular`, `Özet`, `Bilgi` |
 | İstatistikler | section 2 |
 
 ## 5. Dependencies
@@ -153,6 +155,6 @@ The summary PDF of the **previous calendar month** is emailed to each provider's
 
 ## 12. Equipment export and the upload (club management M5 + M2, [doc 34](34-api-equipment.md))
 
-`GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` (`EXPORT_EXCEL`, `ExportLimiter`, KVKK flag required, log `EXPORT_EQUIPMENT`): `malzeme-<day>.xlsx` with sheets `Özet`, `Geciken iadeler`, `Öğrencilerde` (who holds what, one row per open returnable loan, at most 50 000 rows), `Stok` (total, out, in store and `Kullanım oranı` per type) and `Bilgi` (the KVKK warning). Text cells go through the formula guard.
+`GET /api/v1/providers/{providerId}/equipment/export?acknowledgeKvkk=true` (`EXPORT_EXCEL`, `ExportLimiter`, KVKK flag required, log `EXPORT_EQUIPMENT`): `malzeme-<day>.xlsx` with sheets `Geciken iadeler`, `Özet`, `Kimde ne var` (who holds what, one row per open returnable loan, at most 50 000 rows), `Stok` (total, out, in store and `Kullanım oranı` per type) and `Bilgi` (the KVKK warning). Text cells go through the formula guard.
 
 **This is the first place where the API reads an uploaded spreadsheet** (it was write only before). Only the Malzeme upload: `POST /equipment/import/check` (multipart, `.xlsx` or `.csv`, at most 1 MB and 500 rows, `.xlsx` is read with a streaming SAX parser under the POI `ZipSecureFile` limits, formulas are never evaluated, the file is never stored). Details: [doc 34](34-api-equipment.md) section 4.

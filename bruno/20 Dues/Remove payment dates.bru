@@ -1,0 +1,21 @@
+meta {
+  name: Remove payment dates
+  type: http
+  seq: 22
+}
+
+delete {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/courses/{{courseId}}/dues/payment-window
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("status is 204", function () {
+    expect(res.status).to.equal(204);
+  });
+}
+
+docs {
+  Removes the payment dates; 204 also when none were set. Needs DUES.
+}

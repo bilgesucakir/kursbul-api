@@ -15,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -47,16 +48,17 @@ public class CourseController {
         this.courses = courses;
     }
 
-    @Operation(summary = "List the courses of a provider (filters status, type; sort NEWEST (default, latest change first) / OLDEST / NAME_ASC / NAME_DESC, else 400; page, size up to 100)")
+    @Operation(summary = "List the courses of a provider (filters status, type, q = part of the name, up to 100 characters; sort NEWEST (default, latest change first) / OLDEST / NAME_ASC / NAME_DESC, else 400; page, size up to 100)")
     @GetMapping
     @PreAuthorize(MEMBER)
     public PageResponse<CourseSummaryResponse> list(@PathVariable UUID providerId,
                                                     @RequestParam(required = false) CourseStatus status,
                                                     @RequestParam(required = false) CourseType type,
+                                                    @RequestParam(required = false) @Size(max = 100) String q,
                                                     @RequestParam(required = false) CourseListSort sort,
                                                     @RequestParam(defaultValue = "0") @Min(0) int page,
                                                     @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
-        return courses.list(providerId, status, type, sort, page, size);
+        return courses.list(providerId, status, type, q, sort, page, size);
     }
 
     @Operation(summary = "Courses per status (DRAFT, PUBLISHED, ARCHIVED, zeros included) and the total, optional filter type: the numbers of the list tabs")

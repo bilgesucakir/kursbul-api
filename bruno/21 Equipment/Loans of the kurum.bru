@@ -1,0 +1,28 @@
+meta {
+  name: Loans of the kurum
+  type: http
+  seq: 21
+}
+
+get {
+  url: {{baseUrl}}/api/v1/providers/{{providerId}}/equipment/loans
+  body: none
+  auth: inherit
+}
+
+params:query {
+  ~q: 
+  ~itemId: 
+  ~status: OPEN
+  ~sort: GIVEN_DESC
+}
+
+tests {
+  test("status is 200", function () {
+    expect(res.status).to.equal(200);
+  });
+}
+
+docs {
+  Who holds what: every loan of the kurum, open ones by default (doc 34).
+}

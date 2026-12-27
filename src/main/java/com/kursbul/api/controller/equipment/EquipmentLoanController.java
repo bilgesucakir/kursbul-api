@@ -5,6 +5,7 @@ import com.kursbul.api.dto.equipment.EquipmentGiveCourseRequest;
 import com.kursbul.api.dto.equipment.EquipmentGiveRequest;
 import com.kursbul.api.dto.equipment.EquipmentGiveResponse;
 import com.kursbul.api.dto.equipment.EquipmentLoanResponse;
+import com.kursbul.api.dto.equipment.EquipmentLoanSort;
 import com.kursbul.api.dto.equipment.EquipmentReturnRequest;
 import com.kursbul.api.dto.equipment.EquipmentReturnResponse;
 import com.kursbul.api.dto.equipment.EquipmentStudentLoansResponse;
@@ -15,6 +16,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Size;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -77,6 +79,20 @@ public class EquipmentLoanController {
                                                          @RequestParam(defaultValue = "0") @Min(0) int page,
                                                          @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
         return loans.itemLoans(providerId, itemId, status, page, size);
+    }
+
+    @Operation(summary = "The loans of the whole kurum: who holds what, how many and since when. Optional itemId, q (part of the item or student name, up to 100 characters), status OPEN (default) / CLOSED / ALL, overdueOnly; "
+            + "sort GIVEN_DESC (default) / GIVEN_ASC / EXPECTED_ASC / EXPECTED_DESC / ITEM_ASC / ITEM_DESC / STUDENT_ASC / STUDENT_DESC / QUANTITY_ASC / QUANTITY_DESC, else 400; page, size up to 100. Never gated")
+    @GetMapping("/equipment/loans")
+    @PreAuthorize(MEMBER)
+    public PageResponse<EquipmentLoanResponse> allLoans(@PathVariable UUID providerId, @RequestParam(required = false) UUID itemId,
+                                                        @RequestParam(required = false) @Size(max = 100) String q,
+                                                        @RequestParam(defaultValue = "OPEN") LoanStatusFilter status,
+                                                        @RequestParam(defaultValue = "false") boolean overdueOnly,
+                                                        @RequestParam(required = false) EquipmentLoanSort sort,
+                                                        @RequestParam(defaultValue = "0") @Min(0) int page,
+                                                        @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size) {
+        return loans.allLoans(providerId, itemId, q, status, overdueOnly, sort, page, size);
     }
 
     @Operation(summary = "Overdue returns: open returnable loans whose expected return day is before today, the oldest first")
