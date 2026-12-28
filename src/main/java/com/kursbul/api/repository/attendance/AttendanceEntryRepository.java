@@ -61,6 +61,11 @@ public interface AttendanceEntryRepository extends JpaRepository<AttendanceEntry
     Page<AttendanceEntryEntity> findPageOfStudentInCourse(@Param("studentId") UUID studentId, @Param("courseId") UUID courseId, @Param("from") Instant from,
                                                           @Param("to") Instant to, Pageable pageable);
 
+    /** Rows of (course id, student id, held at, present) of the provider's courses that are paid per lesson, from {@code from} on (doc 33 section 8a). */
+    @Query("select c.id, e.student.id, s.heldAt, e.present from AttendanceEntryEntity e join e.session s join s.course c where c.provider.id = :providerId "
+            + "and c.billingPeriod = com.kursbul.api.entity.course.enums.BillingPeriod.PER_SESSION and s.heldAt >= :from")
+    List<Object[]> lessonMarksOfProvider(@Param("providerId") UUID providerId, @Param("from") Instant from);
+
     /** One row (marks, present marks) of a student over all courses of the provider. */
     @Query("select count(e), coalesce(sum(case when e.present = true then 1 else 0 end), 0) from AttendanceEntryEntity e "
             + "where e.student.id = :studentId and e.session.course.provider.id = :providerId and e.session.heldAt >= :from and e.session.heldAt < :to")

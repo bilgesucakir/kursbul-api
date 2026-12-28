@@ -503,7 +503,7 @@ class DuesGapsTest extends DuesTestBase {
     void aTermStudentIsUnpaidUntilATermIsRecordedForTheEnrolment() throws Exception {
         Org org = org();
         String term = paid(org, "PER_TERM", "500");
-        String lesson = paid(org, "PER_SESSION", "20");
+        String lesson = lessons(org, "20"); // no program: no lesson to pay
         String ada = student(org.owner(), org, "Ada", "Kaya");
         String can = student(org.owner(), org, "Can", "Tas"); // came back: the term of the old enrolment does not count for the new one
         enrol(ada, term, "2026-01-01", null);
@@ -514,13 +514,87 @@ class DuesGapsTest extends DuesTestBase {
 
         String open = ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true", null), 200);
         assertThat(list(open, "$.items[*].studentId")).containsExactly(ada, can);
-        assertThat(list(open, "$.items[*].billingPeriod")).containsExactly("PER_TERM", "PER_TERM"); // a per-lesson course stays out
+        assertThat(list(open, "$.items[*].billingPeriod")).containsExactly("PER_TERM", "PER_TERM"); // no lesson, nothing unpaid
         assertThat(JsonPath.<List<Boolean>>read(open, "$.items[*].late")).containsExactly(false, false);
         assertThat(dec(open, "$.overdueAmount")).isEqualByComparingTo("1000");
 
         record(org.owner(), org, term, rec(ada, "2026-09-14", null));
         record(org.owner(), org, term, rec(can, "2026-09-14", null));
         assertThat(list(ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true", null), 200), "$.items")).isEmpty();
+    }
+
+    /** A per-lesson course with lessons on these weekdays (1 = Monday) and no first or last day. */
+    private String lessons(Org org, String price, int... weekdays) throws Exception {
+        String course = paid(org, "PER_SESSION", price);
+        jdbc.update("update course set start_date = null, end_date = null where id = ?::uuid", course);
+        jdbc.update("delete from course_schedule_slot where course_id = ?::uuid", course);
+        for (int day : weekdays) {
+            jdbc.update("insert into course_schedule_slot (id, course_id, day_of_week, start_time, end_time) values (gen_random_uuid(), ?::uuid, ?, '10:00', '11:00')", course, day);
+        }
+        return course;
+    }
+
+    private void mark(String course, LocalDate day, String student, boolean present) {
+        String id = java.util.UUID.randomUUID().toString();
+        jdbc.update("insert into attendance_session (id, course_id, held_at) values (?::uuid, ?::uuid, ?::timestamptz)", id, course, day + "T10:00:00+03:00");
+        jdbc.update("insert into attendance_entry (session_id, student_id, present) values (?::uuid, ?::uuid, ?)", id, student, present);
+    }
+
+    @Test
+    void aPastLessonWithoutAPaymentIsUnpaid() throws Exception {
+        Org org = org();
+        LocalDate today = LocalDate.now(DuesRules.ZONE);
+        LocalDate first = today.minusDays(21); // the lessons are on this weekday: 21, 14 and 7 days ago, and today
+        String course = lessons(org, "20", first.getDayOfWeek().getValue());
+        String ada = student(org.owner(), org, "Ada", "Kaya");
+        String can = student(org.owner(), org, "Can", "Tas");
+        String ela = student(org.owner(), org, "Ela", "Uz");
+        enrol(ada, course, first.toString(), null);
+        enrol(can, course, first.toString(), null, null, "15");
+        enrol(ela, course, today.minusDays(6).toString(), null); // joined after the last lesson
+        mark(course, today.minusDays(14), ada, false);           // absent: not a lesson to pay
+        mark(course, today.minusDays(10), ada, true);            // a lesson outside the program
+        Map<String, Object> paid = rec(can, today.minusDays(7).toString(), null);
+        paid.put("paidOn", today.minusDays(7).toString());
+        String payment = read(record(org.owner(), org, course, paid), "$.id");
+
+        String open = ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true", null), 200);
+        assertThat(list(open, "$.items[*].studentId")).containsExactly(ada, can);
+        assertThat(JsonPath.<List<Integer>>read(open, "$.items[*].unpaidLessons")).containsExactly(3, 2);
+        assertThat(list(open, "$.items[*].unpaidSince")).containsExactly(first.toString(), first.toString());
+        assertThat(dec(open, "$.items[0].amount")).isEqualByComparingTo("20");
+        assertThat(dec(open, "$.items[0].openAmount")).isEqualByComparingTo("60");
+        assertThat(dec(open, "$.overdueAmount")).isEqualByComparingTo("90");
+        String all = ok(call(org.owner(), "GET", statusUrl(org), null), 200);
+        assertThat(JsonPath.<List<Boolean>>read(all, "$.items[*].overdue")).containsExactly(true, true, false);
+        assertThat(JsonPath.<Object>read(all, "$.items[2].openAmount")).isNull();
+
+        // The entry screen offers the same days, next to the chosen one (today).
+        String entry = ok(call(org.owner(), "GET", url(org, course) + "/students", null), 200);
+        assertThat(list(entry, "$.students[0].periods[*].start")).containsExactly(first.toString(), today.minusDays(10).toString(), today.minusDays(7).toString(), today.toString());
+        assertThat(list(entry, "$.students[1].periods[?(@.paid != null)].start")).containsExactly(today.minusDays(7).toString());
+
+        ok(call(org.owner(), "POST", url(org, course) + "/" + payment + "/cancel", Map.of("version", 0, "reason", "Yanlış")), 200);
+        open = ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true&sort=AMOUNT_DESC", null), 200);
+        assertThat(JsonPath.<List<Integer>>read(open, "$.items[*].unpaidLessons")).containsExactly(3, 3); // a cancelled payment does not count
+    }
+
+    @Test
+    void lessonsBeforeTheFirstPeriodOrOutsideTheCourseAreNotUnpaid() throws Exception {
+        Org org = org();
+        LocalDate today = LocalDate.now(DuesRules.ZONE);
+        String course = lessons(org, "20", 1, 2, 3, 4, 5, 6, 7); // a lesson every day
+        String ada = student(org.owner(), org, "Ada", "Kaya");
+        String can = student(org.owner(), org, "Can", "Tas");
+        enrol(ada, course, today.minusDays(30).toString(), null, today.minusDays(5).toString(), null);
+        enrol(can, course, today.minusYears(3).toString(), null);
+        String open = ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true", null), 200);
+        assertThat(JsonPath.<Integer>read(open, "$.items[0].unpaidLessons")).isEqualTo(5);
+        assertThat(JsonPath.<String>read(open, "$.items[1].unpaidSince")).isEqualTo(today.minusMonths(DuesRules.LESSON_MONTHS_BACK).toString());
+
+        jdbc.update("update course set start_date = ?::date, end_date = ?::date where id = ?::uuid", today.minusDays(4).toString(), today.minusDays(3).toString(), course);
+        open = ok(call(org.owner(), "GET", statusUrl(org) + "?overdueOnly=true", null), 200);
+        assertThat(JsonPath.<List<Integer>>read(open, "$.items[*].unpaidLessons")).containsExactly(2, 2);
     }
 
     @Test

@@ -139,6 +139,12 @@ public interface DuesPaymentRepository extends JpaRepository<DuesPaymentEntity, 
     List<Object[]> recordedPairs(@Param("providerId") UUID providerId, @Param("billing") BillingPeriod billing, @Param("lo") LocalDate lo,
                                  @Param("hi") LocalDate hi);
 
+    /** Rows of (course id, student id, lesson day) of the RECORDED lessons of the provider's courses that are paid per lesson now, from {@code lo} on. */
+    @Query("select d.course.id, d.student.id, d.periodStart from DuesPaymentEntity d where d.course.provider.id = :providerId "
+            + "and d.status = com.kursbul.api.entity.dues.enums.DuesStatus.RECORDED and d.periodStart >= :lo "
+            + "and d.billingPeriod = com.kursbul.api.entity.course.enums.BillingPeriod.PER_SESSION and d.course.billingPeriod = d.billingPeriod")
+    List<Object[]> recordedLessons(@Param("providerId") UUID providerId, @Param("lo") LocalDate lo);
+
     /** The enrolments open on {@code today} of ACTIVE students in the courses of the provider, with student and course (read by the paid-until view, which keeps the dues courses). */
     @Query("select e from com.kursbul.api.entity.student.CourseEnrolmentEntity e join fetch e.student s join fetch e.course c "
             + "where c.provider.id = :providerId and s.status = com.kursbul.api.entity.student.enums.StudentStatus.ACTIVE and e.startDate <= :today "
