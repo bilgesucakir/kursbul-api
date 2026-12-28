@@ -57,7 +57,7 @@ public class DuesController {
         return dues.list(providerId, courseId, period, periodEnd);
     }
 
-    @Operation(summary = "The students of the course, each with their own periods and which are paid (the payment entry screen): MONTHLY and YEARLY from the first aidat period (at most 24 months back) to 11 months ahead; PER_TERM and PER_SESSION the date `period` (default today; a term up to `periodEnd`) plus the recorded ones; ONE_TIME a single period. A free course answers courseFree true and no students. Never gated")
+    @Operation(summary = "The students of the course, each with their own periods and which are paid (the payment entry screen): MONTHLY and YEARLY from the first aidat period (at most 24 months back) to 11 months ahead; PER_TERM and PER_SESSION the date `period` (default today; a term up to `periodEnd`) plus the recorded ones, for PER_SESSION also the past lessons without a payment; ONE_TIME a single period. A free course answers courseFree true and no students. Never gated")
     @GetMapping("/students")
     @PreAuthorize(MEMBER)
     public DuesStudentsResponse students(@PathVariable UUID providerId, @PathVariable UUID courseId,

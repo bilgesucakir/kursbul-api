@@ -32,6 +32,7 @@ import com.kursbul.api.entity.student.enums.StudentStatus;
 import com.kursbul.api.exception.ApiException;
 import com.kursbul.api.mapper.dues.DuesMapper;
 import com.kursbul.api.repository.account.AccountRepository;
+import com.kursbul.api.repository.attendance.AttendanceEntryRepository;
 import com.kursbul.api.repository.course.CourseRepository;
 import com.kursbul.api.repository.dues.DuesPaymentRepository;
 import com.kursbul.api.repository.student.CourseEnrolmentRepository;
@@ -46,6 +47,7 @@ import com.kursbul.api.util.SortSupport;
 import com.kursbul.api.util.Text;
 import com.kursbul.api.util.activitylog.ActivityActions;
 import com.kursbul.api.util.attendance.AttendanceRules;
+import com.kursbul.api.util.dues.DuesRules.Seat;
 import com.kursbul.api.util.dues.DuesRules;
 import com.kursbul.api.util.dues.DuesRules.Window;
 import jakarta.persistence.EntityManager;
@@ -59,6 +61,7 @@ import jakarta.persistence.criteria.Predicate;
 import jakarta.persistence.criteria.Root;
 import java.math.BigDecimal;
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.temporal.TemporalAdjusters;
 import java.util.ArrayList;
@@ -99,6 +102,7 @@ public class DuesServiceImpl implements DuesService {
     private final StudentRepository students;
     private final CourseRepository courses;
     private final AccountRepository accounts;
+    private final AttendanceEntryRepository attendance;
     private final ProviderAccess access;
     private final EntitlementService entitlements;
     private final DuesMapper mapper;
@@ -107,13 +111,14 @@ public class DuesServiceImpl implements DuesService {
     private final EntityManager em;
 
     public DuesServiceImpl(DuesPaymentRepository payments, CourseEnrolmentRepository enrolments, StudentRepository students, CourseRepository courses,
-                           AccountRepository accounts, ProviderAccess access, EntitlementService entitlements, DuesMapper mapper,
+                           AccountRepository accounts, AttendanceEntryRepository attendance, ProviderAccess access, EntitlementService entitlements, DuesMapper mapper,
                            ActivityLogService activity, Clock clock, EntityManager em) {
         this.payments = payments;
         this.enrolments = enrolments;
         this.students = students;
         this.courses = courses;
         this.accounts = accounts;
+        this.attendance = attendance;
         this.access = access;
         this.entitlements = entitlements;
         this.mapper = mapper;
@@ -200,7 +205,11 @@ public class DuesServiceImpl implements DuesService {
         LocalDate hi = calendar ? month.plusMonths(STUDENT_MONTHS_AHEAD) : chosen;
 
         Map<UUID, List<CourseEnrolmentEntity>> byStudent = new LinkedHashMap<>();
-        for (CourseEnrolmentEntity e : enrolments.findOverlapping(courseId, (termEnd == null ? hi : termEnd).with(TemporalAdjusters.lastDayOfMonth()), lo)) {
+        // Lessons: also who was there during the past lessons that can still be unpaid.
+        LessonBook book = billing == BillingPeriod.PER_SESSION ? lessonBook(providerId, today) : null;
+        LocalDate since = book == null ? lo : earlier(lo, today.minusMonths(DuesRules.LESSON_MONTHS_BACK));
+        LocalDate until = (termEnd == null ? hi : termEnd).with(TemporalAdjusters.lastDayOfMonth());
+        for (CourseEnrolmentEntity e : enrolments.findOverlapping(courseId, book != null && until.isBefore(today) ? today : until, since)) {
             byStudent.computeIfAbsent(e.getStudent().getId(), k -> new ArrayList<>()).add(e);
         }
         Map<UUID, List<DuesPaymentEntity>> paid = payments.findAllOfCourse(courseId).stream()
@@ -211,7 +220,7 @@ public class DuesServiceImpl implements DuesService {
         for (List<CourseEnrolmentEntity> own : byStudent.values()) {
             CourseEnrolmentEntity latest = own.stream().max(Comparator.comparing(CourseEnrolmentEntity::getStartDate)).orElseThrow();
             StudentEntity s = latest.getStudent();
-            List<DuesStudentsResponse.Period> periods = periodsOf(billing, own, paid.getOrDefault(s.getId(), List.of()), lo, hi, termEnd);
+            List<DuesStudentsResponse.Period> periods = periodsOf(billing, own, paid.getOrDefault(s.getId(), List.of()), lo, hi, termEnd, book);
             if (periods.isEmpty()) {
                 continue; // the first aidat period is further ahead than the screen looks
             }
@@ -226,7 +235,7 @@ public class DuesServiceImpl implements DuesService {
 
     /** The periods of one student, oldest first: every period an enrolment covers between {@code lo} and {@code hi}, and every record from {@code lo} on. */
     private static List<DuesStudentsResponse.Period> periodsOf(BillingPeriod billing, List<CourseEnrolmentEntity> own, List<DuesPaymentEntity> paid,
-                                                               LocalDate lo, LocalDate hi, LocalDate termEnd) {
+                                                               LocalDate lo, LocalDate hi, LocalDate termEnd, LessonBook book) {
         if (billing == BillingPeriod.ONE_TIME) {
             return List.of(new DuesStudentsResponse.Period(null, null, paid.isEmpty() ? null : paidOf(paid.get(0))));
         }
@@ -251,7 +260,14 @@ public class DuesServiceImpl implements DuesService {
                 }
             }
         }
+        if (book != null) {
+            own.forEach(e -> book.unpaid(e).forEach(day -> found.putIfAbsent(day, new DuesStudentsResponse.Period(day, day, null))));
+        }
         return List.copyOf(found.values());
+    }
+
+    private static LocalDate earlier(LocalDate a, LocalDate b) {
+        return b.isBefore(a) ? b : a;
     }
 
     private static DuesStudentsResponse.Paid paidOf(DuesPaymentEntity d) {
@@ -462,6 +478,8 @@ public class DuesServiceImpl implements DuesService {
             covered.put(billing, keys);
         }
 
+        LessonBook book = latest.values().stream().anyMatch(e -> e.getCourse().getBillingPeriod() == BillingPeriod.PER_SESSION) ? lessonBook(providerId, today) : null;
+
         List<DuesStatusResponse> rows = new ArrayList<>();
         for (CourseEnrolmentEntity e : latest.values()) {
             CourseEntity c = e.getCourse();
@@ -474,28 +492,31 @@ public class DuesServiceImpl implements DuesService {
             LocalDate paidUntil = lastStart == null ? null : billing == BillingPeriod.PER_TERM ? paid[2] : DuesRules.periodEnd(billing, lastStart);
             Window current = billing == BillingPeriod.MONTHLY || billing == BillingPeriod.YEARLY ? DuesRules.windowOf(billing, today, e) : null;
             boolean isCovered = covered.getOrDefault(billing, Set.of()).contains(k);
-            Boolean overdue = switch (billing) {
+            List<LocalDate> lessons = billing == BillingPeriod.PER_SESSION ? book.unpaid(e) : List.of();
+            boolean overdue = switch (billing) {
                 case MONTHLY, YEARLY -> current != null && !isCovered;
                 case ONE_TIME -> !isCovered && (c.getDuesWindowStart() == null || !today.isBefore(c.getDuesWindowStart()));
                 case PER_TERM -> paidUntil == null || paidUntil.isBefore(e.getStartDate()); // nothing recorded for this enrolment
-                case PER_SESSION -> null;
+                case PER_SESSION -> !lessons.isEmpty();
             };
+            BigDecimal amount = DuesRules.prefill(e, c);
             LocalDate dueOn = DuesRules.dueDay(c, billing, current == null ? null : current.start());
-            if (overdueOnly && !Boolean.TRUE.equals(overdue)) {
+            if (overdueOnly && !overdue) {
                 continue;
             }
             rows.add(new DuesStatusResponse(c.getId(), c.getName(), billing, s.getId(), s.getFirstName(), s.getLastName(), e.getId(),
                     current == null ? null : current.start(), current == null ? null : current.end(), lastStart, paidUntil, paid == null ? null : paid[1], overdue,
-                    dueOn, Boolean.TRUE.equals(overdue) && dueOn != null && today.isAfter(dueOn),
-                    DuesRules.prefill(e, c)));
+                    dueOn, overdue && dueOn != null && today.isAfter(dueOn), amount,
+                    billing == BillingPeriod.PER_SESSION ? lessons.size() : null, lessons.isEmpty() ? null : lessons.get(0),
+                    overdue ? amount.multiply(BigDecimal.valueOf(Math.max(1, lessons.size()))) : null));
         }
         rows.sort(statusOrder(sort));
         int from = (int) Math.min((long) page * size, rows.size());
         int to = Math.min(from + size, rows.size());
-        List<DuesStatusResponse> open = rows.stream().filter(r -> Boolean.TRUE.equals(r.overdue())).toList();
+        List<DuesStatusResponse> open = rows.stream().filter(DuesStatusResponse::overdue).toList();
         return new DuesStatusPageResponse(rows.subList(from, to), page, size, rows.size(), (int) Math.ceil(rows.size() / (double) size),
                 open.stream().map(DuesStatusResponse::studentId).distinct().count(),
-                open.stream().map(DuesStatusResponse::amount).reduce(BigDecimal.ZERO, BigDecimal::add), CURRENCY);
+                open.stream().map(DuesStatusResponse::openAmount).reduce(BigDecimal.ZERO, BigDecimal::add), CURRENCY);
     }
 
     /** The fixed whitelist of the paid-until view; every order ends in course and student id, so a page never repeats or skips a row. */
@@ -510,9 +531,37 @@ public class DuesServiceImpl implements DuesService {
             case NAME_DESC -> student.reversed().thenComparing(course);
             case PAID_UNTIL_ASC -> paidUntil(Comparator.naturalOrder()).thenComparing(student).thenComparing(course);
             case PAID_UNTIL_DESC -> paidUntil(Comparator.reverseOrder()).thenComparing(student).thenComparing(course);
-            case AMOUNT_ASC -> Comparator.comparing(DuesStatusResponse::amount).thenComparing(student).thenComparing(course);
-            case AMOUNT_DESC -> Comparator.comparing(DuesStatusResponse::amount).reversed().thenComparing(student).thenComparing(course);
+            case AMOUNT_ASC -> Comparator.comparing(DuesServiceImpl::shownAmount).thenComparing(student).thenComparing(course);
+            case AMOUNT_DESC -> Comparator.comparing(DuesServiceImpl::shownAmount).reversed().thenComparing(student).thenComparing(course);
         };
+    }
+
+    /** What is open, else what one record would be. */
+    private static BigDecimal shownAmount(DuesStatusResponse r) {
+        return r.openAmount() != null ? r.openAmount() : r.amount();
+    }
+
+    /** What is needed to tell the unpaid lessons of every student in the provider's PER_SESSION courses, read once. */
+    private record LessonBook(Map<Seat, Set<LocalDate>> recorded, Map<Seat, Map<LocalDate, Boolean>> marks, LocalDate today) {
+
+        List<LocalDate> unpaid(CourseEnrolmentEntity e) {
+            Seat seat = new Seat(e.getCourse().getId(), e.getStudent().getId());
+            return DuesRules.unpaidLessons(e, recorded.getOrDefault(seat, Set.of()), marks.getOrDefault(seat, Map.of()), today);
+        }
+    }
+
+    private LessonBook lessonBook(UUID providerId, LocalDate today) {
+        LocalDate lo = today.minusMonths(DuesRules.LESSON_MONTHS_BACK);
+        Map<Seat, Set<LocalDate>> recorded = new HashMap<>();
+        for (Object[] r : payments.recordedLessons(providerId, lo)) {
+            recorded.computeIfAbsent(new Seat((UUID) r[0], (UUID) r[1]), k -> new HashSet<>()).add((LocalDate) r[2]);
+        }
+        Map<Seat, Map<LocalDate, Boolean>> marks = new HashMap<>();
+        for (Object[] r : attendance.lessonMarksOfProvider(providerId, lo.atStartOfDay(DuesRules.ZONE).toInstant())) {
+            marks.computeIfAbsent(new Seat((UUID) r[0], (UUID) r[1]), k -> new HashMap<>())
+                    .merge(((Instant) r[2]).atZone(DuesRules.ZONE).toLocalDate(), (Boolean) r[3], Boolean::logicalOr);
+        }
+        return new LessonBook(recorded, marks, today);
     }
 
     private static Comparator<DuesStatusResponse> paidUntil(Comparator<LocalDate> days) {

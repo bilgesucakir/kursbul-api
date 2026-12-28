@@ -5,7 +5,7 @@ Kursbul is a platform that connects families and students with course providers:
 
 **Read this first if you're new to the project.** It says what's done, what's in progress, what's next, and how to start contributing. Updated in the same change as the work it describes.
 
-_Last updated: 2026-12-27_
+_Last updated: 2026-12-28_
 
 ---
 
@@ -114,6 +114,7 @@ Phase numbers follow `docs/08-tech-stack-and-roadmap.md`. Money spent and runnin
 | 2026-12-25 | **No page views for Başlangıç, new prices** (`feat/google-play-membership`, [doc 22](22-api-stats-and-activity.md)): `stats/overview` sends `pageViews` as null (rows and totals) when the plan lacks `STATS_FUNNEL`, and the popularity rank then ignores views; no client read the field. Plan prices are 349,99 / 699,99 TL a month (they live in the stores, docs only). |
 | 2026-12-27 | **List sorts and the list of payments** (`feat/list-sorts`, [doc 30](30-api-students.md), [33](33-api-dues.md), [34](34-api-equipment.md)): a name search (`q`) on the course list ([doc 16](16-api-courses.md)); and on the applications list ([doc 19](19-api-applications.md)); students by age and course name; equipment by name and total; the paid-until view by course, name, paid-until day and amount, with a name search, `amount`, `overdueStudentCount` and `overdueAmount`; new `GET /providers/{id}/dues/records` (section 8b), one row per payment with the sum; new `GET /providers/{id}/courses/{id}/dues/students` (section 8c), each student with their own periods, paid or not; new `GET /providers/{id}/equipment/loans` ([doc 34](34-api-equipment.md)), who holds what in the whole kurum; `paidLate` on every aidat record; the Excel files open on their lists as real Excel tables, charts only in İstatistikler ([doc 24](24-api-exports.md) section 4a); per-term students are listed as unpaid until a term is recorded, and a one-time course can have payment dates (`/dues/payment-window`, section 18, **V40**) with `dueOn` and `late` in the paid-until view. **Deploy before the web change that uses it** |
 | 2026-12-27 | **A term has a first and a last month** (**V41** `dues_payment.period_end`, [doc 33](33-api-dues.md) sections 1, 2, 6, 8a, 8c): `periodEnd` on the list, the students list, record and bulk, `periodEnds` on multi-period; terms that share a day are refused; the name of a term is no longer asked by the apps. **Must be live before the web, iOS and Android versions that send it**: the API refuses unknown body fields. All 1,067 tests pass. |
+| 2026-12-28 | **Unpaid lessons are in Ödenmeyenler** (`feat/dues-unpaid-lessons`, [doc 33](33-api-dues.md) sections 8a, 8c; no migration): a course paid per lesson is `overdue` while a past lesson of its program has no payment, corrected by the yoklama; new row fields `unpaidLessons`, `unpaidSince`, `openAmount`; `overdueAmount` counts every open lesson. `GET /dues/students` offers those days. So every payment type is in the list |
 
 ## 3. In progress
 

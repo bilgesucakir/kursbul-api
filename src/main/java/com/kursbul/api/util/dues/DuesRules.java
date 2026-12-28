@@ -15,6 +15,12 @@ import java.time.YearMonth;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
 import java.time.temporal.TemporalAdjusters;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.http.HttpStatus;
 
 /**
@@ -40,6 +46,8 @@ public final class DuesRules {
     public static final int MAX_AHEAD_MONTHS = 24;
     /** The longest term. */
     public static final int MAX_TERM_MONTHS = 24;
+    /** How far back a lesson without a record still counts as unpaid. */
+    public static final int LESSON_MONTHS_BACK = 12;
     /** The most periods of one "multiple periods" request. */
     public static final int MAX_PERIODS = 36;
     /** The most students of one bulk request. */
@@ -175,6 +183,43 @@ public final class DuesRules {
             return windowOf(billing, reference, e);
         }
         return termEnd.isBefore(firstPeriodBase(e)) ? null : new Window(reference, termEnd);
+    }
+
+    // ---------------------------------------------------------------- lessons (PER_SESSION)
+
+    /** The key of one student in one course. */
+    public record Seat(UUID courseId, UUID studentId) {
+    }
+
+    /**
+     * The past lesson days of one enrolment without a record, oldest first (doc 33 section 8a): the days of the course's program from the latest of the
+     * enrolment's start, its first dues period, the course's start and {@link #LESSON_MONTHS_BACK} months ago, up to yesterday, never after the end of
+     * the enrolment or the course. The yoklama corrects the program: a day the student was marked absent is no lesson to pay, a day outside the
+     * program the student was present on is one. Two lessons on one day are one record, so one day.
+     *
+     * @param marks the student's yoklama marks in this course by day (true: present in at least one lesson of the day)
+     */
+    public static List<LocalDate> unpaidLessons(CourseEnrolmentEntity e, Set<LocalDate> recorded, Map<LocalDate, Boolean> marks, LocalDate today) {
+        CourseEntity c = e.getCourse();
+        LocalDate from = latest(latest(e.getStartDate(), firstPeriodBase(e)), latest(c.getStartDate(), today.minusMonths(LESSON_MONTHS_BACK)));
+        LocalDate to = earliest(earliest(today.minusDays(1), e.getEndDate()), c.getEndDate());
+        Set<Integer> weekdays = c.getScheduleSlots().stream().map(s -> s.getDayOfWeek().intValue()).collect(Collectors.toSet());
+        List<LocalDate> open = new ArrayList<>();
+        for (LocalDate day = from; !day.isAfter(to); day = day.plusDays(1)) {
+            boolean lesson = marks.getOrDefault(day, weekdays.contains(day.getDayOfWeek().getValue()));
+            if (lesson && !recorded.contains(day)) {
+                open.add(day);
+            }
+        }
+        return open;
+    }
+
+    private static LocalDate latest(LocalDate a, LocalDate b) {
+        return a == null || b != null && b.isAfter(a) ? b : a;
+    }
+
+    private static LocalDate earliest(LocalDate a, LocalDate b) {
+        return a == null || b != null && b.isBefore(a) ? b : a;
     }
 
     // ---------------------------------------------------------------- amounts
