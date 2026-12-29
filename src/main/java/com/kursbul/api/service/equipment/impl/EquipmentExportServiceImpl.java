@@ -108,6 +108,9 @@ public class EquipmentExportServiceImpl implements EquipmentExportService {
         XlsxSummary page = book.summary(30, 18, 18, 18, 20, 4, 14, 14);
         summary(page.banner("Malzeme özeti", subtitle), stock, open.stream().filter(l -> overdue(l, today)).mapToLong(EquipmentLoanEntity::outstanding).sum());
 
+        if (open.isEmpty()) { // nobody holds anything: the file opens on the stock, not on an empty list (owner, 2026-12-29)
+            stock(book, stock);
+        }
         XlsxSheet held = book.sheet("Kimde ne var"); // who holds what, first (owner, 2026-12-27)
         held.list("Malzeme tipi", "Öğrenci", "Adet", "Veriliş tarihi", "Beklenen iade tarihi", "Gecikti", "Not");
         for (EquipmentLoanEntity l : open) {
@@ -115,7 +118,20 @@ public class EquipmentExportServiceImpl implements EquipmentExportService {
                     Styled.of(overdue(l, today), Format.GENERAL).redIf(overdue(l, today)), l.getNote());
         }
         held.finish();
+        if (!open.isEmpty()) {
+            stock(book, stock);
+        }
 
+        XlsxSheet late = book.sheet("Geciken iadeler");
+        late.list("Öğrenci", "Malzeme tipi", "Adet", "Veriliş tarihi", "Beklenen iade tarihi", "Gecikme (gün)");
+        open.stream().filter(l -> overdue(l, today)).sorted(Comparator.comparing(EquipmentLoanEntity::getExpectedBackOn)) // the longest overdue first
+                .forEach(l -> late.row(AttendanceRules.fullName(l.getStudent()), l.getItem().getName(), l.outstanding(), l.getGivenOn(), l.getExpectedBackOn(),
+                        ChronoUnit.DAYS.between(l.getExpectedBackOn(), today)));
+        late.finish();
+    }
+
+    /** Every material of the kurum with its numbers. */
+    private static void stock(XlsxBook book, List<Object[]> stock) {
         XlsxSheet list = book.sheet("Stok");
         list.list("Malzeme tipi", "Toplam", "Öğrencilerde", "Depoda", "Not", "Kullanım oranı");
         for (Object[] row : stock) {
@@ -124,13 +140,6 @@ public class EquipmentExportServiceImpl implements EquipmentExportService {
             list.row(i.getName(), i.getTotalQuantity(), out, i.getTotalQuantity() - out, i.getNote(), Styled.of(share(out, i.getTotalQuantity()), Format.PERCENT));
         }
         list.finish();
-
-        XlsxSheet late = book.sheet("Geciken iadeler");
-        late.list("Öğrenci", "Malzeme tipi", "Adet", "Veriliş tarihi", "Beklenen iade tarihi", "Gecikme (gün)");
-        open.stream().filter(l -> overdue(l, today)).sorted(Comparator.comparing(EquipmentLoanEntity::getExpectedBackOn)) // the longest overdue first
-                .forEach(l -> late.row(AttendanceRules.fullName(l.getStudent()), l.getItem().getName(), l.outstanding(), l.getGivenOn(), l.getExpectedBackOn(),
-                        ChronoUnit.DAYS.between(l.getExpectedBackOn(), today)));
-        late.finish();
     }
 
     private static void summary(XlsxSummary page, List<Object[]> stock, long late) {

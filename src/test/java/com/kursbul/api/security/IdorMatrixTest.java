@@ -1478,6 +1478,7 @@ class IdorMatrixTest extends ProviderTestBase {
                 new Route("GET attendance summary", "GET", a + "/summary", null),
                 new Route("GET attendance list by student", "GET", a + "?studentId={student}", null),
                 new Route("GET student attendance", "GET", "/api/v1/providers/{p}/students/{student}/attendance", null),
+                new Route("GET attendance count (provider)", "GET", "/api/v1/providers/{p}/attendance/count", null),
                 new Route("GET attendance export (provider)", "GET", "/api/v1/providers/{p}/attendance/export?from=2026-03-10&acknowledgeKvkk=true", null));
     }
 

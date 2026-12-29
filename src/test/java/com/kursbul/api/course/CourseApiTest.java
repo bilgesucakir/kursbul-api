@@ -530,8 +530,19 @@ class CourseApiTest extends ProviderTestBase {
         paid.put("currency", "TRY");
         paid.put("priceAmount", 1.234);
         assertRejected(owner, providerId, paid, 400, "VALIDATION_FAILED");
-        paid.put("priceAmount", 1_000_000_000);
-        assertRejected(owner, providerId, paid, 400, "VALIDATION_FAILED");
+        for (Object tooLarge : new Object[] {1_000_000_000, 1_000_000.01}) {
+            paid.put("priceAmount", tooLarge);
+            assertRejected(owner, providerId, paid, 400, "VALIDATION_FAILED");
+        }
+        paid.put("priceAmount", 1_000_000);
+        created(owner, providerId, paid);
+
+        for (int count : new int[] {0, -1, 201}) {
+            paid.put("instructorCount", count);
+            assertRejected(owner, providerId, paid, 400, "VALIDATION_FAILED");
+        }
+        paid.put("instructorCount", null);
+        created(owner, providerId, paid);
     }
 
     @Test

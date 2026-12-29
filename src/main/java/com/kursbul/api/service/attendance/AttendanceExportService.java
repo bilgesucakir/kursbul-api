@@ -1,5 +1,6 @@
 package com.kursbul.api.service.attendance;
 
+import com.kursbul.api.dto.attendance.AttendanceCountResponse;
 import com.kursbul.api.dto.export.ExportFile;
 import java.time.LocalDate;
 import java.util.UUID;
@@ -21,4 +22,7 @@ public interface AttendanceExportService {
 
     /** The same for all courses of the provider, with a {@code Kurs} column; {@code courseId} (may be null) narrows it to one course (404 for a foreign one). */
     ExportFile exportOfProvider(UUID providerId, UUID courseId, LocalDate from, LocalDate to, boolean acknowledged);
+
+    /** How many yoklamas there are to export, over all courses and days. */
+    AttendanceCountResponse count(UUID providerId);
 }

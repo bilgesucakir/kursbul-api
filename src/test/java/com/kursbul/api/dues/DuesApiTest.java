@@ -834,7 +834,7 @@ class DuesApiTest extends DuesTestBase {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < row.getLastCellNum(); i++) {
             Cell c = row.getCell(i);
-            out.add(c == null ? null : f.formatCellValue(c));
+            out.add(c == null || c.getCellType() == org.apache.poi.ss.usermodel.CellType.BLANK ? null : f.formatCellValue(c)); // a list draws its line in empty cells too
         }
         return out;
     }
@@ -889,8 +889,8 @@ class DuesApiTest extends DuesTestBase {
             // By payment date, then period, then name: 2 Nov: Ali (cancelled), Çağla, Zeynep; 10 Nov: the hostile name.
             assertThat(sheet.getLastRowNum()).isEqualTo(4);
             assertThat(texts(sheet.getRow(1))).containsExactly("Ekim 2026", "Ali Veli", nameB, "200.00 ₺", "Hayır", "02.11.2026", "Geç", null, "İptal edildi", "yanlış kayıt");
-            assertThat(texts(sheet.getRow(2))).containsExactly("Ekim 2026", "Çağla Kaya", nameA, "90.00 ₺", "Evet", "02.11.2026", "Geç", "'=1+1", "Ödendi");
-            assertThat(texts(sheet.getRow(3))).containsExactly("Ekim 2026", "Zeynep Demir", nameA, "100.00 ₺", "Hayır", "02.11.2026", "Geç", null, "Ödendi");
+            assertThat(texts(sheet.getRow(2))).containsExactly("Ekim 2026", "Çağla Kaya", nameA, "90.00 ₺", "Evet", "02.11.2026", "Geç", "'=1+1", "Ödendi", null);
+            assertThat(texts(sheet.getRow(3))).containsExactly("Ekim 2026", "Zeynep Demir", nameA, "100.00 ₺", "Hayır", "02.11.2026", "Geç", null, "Ödendi", null);
             assertThat(texts(sheet.getRow(4)).get(1)).startsWith("'=HYPERLINK");
             assertThat(texts(sheet.getRow(4)).get(0)).isEqualTo("Kasım 2026");
             assertThat(sheet.getRow(2).getCell(3).getCellType()).isEqualTo(CellType.NUMERIC);
@@ -929,6 +929,36 @@ class DuesApiTest extends DuesTestBase {
         String log = jdbc.queryForObject("select string_agg(coalesce(details::text, ''), '|') from activity_log where action = 'EXPORT_DUES' and provider_id = ?::uuid",
                 String.class, org.providerId());
         assertThat(log).contains("\"rowCount\"").doesNotContain("Çağla").doesNotContain("yanlış");
+    }
+
+    @Test
+    void everyFileOpensWhenThereIsNothingInIt() throws Exception {
+        Org org = org();
+        String base = "/api/v1/providers/" + org.providerId();
+        List<String> urls = new ArrayList<>(List.of("/dues/export?from=2026-11-01&to=2026-11-30&acknowledgeKvkk=true",
+                "/attendance/export?from=2026-11-01&to=2026-11-30&acknowledgeKvkk=true", "/equipment/export?acknowledgeKvkk=true",
+                "/exports/stats.xlsx?from=2026-11-01&to=2026-11-30", "/exports/summary.pdf?from=2026-11-01&to=2026-11-30"));
+        String course = null;
+        for (int round = 0; round < 4; round++) { // without a course, with one, with a student who paid nothing, with courses of every kind
+            for (String url : urls) {
+                MockHttpServletResponse r = exportCall(org.owner(), base + url).getResponse();
+                assertThat(r.getStatus()).as(url + " " + r.getContentAsString()).isEqualTo(200);
+                if (!url.contains(".pdf")) {
+                    book(r).close();
+                }
+            }
+            if (round == 0) {
+                course = paid(org, "MONTHLY", "100");
+                urls.addAll(List.of("/courses/" + course + "/dues/export?from=2026-11-01&to=2026-11-30&acknowledgeKvkk=true",
+                        "/courses/" + course + "/attendance/export?from=2026-11-01&to=2026-11-30&acknowledgeKvkk=true",
+                        "/courses/" + course + "/exports/applicants.xlsx?acknowledgeKvkk=true"));
+            } else if (round == 1) {
+                enrol(student(org.owner(), org, "Ali", "Veli"), course, "2026-10-01", null);
+            } else if (round == 2) {
+                paid(org, "ONE_TIME", "100");
+                paid(org, "PER_TERM", "100");
+            }
+        }
     }
 
     @Test

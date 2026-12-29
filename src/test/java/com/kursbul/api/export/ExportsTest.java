@@ -186,7 +186,7 @@ class ExportsTest extends SearchTestBase {
         DataFormatter f = new DataFormatter();
         for (int i = 0; i < row.getLastCellNum(); i++) {
             Cell c = row.getCell(i);
-            out.add(c == null ? null : f.formatCellValue(c));
+            out.add(c == null || c.getCellType() == CellType.BLANK ? null : f.formatCellValue(c)); // a list draws its line in empty cells too
         }
         return out;
     }
@@ -220,7 +220,7 @@ class ExportsTest extends SearchTestBase {
 
     private static String cell(Row row, int col) {
         Cell c = row.getCell(col);
-        return c == null ? null : new DataFormatter().formatCellValue(c);
+        return c == null || c.getCellType() == CellType.BLANK ? null : new DataFormatter().formatCellValue(c);
     }
 
     private static String allText(Workbook wb) {

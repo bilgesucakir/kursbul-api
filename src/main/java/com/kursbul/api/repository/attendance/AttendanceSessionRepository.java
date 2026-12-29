@@ -43,6 +43,9 @@ public interface AttendanceSessionRepository extends JpaRepository<AttendanceSes
     @Query("select count(s) from AttendanceSessionEntity s where s.course.id = :courseId and s.heldAt >= :from and s.heldAt < :to")
     long countInRange(@Param("courseId") UUID courseId, @Param("from") Instant from, @Param("to") Instant to);
 
+    /** How many yoklamas a provider has, over all its courses. */
+    long countByCourse_Provider_Id(UUID providerId);
+
     /** The export range, oldest first. */
     @Query("select s from AttendanceSessionEntity s where s.course.id = :courseId and s.heldAt >= :from and s.heldAt < :to order by s.heldAt, s.id")
     List<AttendanceSessionEntity> findInRange(@Param("courseId") UUID courseId, @Param("from") Instant from, @Param("to") Instant to);

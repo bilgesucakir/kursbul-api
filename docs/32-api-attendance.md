@@ -21,6 +21,7 @@ All under `/api/v1/providers/{providerId}/courses/{courseId}/attendance`. Who: *
 | `DELETE /{sessionId}` | 204; the entries go with it |
 | `GET /export?from=&to=&acknowledgeKvkk=true` | 200 `.xlsx` of this course (section 5) |
 | `GET /api/v1/providers/{providerId}/attendance/export?courseId=&from=&to=&acknowledgeKvkk=true` | 200 `.xlsx` of all courses of the kurum (section 5) |
+| `GET /api/v1/providers/{providerId}/attendance/count` | 200 `{sessions}`: how many yoklamas the kurum has over all courses; 0 = nothing to export, so the apps disable the download button |
 
 `heldAt` is an ISO 8601 instant (`2026-03-10T12:30:15Z`, or with an offset). Responses show it as the UTC instant **and** on the Turkish clock: `heldDate` (`2026-03-10`) and `heldTime` (`15:30:15`). `createdByName` / `updatedByName` are the manager's first and last name, or null when that account has been deleted.
 

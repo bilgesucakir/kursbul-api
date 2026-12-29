@@ -5,17 +5,10 @@ import com.kursbul.api.util.export.XlsxStyles.Look;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.List;
-import org.apache.poi.ss.SpreadsheetVersion;
-import org.apache.poi.ss.usermodel.BorderStyle;
 import org.apache.poi.ss.usermodel.Cell;
 import org.apache.poi.ss.usermodel.PrintSetup;
 import org.apache.poi.ss.usermodel.Row;
-import org.apache.poi.ss.util.AreaReference;
 import org.apache.poi.ss.util.CellRangeAddress;
-import org.apache.poi.ss.util.CellReference;
-import org.apache.poi.xssf.usermodel.XSSFConditionalFormattingRule;
-import org.apache.poi.xssf.usermodel.XSSFTable;
-import org.apache.poi.xssf.usermodel.XSSFBorderFormatting;
 import org.apache.poi.xssf.usermodel.XSSFSheet;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
 
@@ -235,28 +228,22 @@ public final class XlsxSheet {
             }
         }
         int last = Math.max(listBottom < 0 ? next - 1 : listBottom, listTop);
-        if (last == listTop) {
-            sheet.setAutoFilter(new CellRangeAddress(listTop, last, 0, listColumns - 1)); // an Excel table needs at least one row
-        } else {
-            table(last);
-            var formats = sheet.getSheetConditionalFormatting();
-            XSSFConditionalFormattingRule rule = formats.createConditionalFormattingRule("TRUE");
-            XSSFBorderFormatting line = rule.createBorderFormatting();
-            line.setBorderBottom(BorderStyle.THIN);
-            line.setBottomBorderColor(XlsxStyles.color(XlsxStyles.LINE));
-            formats.addConditionalFormatting(new CellRangeAddress[]{new CellRangeAddress(listTop + 1, last, 0, listColumns - 1)}, rule);
+        // Filter buttons and lines in the cells, not an Excel table with a formatting rule: a phone's viewer showed such a sheet blank (owner, 2026-12-29)
+        sheet.setAutoFilter(new CellRangeAddress(listTop, last, 0, listColumns - 1));
+        for (int r = listTop + 1; r <= last; r++) {
+            Row row = sheet.getRow(r) == null ? sheet.createRow(r) : sheet.getRow(r);
+            for (int i = 0; i < listColumns; i++) {
+                Cell c = row.getCell(i);
+                if (c == null) {
+                    c = row.createCell(i);
+                    c.setCellStyle(styles.style(Look.TEXT, Format.GENERAL));
+                }
+                c.setCellStyle(styles.lined(c.getCellStyle()));
+            }
         }
-    }
-
-    /** The list as a real Excel table: filter and sort buttons on every column, and one click to a pivot table. */
-    private void table(int last) {
-        AreaReference area = new AreaReference(new CellReference(listTop, 0), new CellReference(last, listColumns - 1), SpreadsheetVersion.EXCEL2007);
-        XSSFTable table = sheet.createTable(area);
-        String name = "Liste" + (sheet.getWorkbook().getSheetIndex(sheet) + 1);
-        table.setName(name);
-        table.setDisplayName(name);
-        table.getCTTable().addNewAutoFilter().setRef(area.formatAsString());
-        table.updateHeaders();
+        if (last == listTop && next == listTop + 1) {
+            note("Kayıt yok.");
+        }
     }
 
     private void widen(int col, int chars) {

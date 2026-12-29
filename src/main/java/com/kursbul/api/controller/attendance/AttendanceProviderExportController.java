@@ -1,5 +1,6 @@
 package com.kursbul.api.controller.attendance;
 
+import com.kursbul.api.dto.attendance.AttendanceCountResponse;
 import com.kursbul.api.dto.export.ExportFile;
 import com.kursbul.api.service.attendance.AttendanceExportService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -35,6 +36,13 @@ public class AttendanceProviderExportController {
 
     public AttendanceProviderExportController(AttendanceExportService export) {
         this.export = export;
+    }
+
+    @Operation(summary = "How many yoklamas the kurum has over all its courses (0 = nothing to export; the apps then disable the download button)")
+    @GetMapping(path = "/count", produces = MediaType.APPLICATION_JSON_VALUE)
+    @PreAuthorize(MEMBER)
+    public AttendanceCountResponse count(@PathVariable UUID providerId) {
+        return export.count(providerId);
     }
 
     @Operation(summary = "The yoklama of all courses of the kurum (optional courseId = one course) for a date range as .xlsx (Tarih, Saat, Kurs, Öğrenci, Durum, Not; one row per student per yoklama, "

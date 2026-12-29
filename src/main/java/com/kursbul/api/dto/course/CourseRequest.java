@@ -68,13 +68,13 @@ public record CourseRequest(
         @NotNull @Size(min = 1, max = 21) List<@Valid @NotNull ScheduleSlotRequest> scheduleSlots,
         // Price.
         @NotNull Boolean free,
-        @Digits(integer = 8, fraction = 2) @DecimalMax("99999999.99") BigDecimal priceAmount,
+        @Digits(integer = 7, fraction = 2) @DecimalMax("1000000.00") BigDecimal priceAmount,
         @Size(max = 3) String currency,
         BillingPeriod billingPeriod,
         @Size(max = 300) String priceNotes,
         // The kurum's own discount (İndirim): type and value together, optional last day. Display only.
         DiscountType discountType,
-        @Digits(integer = 8, fraction = 2) @DecimalMax("99999999.99") BigDecimal discountValue,
+        @Digits(integer = 7, fraction = 2) @DecimalMax("1000000.00") BigDecimal discountValue,
         LocalDate discountEndsAt,
         // Equipment (all answers required) and other fees (names only).
         @NotNull Boolean equipmentNeeded,
@@ -87,6 +87,6 @@ public record CourseRequest(
         @Size(max = 20) List<@NotBlank @Size(max = 80) String> otherFees,
         // Capacity and instructors.
         @Min(1) @Max(100_000) Integer capacity,
-        @Min(0) @Max(200) Integer instructorCount,
+        @Min(1) @Max(200) Integer instructorCount,
         @Size(max = 300) String instructorNames) {
 }

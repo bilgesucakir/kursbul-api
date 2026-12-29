@@ -26,7 +26,7 @@ public final class WorkbookAssertions {
     private WorkbookAssertions() {
     }
 
-    /** No chart anywhere, the first list opens first, and each named sheet is one Excel table with filter buttons. */
+    /** No chart anywhere, the first list opens first, and each named sheet has filter buttons but is no Excel table (a phone's viewer showed those blank). */
     public static void plainTables(Workbook wb, String... lists) {
         XSSFWorkbook book = (XSSFWorkbook) wb;
         for (int i = 0; i < book.getNumberOfSheets(); i++) {
@@ -35,7 +35,9 @@ public final class WorkbookAssertions {
         }
         assertThat(book.getSheetName(book.getActiveSheetIndex())).isEqualTo(lists[0]);
         for (String name : lists) {
-            assertThat(book.getSheet(name).getTables()).as(name).hasSize(1).allMatch(t -> t.getCTTable().isSetAutoFilter());
+            assertThat(book.getSheet(name).getTables()).as(name).isEmpty();
+            assertThat(book.getSheet(name).getCTWorksheet().isSetAutoFilter()).as(name).isTrue();
+            assertThat(book.getSheet(name).getCTWorksheet().sizeOfConditionalFormattingArray()).as(name).isZero();
         }
     }
 

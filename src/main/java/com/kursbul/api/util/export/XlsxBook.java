@@ -51,7 +51,7 @@ public final class XlsxBook implements AutoCloseable {
     /** The last sheet, "Bilgi", with the KVKK warning on top; the caller adds the facts of the file and calls {@code finish()}. */
     public XlsxSheet info() {
         return sheet("Bilgi").title("Kişisel veri uyarısı")
-                .text("Bu dosya kişisel veri içerir, çocuklara ait veriler de dahil.")
+                .text("Bu dosya kişisel veri içerebilir, çocuklara ait veriler de dahil.")
                 .text("Dosyayı indirdiğiniz andan itibaren KVKK kapsamında veri sorumlusu sizsiniz.")
                 .text("Dosyayı yalnızca kursun işleyişi için kullanın, yetkisiz kişilerle paylaşmayın ve işiniz bitince silin.")
                 .blank().title("Dosya");

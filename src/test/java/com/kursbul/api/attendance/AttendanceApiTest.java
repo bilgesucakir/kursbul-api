@@ -386,7 +386,7 @@ class AttendanceApiTest extends AttendanceTestBase {
         java.util.ArrayList<String> out = new java.util.ArrayList<>();
         for (int i = 0; i < row.getLastCellNum(); i++) {
             Cell c = row.getCell(i);
-            out.add(c == null ? null : f.formatCellValue(c));
+            out.add(c == null || c.getCellType() == org.apache.poi.ss.usermodel.CellType.BLANK ? null : f.formatCellValue(c)); // a list draws its line in empty cells too
         }
         return out;
     }
@@ -475,9 +475,10 @@ class AttendanceApiTest extends AttendanceTestBase {
         try (Workbook wb = book(one)) {
             assertThat(wb.getSheet("Yoklama").getLastRowNum()).isEqualTo(1);
         }
-        // An empty range still gives a file with the header.
+        // An empty range still gives a file with the header, and it says so.
         try (Workbook wb = book(exportCall(org.owner(), org, course, "?from=2026-05-01&to=2026-05-02&acknowledgeKvkk=true").getResponse())) {
-            assertThat(wb.getSheet("Yoklama").getLastRowNum()).isEqualTo(0);
+            assertThat(wb.getSheet("Yoklama").getLastRowNum()).isEqualTo(1);
+            assertThat(wb.getSheet("Yoklama").getRow(1).getCell(0).getStringCellValue()).isEqualTo("Kayıt yok.");
         }
         // 366 days is the longest range, 367 is refused.
         assertThat(exportCall(org.owner(), org, course, "?from=2025-01-01&to=2025-12-31&acknowledgeKvkk=true").getResponse().getStatus()).isEqualTo(200);

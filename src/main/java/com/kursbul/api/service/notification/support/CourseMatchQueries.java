@@ -12,7 +12,7 @@ import org.springframework.jdbc.core.namedparam.NamedParameterJdbcTemplate;
 import org.springframework.stereotype.Component;
 
 /**
- * Finds, for the weekly {@code NEW_COURSE_MATCH} digest (doc 06, doc 20), the accounts that switched it on and the number of public courses
+ * Finds, for the weekly {@code NEW_COURSE_MATCH} digest (doc 06, doc 20), the accounts that did not switch it off (on by default) and the number of public courses
  * published in a window in their interested branches. When the account has a location preference (home district and / or city) a course must
  * also be there, by the same rule as the search with {@code districtId} / {@code cityId} (doc 18): a venue course whose venue is in it, or a
  * client-home / outdoors course whose provider serves it; online courses are then left out, as in the search the digest opens. Read in pages
@@ -48,14 +48,14 @@ public class CourseMatchQueries {
                 select a.id as account_id, a.home_district_id, a.home_city_id,
                        count(distinct c.id) as course_count, string_agg(distinct c.branch_id::text, ',') as branch_ids
                 from account a
-                join notification_preference np on np.account_id = a.id and np.notification_type = 'NEW_COURSE_MATCH'
-                     and np.channel = 'PUSH' and np.enabled
                 join account_branch_interest abi on abi.account_id = a.id
                 join course c on c.branch_id = abi.branch_id
                 join provider p on p.id = c.provider_id
                 left join location l on l.id = c.location_id
                 left join district d on d.id = l.district_id
                 where a.status = 'ACTIVE' and a.id > :after
+                  and not exists (select 1 from notification_preference np where np.account_id = a.id
+                      and np.notification_type = 'NEW_COURSE_MATCH' and np.channel = 'PUSH' and not np.enabled)
                   and c.published_at >= :from and c.published_at < :to
                 """ + "  and " + visibility.coursePublic() + "\n  and " + PLACE + """
                 group by a.id, a.home_district_id, a.home_city_id
