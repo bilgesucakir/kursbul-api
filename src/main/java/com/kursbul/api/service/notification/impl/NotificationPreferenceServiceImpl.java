@@ -75,7 +75,7 @@ public class NotificationPreferenceServiceImpl implements NotificationPreference
         for (NotificationType type : NotificationType.values()) {
             for (NotificationChannel channel : NotificationChannel.values()) {
                 Boolean value = stored.getOrDefault(type, Map.of()).get(channel);
-                items.add(new PreferenceItem(type, channel, value != null ? value : NotificationPreferences.defaultOf(type)));
+                items.add(new PreferenceItem(type, channel, value != null ? value : NotificationPreferences.DEFAULT));
             }
         }
         return new PreferencesResponse(items);

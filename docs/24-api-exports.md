@@ -74,7 +74,7 @@ Pages: a title page (provider name, period, date) and then: the funnel (this per
 
 All five files share one design (`util/export`: `XlsxBook`, `XlsxSummary`, `XlsxSheet`, `XlsxStyles`, `XlsxChart`, `XlsxCalc`, `XlsxFormula`).
 
-- **The lists come first** and the file opens on them (owner, 2026-12-27; `XlsxBook.tablesFirst()`). Each list is a real Excel table (`XlsxSheet.finish()`), so every column filters and sorts. They are not aggregating pivot tables.
+- **The lists come first** and the file opens on them (owner, 2026-12-27; `XlsxBook.tablesFirst()`). Every column of a list has a filter button (`XlsxSheet.finish()`: a sheet AutoFilter). A list is **not** an Excel table and has no conditional formatting: on the owner's test the one sheet that had them (`Stok`) opened blank, while the plain ones did not (2026-12-29). The thin lines are cell borders. A list without rows says "Kayıt yok." under its headings.
 - **Charts and bars only in the İstatistikler file**, where `Özet` stays first.
 - **`Özet`** follows the lists: a navy title band (kurum, course, range), a row of totals and small tables.
 - **Yellow boxes** choose a course or a month; the totals and tables of the sheet follow. They read the hidden sheet `Hesap`, which holds sums per course and month and never a person. A box with fewer than two choices is left out. The values are also stored in the file, so a phone preview shows them without calculating.
@@ -85,7 +85,7 @@ All five files share one design (`util/export`: `XlsxBook`, `XlsxSummary`, `Xlsx
 |---|---|
 | Yoklama | `Öğrenciler` (rate per student), `Çizelge` (student by day, to print), `Yoklama`, `Özet`, `Bilgi` |
 | Aidat | `Aidat` (one row per payment, with `Ödeme durumu` (`Zamanında` / `Geç`, empty when not known)), `Öğrenci ve ay` (who paid which month; monthly courses only), `Özet`, `Bilgi` |
-| Malzeme | `Kimde ne var`, `Stok`, `Geciken iadeler`, `Özet`, `Bilgi` |
+| Malzeme | `Kimde ne var`, `Stok`, `Geciken iadeler`, `Özet`, `Bilgi`; `Stok` comes first while no student holds anything |
 | Başvurular | `Başvurular`, `Özet`, `Bilgi` |
 | İstatistikler | section 2 |
 

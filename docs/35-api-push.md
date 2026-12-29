@@ -22,7 +22,7 @@ All routes under `/api/v1/accounts/{accountId}`, self only (`@access.isSelf`), l
 
 ## 2. What is sent
 
-- **When:** for every new `notification` row, if the account is `ACTIVE`, has at least one ANDROID or IOS device, and its switch for the type on channel `PUSH` is on (`notification_preference`; the defaults are those of the in-app list: on, except `NEW_COURSE_MATCH`).
+- **When:** for every new `notification` row, if the account is `ACTIVE`, has at least one ANDROID or IOS device, and its switch for the type on channel `PUSH` is on (`notification_preference`; every switch is on by default, `NEW_COURSE_MATCH` too since 2026-12-29).
 - **Title:** the same sentence as the web's Bildirimler list, in the account's language (`PushTexts`, mirrors `notificationText` in kursbul-vue-ui `src/space/display.ts`), worded for the side that reads it: **manager** when the account is a member of the payload's `providerId`, else **user**.
 - **Body:** the course name when the payload has a `courseId`; for the user side without a course the kurum name; for aidat reminders the kurum name. **Never the text of a message or an announcement** (the lock screen can be seen by others).
 - **Data** (all strings): `notificationId`, `type`, `side` (`user` / `manager`) and every payload field (`applicationId`, `courseId`, `providerId`, `conversationId`, `status`, `kind`, ...). The app opens the same page as the web's `notificationLink`.

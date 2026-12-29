@@ -48,7 +48,7 @@ class AttendanceGapsTest extends AttendanceTestBase {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < row.getLastCellNum(); i++) {
             Cell c = row.getCell(i);
-            out.add(c == null ? null : f.formatCellValue(c));
+            out.add(c == null || c.getCellType() == org.apache.poi.ss.usermodel.CellType.BLANK ? null : f.formatCellValue(c)); // a list draws its line in empty cells too
         }
         return out;
     }
@@ -278,6 +278,14 @@ class AttendanceGapsTest extends AttendanceTestBase {
             assertThat(sheet.getLastRowNum()).isEqualTo(2);
             assertThat(texts(sheet.getRow(1)).get(2)).isEqualTo("Yüzme A");
         }
+
+        // The apps ask this to know whether there is anything to download; it is no export.
+        String count = "/api/v1/providers/" + org.providerId() + "/attendance/count";
+        assertThat(mvc.perform(authed(get(count), org.staff().token())).andReturn().getResponse().getContentAsString()).matches("\\{\"sessions\":[1-9]\\d*}");
+        Org empty = org();
+        assertThat(mvc.perform(authed(get(count), empty.owner().token())).andReturn().getResponse().getStatus()).isEqualTo(403);
+        assertThat(mvc.perform(authed(get("/api/v1/providers/" + empty.providerId() + "/attendance/count"), empty.owner().token())).andReturn().getResponse()
+                .getContentAsString()).isEqualTo("{\"sessions\":0}");
     }
 
     @Test

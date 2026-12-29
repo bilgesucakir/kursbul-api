@@ -636,6 +636,20 @@ class EquipmentApiTest extends EquipmentTestBase {
     // ---------------------------------------------------------------- the Excel export
 
     @Test
+    void theExportOpensOnTheStockWhenNobodyHoldsAnything() throws Exception {
+        Org org = org();
+        create(org.owner(), org, "Mavi forma", 10);
+        create(org.owner(), org, "Voleybol topu", 5);
+        try (Workbook wb = book(call(org.owner(), "GET", base(org) + "/export?acknowledgeKvkk=true", null).getResponse().getContentAsByteArray())) {
+            assertThat(wb.getSheetName(0)).isEqualTo("Stok");
+            assertThat(texts(wb.getSheetAt(0).getRow(1))).startsWith("Mavi forma", "10", "0", "10");
+            assertThat(wb.getSheetAt(0).getLastRowNum()).isEqualTo(2);
+            assertThat(texts(wb.getSheet("Kimde ne var").getRow(1)).get(0)).isEqualTo("Kayıt yok.");
+            WorkbookAssertions.plainTables(wb, "Stok", "Kimde ne var", "Geciken iadeler");
+        }
+    }
+
+    @Test
     void theExportListsWhoHoldsWhatAndTheStockWithTheKvkkFlagAndTheFormulaGuard() throws Exception {
         Org org = org();
         String bag = create(org.owner(), org, "Antrenman çantası", 50);

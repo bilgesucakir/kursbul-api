@@ -2,6 +2,7 @@ package com.kursbul.api.service.attendance.impl;
 
 import static com.kursbul.api.util.attendance.AttendanceRules.exportRange;
 
+import com.kursbul.api.dto.attendance.AttendanceCountResponse;
 import com.kursbul.api.dto.export.ExportFile;
 import com.kursbul.api.entity.attendance.AttendanceEntryEntity;
 import com.kursbul.api.entity.attendance.AttendanceSessionEntity;
@@ -104,6 +105,13 @@ public class AttendanceExportServiceImpl implements AttendanceExportService {
     @Transactional
     public ExportFile exportOfProvider(UUID providerId, UUID courseId, LocalDate from, LocalDate to, boolean acknowledged) {
         return build(providerId, courseId, true, from, to, acknowledged);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public AttendanceCountResponse count(UUID providerId) {
+        access.load(providerId);
+        return new AttendanceCountResponse(sessions.countByCourse_Provider_Id(providerId));
     }
 
     /**

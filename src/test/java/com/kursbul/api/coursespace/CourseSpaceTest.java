@@ -581,24 +581,22 @@ class CourseSpaceTest extends ApplicationTestBase {
         String url = "/api/v1/accounts/" + u.accountId() + "/notification-preferences";
         String defaults = get(u, url);
         assertThat((List<?>) JsonPath.read(defaults, "$.preferences")).hasSize(16);
-        for (String type : List.of("APPLICATION_STATUS", "NEW_APPLICATION", "TRYOUT_INVITE", "NEW_MESSAGE", "NEW_ANNOUNCEMENT", "NEW_EVENT", "DUES_REMINDER")) {
+        for (String type : List.of("APPLICATION_STATUS", "NEW_APPLICATION", "TRYOUT_INVITE", "NEW_MESSAGE", "NEW_ANNOUNCEMENT", "NEW_EVENT", "NEW_COURSE_MATCH", "DUES_REMINDER")) {
             assertThat(pref(defaults, type, "PUSH")).as(type).isTrue();
             assertThat(pref(defaults, type, "EMAIL")).as(type).isTrue();
         }
-        assertThat(pref(defaults, "NEW_COURSE_MATCH", "PUSH")).isFalse();
-        assertThat(pref(defaults, "NEW_COURSE_MATCH", "EMAIL")).isFalse();
 
         String changed = ok("PUT", u, url, "{\"preferences\":[{\"type\":\"NEW_EVENT\",\"channel\":\"PUSH\",\"enabled\":false},"
-                + "{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":true}]}", 200);
+                + "{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":false}]}", 200);
         assertThat(pref(changed, "NEW_EVENT", "PUSH")).isFalse();
         assertThat(pref(changed, "NEW_EVENT", "EMAIL")).isTrue();
-        assertThat(pref(changed, "NEW_COURSE_MATCH", "PUSH")).isTrue();
-        assertThat(pref(changed, "NEW_COURSE_MATCH", "EMAIL")).isFalse();
+        assertThat(pref(changed, "NEW_COURSE_MATCH", "PUSH")).isFalse();
+        assertThat(pref(changed, "NEW_COURSE_MATCH", "EMAIL")).isTrue();
         assertThat(get(u, url)).isEqualTo(changed);
         // Switch back on: only the listed one changes.
         String back = ok("PUT", u, url, "{\"preferences\":[{\"type\":\"NEW_EVENT\",\"channel\":\"PUSH\",\"enabled\":true}]}", 200);
         assertThat(pref(back, "NEW_EVENT", "PUSH")).isTrue();
-        assertThat(pref(back, "NEW_COURSE_MATCH", "PUSH")).isTrue();
+        assertThat(pref(back, "NEW_COURSE_MATCH", "PUSH")).isFalse();
         assertThat(jdbc.queryForObject("select count(*) from notification_preference where account_id = ?::uuid", Integer.class, u.accountId())).isEqualTo(2);
 
         // Bad input.

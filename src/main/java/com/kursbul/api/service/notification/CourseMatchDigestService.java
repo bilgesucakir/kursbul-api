@@ -4,7 +4,7 @@ import com.kursbul.api.job.CourseMatchDigestJob;
 import java.time.LocalDate;
 
 /**
- * The weekly "N new courses in your interested branches" digest ({@code NEW_COURSE_MATCH}, doc 06, doc 20): for every account that switched it on,
+ * The weekly "N new courses in your interested branches" digest ({@code NEW_COURSE_MATCH}, doc 06, doc 20): for every account that did not switch it off,
  * counts the public courses first published in the week before, in its interested branches (and its home district / city when set), and sends
  * one in-app notification plus a push when the count is above zero. Not scheduled here: {@link CourseMatchDigestJob} calls it; tests call
  * {@link #run(LocalDate)} with a fixed week.

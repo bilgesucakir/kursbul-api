@@ -48,6 +48,7 @@ public final class XlsxStyles {
 
     private final XSSFWorkbook book;
     private final Map<Key, CellStyle> styles = new HashMap<>();
+    private final Map<Short, CellStyle> lined = new HashMap<>();
 
     private XlsxStyles(XSSFWorkbook book) {
         this.book = book;
@@ -59,6 +60,17 @@ public final class XlsxStyles {
 
     CellStyle style(Look look, Format format) {
         return styles.computeIfAbsent(new Key(look, format), this::make);
+    }
+
+    /** The same style with the thin line of a list under it. */
+    CellStyle lined(CellStyle style) {
+        return lined.computeIfAbsent(style.getIndex(), i -> {
+            XSSFCellStyle s = book.createCellStyle();
+            s.cloneStyleFrom(style);
+            s.setBorderBottom(BorderStyle.THIN);
+            s.setBottomBorderColor(color(LINE));
+            return s;
+        });
     }
 
     private CellStyle make(Key key) {

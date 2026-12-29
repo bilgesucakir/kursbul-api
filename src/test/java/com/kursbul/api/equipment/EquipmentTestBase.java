@@ -190,7 +190,7 @@ abstract class EquipmentTestBase extends ApplicationTestBase {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < row.getLastCellNum(); i++) {
             Cell c = row.getCell(i);
-            out.add(c == null ? null : f.formatCellValue(c));
+            out.add(c == null || c.getCellType() == org.apache.poi.ss.usermodel.CellType.BLANK ? null : f.formatCellValue(c)); // a list draws its line in empty cells too
         }
         return out;
     }

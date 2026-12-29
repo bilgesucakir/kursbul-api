@@ -18,7 +18,7 @@ import org.springframework.test.context.TestPropertySource;
 import org.springframework.test.web.servlet.MvcResult;
 
 /**
- * The weekly "N new courses in your interested branches" digest (NEW_COURSE_MATCH, doc 06, doc 20): opt-in, the count, the location rule, the search
+ * The weekly "N new courses in your interested branches" digest (NEW_COURSE_MATCH, doc 06, doc 20): on by default, the count, the location rule, the search
  * link, one per week. The database is shared with other test classes, so every test uses its own week far in the future (no other test publishes
  * courses there) and asserts per account. FCM is replaced by the fake of {@link PushTest}.
  */
@@ -142,14 +142,14 @@ class CourseMatchDigestTest extends ApplicationTestBase {
     }
 
     @Test
-    void nothingIsSentWithoutTheSwitchOrWithoutANewCourse() throws Exception {
+    void sentByDefaultAndNothingWhenSwitchedOffOrWithoutANewCourse() throws Exception {
         LocalDate monday = LocalDate.of(2031, 4, 7);
         Org org = org();
         int art = branchOf("ART");
         publishedAt(course(org, "ART", null), noon(monday.minusDays(3)));
 
-        Login notOptedIn = plainUser(); // the switch is off by default (opt-in)
-        interests(notOptedIn, art);
+        Login untouched = plainUser(); // never opened the settings: the switch is on by default
+        interests(untouched, art);
 
         Login otherBranch = plainUser(); // opted in, but nothing new in its branches: N = 0, nothing at all
         interests(otherBranch, branchOf("MUSIC"));
@@ -164,7 +164,7 @@ class CourseMatchDigestTest extends ApplicationTestBase {
         optIn(noInterests);
 
         digest.run(monday);
-        assertThat(digests(notOptedIn)).isEmpty();
+        assertThat(digests(untouched)).hasSize(1);
         assertThat(digests(otherBranch)).isEmpty();
         assertThat(digests(switchedOff)).isEmpty();
         assertThat(digests(noInterests)).isEmpty();
@@ -234,19 +234,19 @@ class CourseMatchDigestTest extends ApplicationTestBase {
     }
 
     @Test
-    void theSwitchIsOffByDefaultAndEverySwitchFitsInOnePut() throws Exception {
+    void theSwitchIsOnByDefaultAndEverySwitchFitsInOnePut() throws Exception {
         Login user = plainUser();
         MvcResult get = mvc.perform(authed(getReq(
                 acc(user) + "/notification-preferences"), user.token())).andReturn();
         String json = get.getResponse().getContentAsString();
         assertThat(read(json, "$.preferences.length()")).isEqualTo("16");
-        assertThat(json).contains("{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":false}");
+        assertThat(json).contains("{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":true}");
 
         // the whole list, as a settings screen sends it back
-        MvcResult put = putPreferences(user, json.replace("{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":false}",
-                "{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":true}"));
+        MvcResult put = putPreferences(user, json.replace("{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":true}",
+                "{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":false}"));
         assertThat(put.getResponse().getStatus()).as(put.getResponse().getContentAsString()).isEqualTo(200);
-        assertThat(put.getResponse().getContentAsString()).contains("{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":true}");
+        assertThat(put.getResponse().getContentAsString()).contains("{\"type\":\"NEW_COURSE_MATCH\",\"channel\":\"PUSH\",\"enabled\":false}");
 
         Login other = plainUser();
         assertThat(putPreferences(other, "{\"preferences\":[]}").getResponse().getStatus()).isEqualTo(400);

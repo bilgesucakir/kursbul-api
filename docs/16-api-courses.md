@@ -81,7 +81,7 @@ DRAFT --publish--> PUBLISHED --unpublish--> DRAFT
 | `startDate`, `endDate` | required for `SEASONAL` / `FIXED_DURATION` (400 `PERIOD_DATES_REQUIRED`), `endDate >= startDate` (400 `INVALID_DATE_RANGE`); not allowed for `ALL_YEAR` (400 `PERIOD_DATES_NOT_ALLOWED`) |
 | `scheduleSlots` | required, **1 to 21** `{dayOfWeek 1..7 (Monday = 1), startTime "HH:mm", endTime "HH:mm"}`. End after start (400 `INVALID_SCHEDULE`); no two slots on the same day may overlap (400 `SCHEDULE_OVERLAP`, back to back is fine). Returned sorted by day and start time |
 | `free` | required |
-| `priceAmount` | free: must be empty. Not free: **above 0** (400 `PRICE_REQUIRED`), at most 8 digits and 2 decimals |
+| `priceAmount` | free: must be empty. Not free: **above 0** (400 `PRICE_REQUIRED`), at most 1 000 000 and 2 decimals (400 `VALIDATION_FAILED`; since 2026-12-29, 99 999 999.99 before) |
 | `billingPeriod` | free: must be empty (400 `PRICE_INCONSISTENT`). Not free: **required** (400 `BILLING_PERIOD_REQUIRED`): `ONE_TIME`, `MONTHLY`, `PER_TERM`, `YEARLY`, `PER_SESSION` |
 | `currency` | optional, default and only value `TRY` (400 `UNSUPPORTED_CURRENCY`) |
 | `priceNotes` | at most 300 |
@@ -93,7 +93,7 @@ DRAFT --publish--> PUBLISHED --unpublish--> DRAFT
 | `hasOtherFees` | **required answer** |
 | `otherFees` | at most 20 names (each at most 80), **names only, no amounts**. **At least one when `hasOtherFees`** (400 `OTHER_FEES_REQUIRED`); must be empty when not (400 `OTHER_FEES_INCONSISTENT`). Blank names are 400 `VALIDATION_FAILED` |
 | `capacity` | optional, 1 to 100000 (total places; no "remaining" number) |
-| `instructorCount` 0 to 200, `instructorNames` 300 | optional |
+| `instructorCount` 1 to 200 (0 is refused since 2026-12-29; empty when not known), `instructorNames` 300 | optional |
 
 Fields that are not allowed by a rule above are errors, **not silently ignored**, so a client bug cannot hide behind a default.
 
